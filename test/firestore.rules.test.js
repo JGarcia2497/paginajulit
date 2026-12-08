@@ -236,4 +236,25 @@ describe('Firestore Security Rules', () => {
       }
     });
   });
+  // ── C2: el owner inicial es el mismo email que OWNER_EMAILS (roles.js) ──
+  describe('Owner inicial (C2)', () => {
+    const ownerProfile = (uid, email) => ({ uid, email, role: 'owner', status: 'active', organizationId: 'julit', clientId: null });
+
+    it('julengarcia97@gmail.com puede crear su perfil de owner y la organización julit', async () => {
+      const db = testEnv.authenticatedContext('bootUid', { email: 'julengarcia97@gmail.com' }).firestore();
+      await assertSucceeds(db.collection('users').doc('bootUid').set(ownerProfile('bootUid', 'julengarcia97@gmail.com')));
+      await assertSucceeds(db.collection('organizations').doc('julit').set({ name: 'Julit' }));
+    });
+
+    it('El email antiguo (agarciah10@gmail.com) ya no puede hacerse owner', async () => {
+      const db = testEnv.authenticatedContext('oldUid', { email: 'agarciah10@gmail.com' }).firestore();
+      await assertFails(db.collection('users').doc('oldUid').set(ownerProfile('oldUid', 'agarciah10@gmail.com')));
+      await assertFails(db.collection('organizations').doc('julit').set({ name: 'Julit' }));
+    });
+
+    it('Un usuario cualquiera no puede crearse un perfil de owner', async () => {
+      const db = testEnv.authenticatedContext('randomUid', { email: 'random@test.com' }).firestore();
+      await assertFails(db.collection('users').doc('randomUid').set(ownerProfile('randomUid', 'random@test.com')));
+    });
+  });
 });
