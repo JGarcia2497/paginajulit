@@ -6,6 +6,7 @@ import ClientPortal from './components/ClientPortal';
 import GlobalCalendar from './components/GlobalCalendar';
 import UserManager from './components/UserManager';
 import { sessionService } from './services/session';
+import { confirmDiscardUnsaved } from './utils/unsavedChanges';
 import './App.css';
 
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -43,8 +44,16 @@ function CoachAppLayout() {
   // "/coach/workouts" -> "workouts"; "/coach" (sin sufijo) -> ''
   const activeTab = location.pathname.split('/')[2] || '';
 
+  // Cambiar de pestaña o cerrar sesión desmonta el constructor abierto:
+  // si tiene cambios sin guardar, se pide confirmación antes.
   const handleTabChange = (tabId) => {
+    if (tabId === activeTab) return;
+    if (!confirmDiscardUnsaved()) return;
     navigate(`/coach/${tabId}`);
+  };
+
+  const handleLogout = () => {
+    if (confirmDiscardUnsaved()) logout();
   };
 
   return (
@@ -53,7 +62,7 @@ function CoachAppLayout() {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         role={userProfile?.role || 'coach'}
-        onLogout={logout}
+        onLogout={handleLogout}
       />
 
       <main className="app__main">

@@ -6,6 +6,7 @@ import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import WorkoutPreviewModal from './WorkoutPreviewModal';
 import GlobalCatalogModal from './GlobalCatalogModal';
 import ProgramManager from './ProgramManager';
+import { confirmDiscardUnsaved } from '../utils/unsavedChanges';
 import './WorkoutManager.css';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
 
@@ -17,6 +18,11 @@ function stripAccents(str) {
 export default function WorkoutManager() {
   const { userProfile } = useAuth();
   const [subTab, setSubTab] = useState('workouts'); // 'workouts' | 'programs'
+  // Cambiar de sección desmonta el editor de programas si está abierto: avisa
+  // antes si tiene cambios sin guardar.
+  const changeSubTab = (tab) => {
+    if (tab !== subTab && confirmDiscardUnsaved()) setSubTab(tab);
+  };
 
   const [workouts, setWorkouts] = useState([]);
 
@@ -261,14 +267,14 @@ export default function WorkoutManager() {
         <button
           className={`el__btn ${subTab === 'workouts' ? 'el__btn--primary' : 'el__btn--ghost'}`}
           style={{ height: '36px', padding: '0 16px', fontSize: '0.8125rem' }}
-          onClick={() => setSubTab('workouts')}
+          onClick={() => changeSubTab('workouts')}
         >
           🏋️ Plantillas de Entrenamiento
         </button>
         <button
           className={`el__btn ${subTab === 'programs' ? 'el__btn--primary' : 'el__btn--ghost'}`}
           style={{ height: '36px', padding: '0 16px', fontSize: '0.8125rem' }}
-          onClick={() => setSubTab('programs')}
+          onClick={() => changeSubTab('programs')}
         >
           📅 Programas y Macrociclos
         </button>

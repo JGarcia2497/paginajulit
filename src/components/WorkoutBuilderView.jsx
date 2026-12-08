@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, sortByName } from '../utils/exerciseCatalog';
@@ -112,6 +113,18 @@ export default function WorkoutBuilderView({
     blocks: []
   });
 
+  // Copia de la ficha tal como se cargó al abrir el constructor: si la ficha
+  // actual es distinta, hay cambios sin guardar y se avisa antes de salir.
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
+  const isDirty = initialSnapshot !== null && JSON.stringify(workoutForm) !== initialSnapshot;
+  const confirmLeave = useUnsavedChangesGuard(
+    isDirty,
+    'Tienes cambios sin guardar en este entrenamiento. ¿Salir y descartarlos?'
+  );
+  const handleExit = () => {
+    if (confirmLeave()) onClose();
+  };
+
   const [activeBlockId, setActiveBlockId] = useState(''); // Bloque destino al pulsar "+"
   const [dropBlockId, setDropBlockId] = useState('');     // Bloque resaltado al arrastrar
   const [dropExId, setDropExId] = useState('');           // Ejercicio resaltado al arrastrar
@@ -149,23 +162,27 @@ export default function WorkoutBuilderView({
       const blocks = Array.isArray(editingWorkout.blocks)
         ? editingWorkout.blocks.map(normalizarBloque)
         : [];
-      setWorkoutForm({
+      const loaded = {
         name: editingWorkout.name || '',
         description: editingWorkout.description || '',
         estimatedDurationMinutes: editingWorkout.estimatedDurationMinutes || 45,
         tags: getTagIds(editingWorkout),
         blocks
-      });
+      };
+      setWorkoutForm(loaded);
+      setInitialSnapshot(JSON.stringify(loaded));
       if (blocks.length > 0) setActiveBlockId(blocks[0].id);
     } else {
       const primero = bloqueVacio(1);
-      setWorkoutForm({
+      const empty = {
         name: '',
         description: '',
         estimatedDurationMinutes: 45,
         tags: { groupIds: [], subgroupIds: [], clientIds: [] },
         blocks: [primero]
-      });
+      };
+      setWorkoutForm(empty);
+      setInitialSnapshot(JSON.stringify(empty));
       setActiveBlockId(primero.id);
     }
   }, [editingWorkout]);
@@ -523,7 +540,7 @@ export default function WorkoutBuilderView({
     <div className="wb__container">
       {/* Barra superior de acciones */}
       <div className="wb__top-bar">
-        <button className="el__btn el__btn--ghost wb__top-btn" onClick={onClose}>
+        <button className="el__btn el__btn--ghost wb__top-btn" onClick={handleExit}>
           ✕ Salir del constructor
         </button>
         <span className="wb__top-summary">

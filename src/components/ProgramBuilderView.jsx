@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS } from '../services/storage';
 
 function stripAccents(str) {
@@ -40,6 +41,19 @@ export default function ProgramBuilderView({
   const [activeWeekIdx, setActiveWeekIdx] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Copia del programa tal como se cargó al abrir el editor: si lo actual es
+  // distinto, hay cambios sin guardar y se avisa antes de salir.
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
+  const isDirty = initialSnapshot !== null
+    && JSON.stringify({ name, description, weeks }) !== initialSnapshot;
+  const confirmLeave = useUnsavedChangesGuard(
+    isDirty,
+    'Tienes cambios sin guardar en este programa. ¿Salir y descartarlos?'
+  );
+  const handleExit = () => {
+    if (confirmLeave()) onClose();
+  };
+
   // Arrastrar un entrenamiento desde la biblioteca hasta un día
   const [dropDayOffset, setDropDayOffset] = useState(null);
   // Selector de día que abre el botón "+" de cada rutina de la biblioteca
@@ -76,13 +90,21 @@ export default function ProgramBuilderView({
           days
         };
       });
-      setWeeks(mappedWeeks.length > 0 ? mappedWeeks : [semanaVacia(1)]);
+      const loadedWeeks = mappedWeeks.length > 0 ? mappedWeeks : [semanaVacia(1)];
+      setWeeks(loadedWeeks);
       setActiveWeekIdx(0);
+      setInitialSnapshot(JSON.stringify({
+        name: editingProgram.name || '',
+        description: editingProgram.description || '',
+        weeks: loadedWeeks
+      }));
     } else {
+      const emptyWeeks = [semanaVacia(1)];
       setName('');
       setDescription('');
-      setWeeks([semanaVacia(1)]);
+      setWeeks(emptyWeeks);
       setActiveWeekIdx(0);
+      setInitialSnapshot(JSON.stringify({ name: '', description: '', weeks: emptyWeeks }));
     }
   }, [editingProgram]);
 
@@ -294,7 +316,7 @@ export default function ProgramBuilderView({
   return (
     <div className="wb__container">
       <div className="wb__top-bar">
-        <button className="el__btn el__btn--ghost" onClick={onClose}>
+        <button className="el__btn el__btn--ghost" onClick={handleExit}>
           ✕ Salir del editor
         </button>
         <span className="wb__top-summary">
