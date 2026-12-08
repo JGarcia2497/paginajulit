@@ -46,6 +46,20 @@ const getCollection = async (coll) => {
   ]);
 };
 
+// Datos sensibles de un deportista (anamnesis, tests, notas privadas): el
+// clientId tiene que ir en la consulta, igual que en getExerciseAnalytics.
+// firestore.rules solo deja leer estos documentos al entrenador del cliente,
+// al owner o al propio deportista, y Firestore rechaza entera cualquier
+// consulta que pudiera devolver documentos de otros clientes.
+const getClientCollection = async (coll, clientId) => {
+  const orgId = sessionService.getOrgId();
+  if (!orgId || clientId === null || clientId === undefined || clientId === '') return [];
+  return firestoreService.getDocumentsByQuery(coll, [
+    { field: 'orgId', op: '==', value: orgId },
+    { field: 'clientId', op: '==', value: String(clientId) }
+  ]);
+};
+
 const getCatalog = async (coll) => {
   return firestoreService.getDocumentsByQuery(coll, []);
 };
@@ -438,8 +452,13 @@ export const storage = {
 
   // ANAMNESIS
   getAnamnesisByClientId: async (clientId) => {
-    const list = await getCollection('anamnesis');
-    return list.filter(a => String(a.clientId) === String(clientId));
+    // Una ficha por cliente. Antes se devolvía la lista entera y las
+    // pantallas la leían como un objeto: no se mostraba nada y cada guardado
+    // creaba un documento nuevo. Si hay varios (de esa época), la más reciente.
+    const list = await getClientCollection('anamnesis', clientId);
+    if (list.length === 0) return null;
+    const stamp = (a) => new Date(a.updatedAt || a.createdAt || 0).getTime();
+    return list.reduce((latest, a) => (stamp(a) > stamp(latest) ? a : latest));
   },
   saveAnamnesis: async (anamnesis) => {
     const orgId = sessionService.getOrgId();
@@ -467,18 +486,13 @@ export const storage = {
 
   // RESULTADOS DE TESTS
   getTestResults: async (clientId = null) => {
-    const list = await getCollection('test_results');
-    if (clientId) {
-      return list.filter(r => String(r.clientId) === String(clientId));
-    }
-    return list;
+    // Sin clientId solo el owner puede listar los de toda la organización.
+    if (!clientId) return getCollection('test_results');
+    return getClientCollection('test_results', clientId);
   },
   getTestResultsByDefinition: async (clientId, testDefinitionId) => {
-    const list = await getCollection('test_results');
-    return list.filter(r =>
-      String(r.clientId) === String(clientId) &&
-      String(r.testDefinitionId) === String(testDefinitionId)
-    );
+    const list = await getClientCollection('test_results', clientId);
+    return list.filter(r => String(r.testDefinitionId) === String(testDefinitionId));
   },
   saveTestResult: async (result) => {
     const orgId = sessionService.getOrgId();
@@ -771,11 +785,9 @@ export const storage = {
   },
 
   getPrivateNotes: async (clientId = null) => {
-    const list = await getCollection('private_notes');
-    if (clientId) {
-      return list.filter(n => String(n.clientId) === String(clientId));
-    }
-    return list;
+    // Sin clientId solo el owner puede listar las de toda la organización.
+    if (!clientId) return getCollection('private_notes');
+    return getClientCollection('private_notes', clientId);
   },
   savePrivateNote: async (note) => {
     const orgId = sessionService.getOrgId();
@@ -979,7 +991,7 @@ export const storage = {
   },
 
   getTestEvolution: async (clientId, testDefinitionId) => {
-    const allResults = await getCollection('test_results');
+    const allResults = await getClientCollection('test_results', clientId);
     const defs = await getCollection('test_definitions');
 
     const testDef = defs.find(d => String(d.id) === String(testDefinitionId));

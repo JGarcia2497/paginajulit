@@ -96,7 +96,8 @@ export default function AssessmentTab({ clientId }) {
 
   // Cargar datos
   async function loadData() {
-    const dbAnam = await storage.getAnamnesisByClientId(clientId);
+    // null si el cliente aún no tiene anamnesis: se crea al guardar.
+    const dbAnam = (await storage.getAnamnesisByClientId(clientId)) || {};
     const dbDefs = await storage.getTestDefinitions();
     const dbCats = await storage.getEntities(KEYS.TEST_CATEGORIES);
     const dbResults = await storage.getTestResults(clientId);

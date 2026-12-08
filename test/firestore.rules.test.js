@@ -23,6 +23,22 @@ beforeEach(async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
 
+    // Perfiles en users/{uid}: es lo que consultan las reglas (getUserData()).
+    const users = [
+      { uid: 'ownerA', role: 'owner', organizationId: 'orgA', clientId: null },
+      { uid: 'coachA', role: 'coach', organizationId: 'orgA', clientId: null },
+      { uid: 'coachA2', role: 'coach', organizationId: 'orgA', clientId: null },
+      { uid: 'clientA', role: 'client', organizationId: 'orgA', clientId: 'clientDocA' },
+      { uid: 'clientA2', role: 'client', organizationId: 'orgA', clientId: 'clientDocA2' },
+      { uid: 'pendingUser', role: 'client', organizationId: null, clientId: null },
+      { uid: 'ownerB', role: 'owner', organizationId: 'orgB', clientId: null },
+      { uid: 'coachB', role: 'coach', organizationId: 'orgB', clientId: null },
+      { uid: 'clientB', role: 'client', organizationId: 'orgB', clientId: 'clientDocB' },
+    ];
+    for (const u of users) {
+      await db.collection('users').doc(u.uid).set({ ...u, email: `${u.uid}@test.com`, status: 'active' });
+    }
+
     // Org A setup
     await db.collection('organizations').doc('orgA').set({ name: 'Org A' });
     await db.collection('organization_members').doc('orgA_ownerA').set({ orgId: 'orgA', userId: 'ownerA', role: 'owner', status: 'active' });
@@ -30,7 +46,14 @@ beforeEach(async () => {
     await db.collection('organization_members').doc('orgA_clientA').set({ orgId: 'orgA', userId: 'clientA', role: 'client', status: 'active' });
     await db.collection('client_profiles').doc('orgA_clientA_clientDocA').set({ orgId: 'orgA', userId: 'clientA', clientId: 'clientDocA' });
     
-    await db.collection('clients').doc('clientDocA').set({ orgId: 'orgA', name: 'Mock Client A' });
+    await db.collection('clients').doc('clientDocA').set({ orgId: 'orgA', name: 'Mock Client A', coachId: 'coachA', linkedUserId: 'clientA' });
+    await db.collection('clients').doc('clientDocA2').set({ orgId: 'orgA', name: 'Mock Client A2', coachId: 'coachA2', linkedUserId: 'clientA2' });
+
+    // Datos sensibles (C1): uno por colección para cada cliente de orgA.
+    for (const coll of ['anamnesis', 'test_results', 'private_notes', 'change_history']) {
+      await db.collection(coll).doc(`${coll}_A`).set({ orgId: 'orgA', clientId: 'clientDocA', text: 'A' });
+      await db.collection(coll).doc(`${coll}_A2`).set({ orgId: 'orgA', clientId: 'clientDocA2', text: 'A2' });
+    }
     await db.collection('workouts').doc('workoutA').set({ orgId: 'orgA', name: 'Workout A' });
     await db.collection('workout_assignments').doc('assignmentA').set({ orgId: 'orgA', clientId: 'clientDocA' });
     await db.collection('workout_results').doc('resultA').set({ orgId: 'orgA', clientId: 'clientDocA' });
@@ -42,7 +65,7 @@ beforeEach(async () => {
     await db.collection('organization_members').doc('orgB_clientB').set({ orgId: 'orgB', userId: 'clientB', role: 'client', status: 'active' });
     await db.collection('client_profiles').doc('orgB_clientB_clientDocB').set({ orgId: 'orgB', userId: 'clientB', clientId: 'clientDocB' });
     
-    await db.collection('clients').doc('clientDocB').set({ orgId: 'orgB', name: 'Mock Client B' });
+    await db.collection('clients').doc('clientDocB').set({ orgId: 'orgB', name: 'Mock Client B', coachId: 'coachB', linkedUserId: 'clientB' });
     await db.collection('workouts').doc('workoutB').set({ orgId: 'orgB', name: 'Workout B' });
   });
 });
@@ -65,7 +88,8 @@ describe('Firestore Security Rules', () => {
   describe('Aislamiento Multi-Tenant', () => {
     it('Coach A puede leer clientes de Org A', async () => {
       const db = getDb('coachA');
-      await assertSucceeds(db.collection('clients').where('orgId', '==', 'orgA').get());
+      // Como hace storage.getClients(): el coach filtra por su coachId.
+      await assertSucceeds(db.collection('clients').where('orgId', '==', 'orgA').where('coachId', '==', 'coachA').get());
     });
 
     it('Coach A no puede leer clientes de Org B', async () => {
@@ -122,6 +146,94 @@ describe('Firestore Security Rules', () => {
     it('Coach A no puede crear invitaciones directamente', async () => {
       const db = getDb('coachA');
       await assertFails(db.collection('client_invitations').doc('inv1').set({ orgId: 'orgA' }));
+    });
+  });
+  // ── C1: anamnesis, test_results, private_notes y change_history ──
+  describe('Datos sensibles del deportista (C1)', () => {
+    const SENSIBLES = ['anamnesis', 'test_results', 'private_notes', 'change_history'];
+    const LEGIBLES_POR_CLIENTE = ['anamnesis', 'test_results', 'change_history'];
+    const byClient = (db, coll, clientId, orgId = 'orgA') =>
+      db.collection(coll).where('orgId', '==', orgId).where('clientId', '==', clientId).get();
+
+    for (const coll of SENSIBLES) {
+      describe(coll, () => {
+        it('Un usuario sin sesión no puede leer', async () => {
+          await assertFails(getUnauthDb().collection(coll).doc(`${coll}_A`).get());
+        });
+
+        it('Un usuario registrado sin ficha no puede leer ni listar', async () => {
+          const db = getDb('pendingUser');
+          await assertFails(db.collection(coll).doc(`${coll}_A`).get());
+          await assertFails(db.collection(coll).get());
+          await assertFails(byClient(db, coll, 'clientDocA'));
+        });
+
+        it('El owner lee los de su organización, no los de otra', async () => {
+          await assertSucceeds(byClient(getDb('ownerA'), coll, 'clientDocA'));
+          await assertSucceeds(getDb('ownerA').collection(coll).where('orgId', '==', 'orgA').get());
+          await assertFails(getDb('ownerB').collection(coll).doc(`${coll}_A`).get());
+          await assertFails(getDb('ownerB').collection(coll).where('orgId', '==', 'orgA').get());
+        });
+
+        it('El entrenador lee los de sus clientes, no los de otros entrenadores', async () => {
+          const db = getDb('coachA');
+          await assertSucceeds(db.collection(coll).doc(`${coll}_A`).get());
+          await assertSucceeds(byClient(db, coll, 'clientDocA'));
+          await assertFails(db.collection(coll).doc(`${coll}_A2`).get());
+          await assertFails(byClient(db, coll, 'clientDocA2'));
+          await assertFails(db.collection(coll).where('orgId', '==', 'orgA').get());
+          await assertFails(getDb('coachB').collection(coll).doc(`${coll}_A`).get());
+        });
+
+        it('El entrenador escribe en los de sus clientes, no en los de otros', async () => {
+          const db = getDb('coachA');
+          await assertSucceeds(db.collection(coll).doc('nuevo').set({ orgId: 'orgA', clientId: 'clientDocA' }));
+          await assertSucceeds(db.collection(coll).doc(`${coll}_A`).update({ text: 'editado' }));
+          await assertFails(db.collection(coll).doc('nuevo2').set({ orgId: 'orgA', clientId: 'clientDocA2' }));
+          await assertFails(db.collection(coll).doc(`${coll}_A2`).update({ text: 'x' }));
+          await assertFails(db.collection(coll).doc(`${coll}_A`).update({ clientId: 'clientDocA2' }));
+          await assertFails(db.collection(coll).doc(`${coll}_A2`).delete());
+          await assertSucceeds(db.collection(coll).doc(`${coll}_A`).delete());
+        });
+
+        it('El deportista no puede leer los de otro deportista', async () => {
+          const db = getDb('clientA');
+          await assertFails(db.collection(coll).doc(`${coll}_A2`).get());
+          await assertFails(byClient(db, coll, 'clientDocA2'));
+          await assertFails(db.collection(coll).where('orgId', '==', 'orgA').get());
+        });
+      });
+    }
+
+    for (const coll of LEGIBLES_POR_CLIENTE) {
+      it(`El deportista lee sus propios ${coll}`, async () => {
+        const db = getDb('clientA');
+        await assertSucceeds(db.collection(coll).doc(`${coll}_A`).get());
+        await assertSucceeds(byClient(db, coll, 'clientDocA'));
+      });
+    }
+
+    it('El deportista nunca lee private_notes, ni las suyas', async () => {
+      const db = getDb('clientA');
+      await assertFails(db.collection('private_notes').doc('private_notes_A').get());
+      await assertFails(byClient(db, 'private_notes', 'clientDocA'));
+    });
+
+    it('El deportista registra sus propios tests, pero no los de otros ni edita', async () => {
+      const db = getDb('clientA');
+      await assertSucceeds(db.collection('test_results').doc('mio').set({ orgId: 'orgA', clientId: 'clientDocA' }));
+      await assertFails(db.collection('test_results').doc('ajeno').set({ orgId: 'orgA', clientId: 'clientDocA2' }));
+      await assertFails(db.collection('test_results').doc('otraOrg').set({ orgId: 'orgB', clientId: 'clientDocA' }));
+      await assertFails(db.collection('test_results').doc('test_results_A').update({ text: 'x' }));
+      await assertFails(db.collection('test_results').doc('test_results_A').delete());
+    });
+
+    it('El deportista no escribe anamnesis, notas privadas ni historial', async () => {
+      const db = getDb('clientA');
+      for (const coll of ['anamnesis', 'private_notes', 'change_history']) {
+        await assertFails(db.collection(coll).doc('x').set({ orgId: 'orgA', clientId: 'clientDocA' }));
+        await assertFails(db.collection(coll).doc(`${coll}_A`).update({ text: 'x' }));
+      }
     });
   });
 });

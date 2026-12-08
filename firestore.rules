@@ -208,6 +208,73 @@ service cloud.firestore {
       allow create, update, delete: if isCoach();
     }
 
+    // ── Datos sensibles de cada deportista ──
+    // anamnesis (lesiones, medicación...), test_results, private_notes y
+    // change_history van fuera de la regla genérica de catálogos: antes
+    // cualquier usuario con sesión podía leerlos enteros. Ahora:
+    //   - owner: los de su organización;
+    //   - coach: solo los de clientes que tenga asignados (clients.coachId);
+    //   - deportista: solo los suyos (y nunca las notas privadas).
+    // Las consultas de la web filtran por orgId y clientId en Firestore para
+    // que estas reglas puedan aprobarlas (ver storage.js).
+
+    function clientDoc(clientId) {
+      return get(/databases/$(database)/documents/clients/$(clientId)).data;
+    }
+
+    // Entrenador del cliente u owner de la organización del documento.
+    function canManageClientData(data) {
+      return (isOwner() && belongsToOrganization(data.orgId))
+        || (isCoach() && clientDoc(data.clientId).coachId == request.auth.uid);
+    }
+
+    // El deportista dueño de esos datos.
+    function isOwnClientData(data) {
+      return isClient()
+        && getUserData().clientId != null
+        && data.clientId == getUserData().clientId;
+    }
+
+    match /anamnesis/{docId} {
+      allow read: if canManageClientData(resource.data)
+        || isOwnClientData(resource.data);
+      allow create: if canManageClientData(request.resource.data);
+      allow update: if canManageClientData(resource.data)
+        && canManageClientData(request.resource.data);
+      allow delete: if canManageClientData(resource.data);
+    }
+
+    match /test_results/{docId} {
+      allow read: if canManageClientData(resource.data)
+        || isOwnClientData(resource.data);
+      // El deportista puede registrar sus propios tests desde el portal.
+      allow create: if canManageClientData(request.resource.data)
+        || (
+          isOwnClientData(request.resource.data)
+          && belongsToOrganization(request.resource.data.orgId)
+        );
+      allow update: if canManageClientData(resource.data)
+        && canManageClientData(request.resource.data);
+      allow delete: if canManageClientData(resource.data);
+    }
+
+    match /private_notes/{docId} {
+      // Nunca para el deportista.
+      allow read, delete: if canManageClientData(resource.data);
+      allow create: if canManageClientData(request.resource.data);
+      allow update: if canManageClientData(resource.data)
+        && canManageClientData(request.resource.data);
+    }
+
+    match /change_history/{docId} {
+      allow read: if canManageClientData(resource.data)
+        || isOwnClientData(resource.data);
+      allow create: if canManageClientData(request.resource.data);
+      allow update: if canManageClientData(resource.data)
+        && canManageClientData(request.resource.data);
+      allow delete: if canManageClientData(resource.data);
+    }
+
     match /settings/{settingId} {
       allow read: if isAuthenticated();
       allow create, update, delete: if isCoach();
@@ -215,9 +282,9 @@ service cloud.firestore {
 
     // Reglas para catálogos auxiliares y datos menores
     match /{collection}/{docId} {
-      allow read: if isAuthenticated() && (collection in ['categories', 'subcategories', 'ex_categories', 'ex_subcategories', 'materials', 'ex_tags', 'ex_types', 'test_categories', 'workout_tags', 'sports', 'teams', 'groups', 'anamnesis', 'test_definitions', 'test_results', 'private_notes', 'change_history']);
+      allow read: if isAuthenticated() && (collection in ['categories', 'subcategories', 'ex_categories', 'ex_subcategories', 'materials', 'ex_tags', 'ex_types', 'test_categories', 'workout_tags', 'sports', 'teams', 'groups', 'test_definitions']);
 
-      allow create, update, delete: if isCoach() && (collection in ['categories', 'subcategories', 'ex_categories', 'ex_subcategories', 'materials', 'ex_tags', 'ex_types', 'test_categories', 'workout_tags', 'sports', 'teams', 'groups', 'anamnesis', 'test_definitions', 'test_results', 'private_notes', 'change_history']);
+      allow create, update, delete: if isCoach() && (collection in ['categories', 'subcategories', 'ex_categories', 'ex_subcategories', 'materials', 'ex_tags', 'ex_types', 'test_categories', 'workout_tags', 'sports', 'teams', 'groups', 'test_definitions']);
     }
 
     // Denegación por defecto.
