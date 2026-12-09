@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { formatDateTime } from '../utils/dateUtils';
 import GlobalCatalogModal from './GlobalCatalogModal';
 import './AssessmentTab.css';
@@ -152,6 +153,7 @@ export default function AssessmentTab({ clientId }) {
     };
 
     const saved = await storage.saveAnamnesis(updated);
+    toast.success('Anamnesis guardada');
     setAnamnesis(saved);
     setIsEditingAnamnesis(false);
   }
@@ -321,6 +323,7 @@ export default function AssessmentTab({ clientId }) {
 
     try {
       const saved = await storage.saveTestResult(resultData);
+      toast.success('Resultado del test guardado');
       setResults(prev => {
         if (editingResult) {
           return prev.map(r => r.id === saved.id ? saved : r);
@@ -332,13 +335,14 @@ export default function AssessmentTab({ clientId }) {
       setEditingResult(null);
     } catch (err) {
       console.error(err);
-      alert(err.message);
+      toast.error(err.message);
     }
   }
 
   async function handleConfirmDelete() {
     if (!deletingResult) return;
     await storage.deleteTestResult(deletingResult.id);
+    toast.success('Resultado eliminado');
     setResults(prev => prev.filter(r => r.id !== deletingResult.id));
     setDeletingResult(null);
   }

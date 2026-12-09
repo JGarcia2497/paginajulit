@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { toast } from '../utils/toast';
 import { storage } from '../services/storage';
 import { CalendarGrid, buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { CalendarWeek } from './CalendarWeek';
@@ -147,6 +148,7 @@ export default function GlobalCalendar() {
 
   const handleRescheduleSave = async (assignmentId, newDateStr) => {
     await storage.rescheduleWorkoutAssignment(assignmentId, newDateStr);
+    toast.success('Sesión reprogramada');
     setRescheduleEvent(null);
     setDetailEvent(null);
     await loadData(); // Recargar datos

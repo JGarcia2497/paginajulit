@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
 import GlobalCatalogModal from './GlobalCatalogModal';
@@ -161,6 +162,7 @@ function ClientDetail({
     setSavingCoach(true);
     try {
       await storage.assignClientToCoach(clientId, coachId || null);
+      toast.success('Entrenador asignado');
       setClient(prev => prev ? { ...prev, coachId: coachId || null } : prev);
     } catch (err) {
       setCoachError(err.message);
@@ -192,11 +194,12 @@ function ClientDetail({
   async function handleSaveFeedback(resultId) {
     try {
       const saved = await storage.saveWorkoutFeedback(resultId, feedbackText);
+      toast.success('Feedback guardado');
       setResults(prev => prev.map(r => r.id === resultId ? saved : r));
       setEditingFeedbackId(null);
       setFeedbackText('');
     } catch (err) {
-      alert("Error guardando feedback: " + err.message);
+      toast.error("Error guardando feedback: " + err.message);
     }
   }
 
@@ -226,6 +229,7 @@ function ClientDetail({
     };
 
     const saved = await storage.savePrivateNote(newNote);
+    toast.success('Nota guardada');
     setNotes(prev => [saved, ...prev]);
     setNewNoteText('');
   }
@@ -241,6 +245,7 @@ function ClientDetail({
     };
 
     const saved = await storage.savePrivateNote(updated);
+    toast.success('Nota actualizada');
     setNotes(prev => prev.map(n => n.id === noteId ? saved : n));
     setEditingNoteId(null);
     setEditNoteText('');
@@ -249,6 +254,7 @@ function ClientDetail({
   async function handleDeleteNote(noteId) {
     if (!window.confirm("¿Seguro que deseas eliminar esta nota privada de la ficha?")) return;
     await storage.deletePrivateNote(noteId);
+    toast.success('Nota eliminada');
     setNotes(prev => prev.filter(n => n.id !== noteId));
   }
 
@@ -901,12 +907,12 @@ export default function ClientManager() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Por favor, selecciona una imagen válida.');
+      toast.error('Por favor, selecciona una imagen válida.');
       return;
     }
 
     if (file.size > 4 * 1024 * 1024) {
-      alert('La imagen original excede los 4MB. Elige un archivo más liviano.');
+      toast.error('La imagen original excede los 4MB. Elige un archivo más liviano.');
       return;
     }
 
@@ -981,6 +987,7 @@ export default function ClientManager() {
 
     try {
       const saved = await storage.saveClient(clientData);
+      toast.success('Ficha guardada');
       setClients(prev => {
         if (editingClient) {
           // Se mezcla con la ficha que había: el formulario no incluye campos
@@ -993,7 +1000,7 @@ export default function ClientManager() {
       handleCloseModal();
     } catch (err) {
       console.error(err);
-      alert("No se ha podido guardar la imagen en local por falta de espacio. Se conservaron los datos del formulario.");
+      toast.error("No se ha podido guardar la imagen en local por falta de espacio. Se conservaron los datos del formulario.");
     }
   }
 
@@ -1051,11 +1058,12 @@ export default function ClientManager() {
   const handleConfirmDelete = async () => {
     if (!deletingClient) return;
     if (confirmDeleteName.trim().toLowerCase() !== deletingClient.firstName.trim().toLowerCase()) {
-      alert("Para confirmar, debes escribir exactamente el nombre del cliente.");
+      toast.error("Para confirmar, debes escribir exactamente el nombre del cliente.");
       return;
     }
 
     await storage.deleteClient(deletingClient.id);
+    toast.success('Cliente eliminado');
     setClients(prev => prev.filter(c => c.id !== deletingClient.id));
     
     if (selectedClientId === deletingClient.id) {

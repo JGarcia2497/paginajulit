@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, sortByName } from '../utils/exerciseCatalog';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -99,12 +100,12 @@ export default function ExerciseFormModal({
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('El archivo seleccionado debe ser una imagen válida.');
+      toast.error('El archivo seleccionado debe ser una imagen válida.');
       return;
     }
 
     if (file.size > 4 * 1024 * 1024) {
-      alert('La imagen original es demasiado grande. Selecciona un archivo menor a 4MB.');
+      toast.error('La imagen original es demasiado grande. Selecciona un archivo menor a 4MB.');
       return;
     }
 
@@ -180,11 +181,12 @@ export default function ExerciseFormModal({
 
     try {
       const saved = await storage.saveExercise(exerciseData);
+      toast.success('Ejercicio guardado');
       if (onSave) onSave(saved);
       onClose();
     } catch (err) {
       console.error(err);
-      alert("No se ha podido guardar la imagen en local por falta de espacio. Se conservaron los datos del formulario.");
+      toast.error("No se ha podido guardar la imagen en local por falta de espacio. Se conservaron los datos del formulario.");
     }
   };
 

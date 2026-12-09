@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
 import { ClientCalendarTab } from './ClientCalendarTab';
@@ -328,6 +329,7 @@ function WorkoutLoggerModal({
 
     try {
       await storage.saveWorkoutResult(payload);
+      toast.success(statusType === 'submitted' ? 'Entrenamiento completado. ¡Buen trabajo!' : 'Progreso guardado');
       if (onSave) onSave();
       onClose();
     } catch (err) {
@@ -811,6 +813,7 @@ export default function ClientPortal() {
 
     try {
       await storage.saveTestResult(payload);
+      toast.success('Test registrado');
       setTestValue('');
       setTestObs('');
       await loadClientData();
@@ -824,6 +827,7 @@ export default function ClientPortal() {
   // rompía el render entero (ReferenceError) y dejaba el portal en blanco.
   const handleSaveFreeSession = async (payload) => {
     await storage.saveWorkoutResult(payload);
+    toast.success('Sesión libre registrada');
     await loadClientData();
     setShowFreeSessionModal(false);
   };
@@ -834,7 +838,7 @@ export default function ClientPortal() {
       const fullName = client ? `${client.firstName} ${client.lastName}` : '';
       await downloadWorkoutAssignmentPdf(assignment, { clientName: fullName });
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   };
 

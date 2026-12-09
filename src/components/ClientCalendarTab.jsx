@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from '../utils/toast';
 import { storage } from '../services/storage';
 import { CalendarGrid } from './CalendarGrid';
 import { CalendarWeek } from './CalendarWeek';
@@ -77,6 +78,7 @@ export const ClientCalendarTab = ({ clientId, readOnly = false, onReadOnlyEventC
 
   const handleRescheduleSave = async (assignmentId, newDateStr) => {
     await storage.rescheduleWorkoutAssignment(assignmentId, newDateStr);
+    toast.success('Sesión reprogramada');
     setSelectedEvent(null);
     loadData();
   };

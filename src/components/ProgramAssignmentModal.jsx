@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from '../utils/toast';
 import { storage } from '../services/storage';
 import { loadGroupCatalog, clientInGroup, buildGroupOptions } from '../utils/clientGroups';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -169,6 +170,7 @@ export default function ProgramAssignmentModal({
         }
       }
 
+      toast.success('Programa asignado');
       if (onSave) onSave();
       onClose();
     } catch (err) {

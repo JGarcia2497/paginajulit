@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { toast } from '../utils/toast';
 import { storage } from '../services/storage';
 import { createFocusTrap } from '../utils/focusTrap';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -170,6 +171,10 @@ export default function WorkoutAssignmentModal({
     }
 
     if (onSave) onSave(guardadas);
+
+    if (fallidas.length === 0) {
+      toast.success(guardadas.length === 1 ? 'Sesión asignada' : `${guardadas.length} sesiones asignadas`);
+    }
 
     if (fallidas.length > 0) {
       setErrorMsg(

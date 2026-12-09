@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { toast } from '../utils/toast';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
@@ -490,6 +491,7 @@ export default function WorkoutBuilderView({
 
     try {
       const saved = await storage.saveWorkout(payload);
+      toast.success('Entrenamiento guardado');
       if (onSave) onSave(saved);
       onClose();
     } catch (err) {

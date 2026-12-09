@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { useAuth } from '../contexts/AuthProvider';
 import WorkoutBuilderView from './WorkoutBuilderView';
 import WorkoutAssignmentModal from './WorkoutAssignmentModal';
@@ -105,7 +106,7 @@ export default function WorkoutManager() {
       setWorkouts(prev => [cloned, ...prev]);
       setPreviewWorkout(null);
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -117,6 +118,7 @@ export default function WorkoutManager() {
   const handleDeleteWorkout = async (id, name) => {
     if (!window.confirm(`¿Seguro que deseas eliminar la plantilla "${name}"? Se borrarán también todas sus asignaciones programadas.`)) return;
     await storage.deleteWorkout(id);
+    toast.success('Entrenamiento eliminado');
     setWorkouts(prev => prev.filter(w => w.id !== id));
     setSelectedIds(prev => prev.filter(sid => sid !== id));
   };
@@ -150,7 +152,7 @@ export default function WorkoutManager() {
       const { downloadWorkoutTemplatePdf } = await import('../utils/workoutPdf');
       await downloadWorkoutTemplatePdf(workout, { coachName: userProfile?.fullName });
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   };
 

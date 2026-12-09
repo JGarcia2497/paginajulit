@@ -1,4 +1,5 @@
 import { useState, useEffect, Fragment } from 'react';
+import { toast } from '../utils/toast';
 import { storage, KEYS } from '../services/storage';
 import './GlobalCatalogModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -139,6 +140,7 @@ export default function GlobalCatalogModal({
 
     try {
       await storage.saveEntity(activeKey, payload);
+      toast.success('Guardado');
       setNewName('');
       if (activeKey === KEYS.GROUPS) setExtraField('');
       await refreshList();
@@ -173,6 +175,7 @@ export default function GlobalCatalogModal({
 
     try {
       await storage.saveEntity(activeKey, payload);
+      toast.success('Guardado');
       setEditingId(null);
       await refreshList();
     } catch (err) {
@@ -200,6 +203,7 @@ export default function GlobalCatalogModal({
 
     try {
       await storage.deleteEntity(activeKey, id);
+      toast.success('Eliminado');
       await refreshList();
     } catch (err) {
       setErrorMsg(err.message);

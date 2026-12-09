@@ -11,22 +11,23 @@ import './ErrorBoundary.css';
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { error: null };
+    this.state = { error: null, resetKey: props.resetKey };
   }
 
   static getDerivedStateFromError(error) {
     return { error };
   }
 
-  componentDidCatch(error, info) {
-    console.error('Error de la interfaz:', error, info?.componentStack);
+  // Al cambiar de pestaña (resetKey) se vuelve a intentar.
+  static getDerivedStateFromProps(props, state) {
+    if (props.resetKey !== state.resetKey) {
+      return { error: null, resetKey: props.resetKey };
+    }
+    return null;
   }
 
-  componentDidUpdate(prevProps) {
-    // Al cambiar de pestaña (resetKey) se vuelve a intentar.
-    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ error: null });
-    }
+  componentDidCatch(error, info) {
+    console.error('Error de la interfaz:', error, info?.componentStack);
   }
 
   render() {

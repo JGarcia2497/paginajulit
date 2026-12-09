@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
 import ProgramBuilderView from './ProgramBuilderView';
 import ProgramAssignmentModal from './ProgramAssignmentModal';
@@ -76,7 +77,7 @@ export default function ProgramManager() {
       await storage.duplicateProgram(id);
       await loadData();
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -87,6 +88,7 @@ export default function ProgramManager() {
   const handleDeleteProgram = async (id, name) => {
     if (!window.confirm(`¿Seguro que deseas eliminar el programa "${name}"? Se anularán todas las asignaciones de clientes activas.`)) return;
     await storage.deleteProgram(id);
+    toast.success('Programa eliminado');
     setPrograms(prev => prev.filter(p => p.id !== id));
     setSelectedIds(prev => prev.filter(sid => sid !== id));
   };
@@ -115,6 +117,7 @@ export default function ProgramManager() {
   const handleDeleteAssignment = async (id) => {
     if (!window.confirm("¿Seguro que deseas anular este programa para el deportista? Se removerán sus sesiones pendientes del calendario.")) return;
     await storage.deleteProgramAssignment(id);
+    toast.success('Asignación de programa eliminada');
     setAssignments(prev => prev.filter(a => a.id !== id));
   };
 

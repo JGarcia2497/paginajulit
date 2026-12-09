@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { firestoreService } from '../services/firestoreService';
 import { storage } from '../services/storage';
+import { toast } from '../utils/toast';
 import { useAuth } from '../contexts/AuthProvider';
 import './UserManager.css';
 
@@ -69,6 +70,7 @@ function LinkClientModal({ user, onClose, onLinked }) {
     setSaving(true);
     try {
       await storage.linkUserToClient(user.uid || user.id, clientId);
+      toast.success('Cuenta vinculada a la ficha');
       onLinked();
     } catch (err) {
       setError(err.message);
@@ -95,6 +97,7 @@ function LinkClientModal({ user, onClose, onLinked }) {
         image: '', status: 'active', generalNotes: ''
       });
       await storage.linkUserToClient(user.uid || user.id, nuevo.id);
+      toast.success('Ficha creada y vinculada a la cuenta');
       onLinked();
     } catch (err) {
       setError(err.message);
@@ -268,10 +271,11 @@ export default function UserManager() {
       }
       
       await firestoreService.updateDocument('users', userId, updates);
+      toast.success('Rol actualizado');
       loadUsers();
     } catch (err) {
       console.error(err);
-      alert("Error al actualizar rol");
+      toast.error("Error al actualizar rol");
     }
   };
 
@@ -282,10 +286,11 @@ export default function UserManager() {
         status: newStatus,
         updatedAt: new Date().toISOString()
       });
+      toast.success('Estado actualizado');
       loadUsers();
     } catch (err) {
       console.error(err);
-      alert("Error al actualizar estado");
+      toast.error("Error al actualizar estado");
     }
   };
 
@@ -293,6 +298,7 @@ export default function UserManager() {
     if (!window.confirm(`¿Desvincular la ficha de ${user.fullName || user.email}?`)) return;
     try {
       await storage.unlinkUserFromClient(user.uid || user.id, user.clientId);
+      toast.success('Cuenta desvinculada de la ficha');
       loadUsers();
     } catch (err) {
       console.error(err);
@@ -313,6 +319,7 @@ export default function UserManager() {
     setDeletingId(userId);
     try {
       await storage.deleteUser(user);
+      toast.success('Usuario eliminado');
       setNotice(`Cuenta de ${nombre} eliminada.`);
       loadUsers();
     } catch (err) {

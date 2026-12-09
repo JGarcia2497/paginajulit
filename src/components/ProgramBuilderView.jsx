@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 
 function stripAccents(str) {
   if (!str) return '';
@@ -167,11 +168,11 @@ export default function ProgramBuilderView({
     const targetIdx = Number(targetStr) - 1;
 
     if (isNaN(targetIdx) || targetIdx < 0 || targetIdx >= weeks.length) {
-      alert("Número de semana de destino inválido.");
+      toast.error("Número de semana de destino inválido.");
       return;
     }
     if (srcWeekIdx === targetIdx) {
-      alert("No puedes duplicar una semana sobre sí misma.");
+      toast.error("No puedes duplicar una semana sobre sí misma.");
       return;
     }
 
@@ -255,6 +256,7 @@ export default function ProgramBuilderView({
 
     try {
       const saved = await storage.saveProgram(payload);
+      toast.success('Programa guardado');
 
       if (editingProgram && propagate) {
         const allAssignments = await storage.getProgramAssignments();

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { storage, KEYS } from '../services/storage';
+import { toast } from '../utils/toast';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
@@ -224,9 +225,10 @@ export default function ExerciseLibrary() {
     if (!window.confirm(`¿Seguro que deseas eliminar definitivamente "${ex.name}" de la biblioteca?`)) return;
     try {
       await storage.deleteExercise(ex.id);
+      toast.success('Ejercicio eliminado');
       setExercises(prev => prev.filter(item => item.id !== ex.id));
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   };
 
