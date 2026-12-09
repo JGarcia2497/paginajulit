@@ -4,7 +4,7 @@
 // de auditoría juntos, con control de versión), y la seguridad está en
 // firestore.rules (workout_assignments, workout_results y audit_logs).
 
-import { collection, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../config/firebase';
 
 const CONFLICT_MSG = 'Otra persona ha modificado este elemento a la vez. Recarga la página e inténtalo de nuevo.';
@@ -87,6 +87,30 @@ export async function rescheduleAssignmentTx(assignmentId, newDate, version) {
 }
 
 /**
+ * Feedback y revisión del entrenador sobre un resultado. Escribe solo esos
+ * campos (no el resultado entero) y la revisión va a nombre de quien la hace
+ * y con la hora del servidor, como exigen las reglas.
+ *   feedbackText: texto (undefined = no tocar el feedback)
+ *   reviewed: true marca como revisado; false lo desmarca
+ */
+export async function reviewResult(resultId, { feedbackText, reviewed = true, reviewerName = '' } = {}) {
+  const uid = actorId();
+  const ref = doc(db, 'workout_results', String(resultId));
+  const update = { updatedAt: new Date().toISOString() };
+  if (feedbackText !== undefined) update.feedbackText = feedbackText;
+  if (reviewed) {
+    update.reviewedAt = serverTimestamp();
+    update.reviewedBy = uid;
+    update.reviewedByName = reviewerName || '';
+  } else {
+    update.reviewedAt = null;
+    update.reviewedBy = null;
+    update.reviewedByName = null;
+  }
+  await updateDoc(ref, update);
+}
+
+/**
  * Guarda el resultado de una sesión (el deportista o su entrenador) y, si va
  * ligado a una asignación, la marca "en curso" (borrador) o "completada"
  * (enviado) en la misma transacción.
@@ -118,11 +142,16 @@ export async function saveResultTx(result) {
     const data = clean({ ...result, version: currentVersion + 1, updatedAt: now });
     if (!snap.exists()) {
       data.createdAt = now;
+      // Un resultado nuevo nunca nace revisado ni con feedback.
+      for (const key of ['feedbackText', 'reviewedAt', 'reviewedBy', 'reviewedByName']) delete data[key];
     } else {
-      // El feedback del entrenador no lo pisa quien guarda el resultado.
+      // El feedback y la marca de revisado del entrenador no los pisa quien
+      // guarda el resultado (las reglas no dejan al deportista tocarlos).
       const prev = snap.data();
-      if (prev.feedbackText !== undefined) data.feedbackText = prev.feedbackText;
-      else delete data.feedbackText;
+      for (const key of ['feedbackText', 'reviewedAt', 'reviewedBy', 'reviewedByName']) {
+        if (prev[key] !== undefined) data[key] = prev[key];
+        else delete data[key];
+      }
       if (prev.createdAt !== undefined) data.createdAt = prev.createdAt;
     }
     t.set(resultRef, data);

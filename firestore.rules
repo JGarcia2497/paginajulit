@@ -334,6 +334,42 @@ service cloud.firestore {
         );
     }
 
+    // Molestias que anota el deportista al acabar la sesión: o no hay (todo
+    // vacío) o hay zona, lado e intensidad 1-10 válidos.
+    function validDiscomfort(data) {
+      return (
+          data.get('discomfortReported', null) in [null, false]
+          && data.get('discomfortArea', null) == null
+          && data.get('discomfortSide', null) == null
+          && data.get('discomfortIntensity', null) == null
+        ) || (
+          data.get('discomfortReported', null) == true
+          && data.get('discomfortArea', null) in ['cuello', 'hombro', 'codo', 'muneca', 'espalda_alta', 'lumbar', 'cadera', 'rodilla', 'tobillo', 'otra']
+          && data.get('discomfortSide', null) in ['left', 'right', 'both']
+          && data.get('discomfortIntensity', null) is int
+          && data.discomfortIntensity >= 1
+          && data.discomfortIntensity <= 10
+        );
+    }
+
+    // "Revisado por el entrenador": vacío, o puesto ahora mismo (hora del
+    // servidor) por quien escribe.
+    function validReviewMark(data) {
+      return (
+          data.get('reviewedAt', null) == null
+          && data.get('reviewedBy', null) == null
+        ) || (
+          data.get('reviewedAt', null) == request.time
+          && data.get('reviewedBy', null) == request.auth.uid
+          && data.get('reviewedByName', '') is string
+        );
+    }
+
+    // Campos que solo escribe el entrenador u owner.
+    function coachOnlyResultKeys() {
+      return ['feedbackText', 'reviewedAt', 'reviewedBy', 'reviewedByName'];
+    }
+
     match /workout_results/{resultId} {
       allow get: if isAuthenticated() && resource == null;
       allow read: if isCoach()
@@ -342,21 +378,40 @@ service cloud.firestore {
           && resource.data.clientId == getUserData().clientId
         );
 
-      allow create: if (isCoach() && belongsToOrganization(request.resource.data.orgId))
-        || isValidOwnResult(request.resource.data);
+      allow create: if validDiscomfort(request.resource.data)
+        && (
+          (
+            isCoach()
+            && belongsToOrganization(request.resource.data.orgId)
+            && validReviewMark(request.resource.data)
+          )
+          || (
+            isValidOwnResult(request.resource.data)
+            && !request.resource.data.keys().hasAny(coachOnlyResultKeys())
+          )
+        );
 
-      // El deportista no puede cambiar de quién es, a qué sesión pertenece ni
-      // el feedback del entrenador.
-      allow update: if (
-          isCoach()
-          && belongsToOrganization(resource.data.orgId)
-          && request.resource.data.orgId == resource.data.orgId
-        )
-        || (
-          isOwnClientData(resource.data)
-          && isValidOwnResult(request.resource.data)
-          && !request.resource.data.diff(resource.data).affectedKeys()
-               .hasAny(['clientId', 'orgId', 'assignmentId', 'workoutAssignmentId', 'feedbackText'])
+      // El entrenador puede marcar la revisión (o quitarla), pero siempre a
+      // su nombre y con la hora del servidor; si no la toca, se queda igual.
+      // El deportista no puede cambiar de quién es, a qué sesión pertenece,
+      // el feedback del entrenador ni la marca de revisado.
+      allow update: if validDiscomfort(request.resource.data)
+        && (
+          (
+            isCoach()
+            && belongsToOrganization(resource.data.orgId)
+            && request.resource.data.orgId == resource.data.orgId
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['reviewedAt', 'reviewedBy', 'reviewedByName'])
+              || validReviewMark(request.resource.data)
+            )
+          )
+          || (
+            isOwnClientData(resource.data)
+            && isValidOwnResult(request.resource.data)
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['clientId', 'orgId', 'assignmentId', 'workoutAssignmentId'].concat(coachOnlyResultKeys()))
+          )
         );
 
       allow delete: if isCoach()

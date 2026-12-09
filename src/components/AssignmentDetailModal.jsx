@@ -1,4 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { storage } from '../services/storage';
+import { firestoreService } from '../services/firestoreService';
+import ResultSummary from './ResultSummary';
+import { coachFeedbackOf } from '../utils/workoutResult';
 import { createFocusTrap } from '../utils/focusTrap';
 import { getStatusColor, getStatusIcon, getStatusLabel } from './CalendarGrid';
 import { formatDate } from '../utils/dateUtils';
@@ -11,6 +15,26 @@ export default function AssignmentDetailModal({
   readOnly = false
 }) {
   const modalRef = useRef(null);
+  // Resultado de la sesión (RPE, RIR, comentario, molestia, revisión), si
+  // el deportista ya la ha empezado o terminado.
+  const [result, setResult] = useState(null);
+  const [resultState, setResultState] = useState('idle'); // idle | loading | error
+
+  useEffect(() => {
+    if (!event) return;
+    const wantsResult = (event.type === 'workout' && ['completed', 'in_progress'].includes(event.status))
+      || (event.type === 'free_session' && event.resultId);
+    if (!wantsResult) return;
+    let cancelled = false;
+    setResultState('loading');
+    const load = event.type === 'free_session'
+      ? firestoreService.getDocument('workout_results', String(event.resultId))
+      : storage.getWorkoutResultByAssignmentId(event.assignmentId, event.clientId);
+    load
+      .then(r => { if (!cancelled) { setResult(r); setResultState('idle'); } })
+      .catch(err => { console.error(err); if (!cancelled) setResultState('error'); });
+    return () => { cancelled = true; };
+  }, [event]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -97,6 +121,28 @@ export default function AssignmentDetailModal({
               <div style={{ marginTop: '4px' }}>
                 {event.clientName}
               </div>
+            </div>
+          )}
+
+          {resultState === 'loading' && (
+            <p style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }} role="status">Cargando lo que ha registrado el deportista…</p>
+          )}
+          {resultState === 'error' && (
+            <p style={{ fontSize: '0.85rem', color: 'var(--red)' }} role="alert">No se pudo cargar el resultado de la sesión.</p>
+          )}
+          {result && (
+            <div>
+              <span style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 'bold' }}>
+                {result.status === 'draft' ? 'En curso (borrador)' : 'Lo que ha registrado'}
+              </span>
+              <div style={{ marginTop: '6px' }}>
+                <ResultSummary result={result} />
+              </div>
+              {coachFeedbackOf(result) && (
+                <p style={{ marginTop: '8px', fontSize: '0.85rem', color: 'var(--gray-700)' }}>
+                  <strong>Feedback del entrenador:</strong> {coachFeedbackOf(result)}
+                </p>
+              )}
             </div>
           )}
 

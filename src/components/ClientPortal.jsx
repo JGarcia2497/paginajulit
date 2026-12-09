@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthProvider';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf } from '../utils/workoutResult';
 
 // Rest Timer Component
 function RestTimer() {
@@ -52,16 +53,17 @@ function RestTimer() {
 // Selector de nota tocando un número (RPE 1-10, RIR 0-5) en vez de un campo
 // numérico diminuto: en el gimnasio, con el móvil, es más fácil tocar un
 // botón grande que acertar en un input pequeño.
-function RatingPicker({ value, onChange, min, max }) {
+function RatingPicker({ value, onChange, min, max, labelId }) {
   const options = [];
   for (let n = min; n <= max; n++) options.push(n);
   return (
-    <div className="cp__rating-picker">
+    <div className="cp__rating-picker" role="group" aria-labelledby={labelId}>
       {options.map(n => (
         <button
           key={n}
           type="button"
           className={`cp__rating-btn ${value !== '' && Number(value) === n ? 'cp__rating-btn--active' : ''}`}
+          aria-pressed={value !== '' && Number(value) === n}
           onClick={() => onChange(String(n))}
         >
           {n}
@@ -195,6 +197,12 @@ function WorkoutLoggerModal({
   const [feedbackRpe, setFeedbackRpe] = useState('');
   const [feedbackRir, setFeedbackRir] = useState('');
   const [feedbackNotes, setFeedbackNotes] = useState('');
+  // Molestias: '' sin contestar, 'yes' o 'no'; si es 'yes', zona, lado e
+  // intensidad (1-10). Se guardan en el resultado como campos propios.
+  const [discomfort, setDiscomfort] = useState('');
+  const [discArea, setDiscArea] = useState('');
+  const [discSide, setDiscSide] = useState('');
+  const [discIntensity, setDiscIntensity] = useState('');
   const [loggedBlocks, setLoggedBlocks] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -222,6 +230,10 @@ function WorkoutLoggerModal({
         setFeedbackRpe(existing.feedbackRpe !== null ? String(existing.feedbackRpe) : '');
         setFeedbackRir(existing.feedbackRir !== null ? String(existing.feedbackRir) : '');
         setFeedbackNotes(existing.feedbackNotes || '');
+        setDiscomfort(existing.discomfortReported === true ? 'yes' : existing.discomfortReported === false ? 'no' : '');
+        setDiscArea(existing.discomfortArea || '');
+        setDiscSide(existing.discomfortSide || '');
+        setDiscIntensity(existing.discomfortIntensity ? String(existing.discomfortIntensity) : '');
         setLoggedBlocks(existing.loggedBlocks || []);
       } else {
         // Inicializar nuevo resultado desde plannedSnapshot de la asignación
@@ -301,6 +313,10 @@ function WorkoutLoggerModal({
         setErrorMsg('Debes calificar tu esfuerzo general del entrenamiento (RPE del 1 al 10) antes de finalizar.');
         return;
       }
+      if (discomfort === 'yes' && (!discArea || !discSide || !discIntensity)) {
+        setErrorMsg('Indica la zona, el lado y la intensidad de la molestia (o marca "No").');
+        return;
+      }
     }
 
     // Calcular duración si se finaliza
@@ -320,6 +336,12 @@ function WorkoutLoggerModal({
       feedbackRpe: feedbackRpe ? Number(feedbackRpe) : null,
       feedbackRir: feedbackRir ? Number(feedbackRir) : null,
       feedbackNotes: feedbackNotes.trim(),
+      ...discomfortFields({
+        reported: discomfort === 'yes' ? true : discomfort === 'no' ? false : null,
+        area: discArea,
+        side: discSide,
+        intensity: discIntensity
+      }),
       loggedBlocks: loggedBlocks
     };
 
@@ -442,6 +464,16 @@ function WorkoutLoggerModal({
                   <p>{feedbackNotes}</p>
                 </div>
               )}
+              {discomfort !== '' && (
+                <div className="cp__done-summary-notes">
+                  <span className="cp__done-summary-label">Molestias</span>
+                  <p>
+                    {discomfort === 'yes'
+                      ? discomfortSummary({ discomfortReported: true, discomfortArea: discArea, discomfortSide: discSide, discomfortIntensity: Number(discIntensity) })
+                      : 'Ninguna'}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -453,13 +485,13 @@ function WorkoutLoggerModal({
               <h3 className="cp__feedback-title">¿Cómo ha ido el entrenamiento?</h3>
 
               <div className="el__field">
-                <label className="el__label">Esfuerzo percibido (RPE) *</label>
-                <RatingPicker value={feedbackRpe} onChange={setFeedbackRpe} min={1} max={10} />
+                <span className="el__label" id="fb-rpe-label">Esfuerzo percibido (RPE) *</span>
+                <RatingPicker value={feedbackRpe} onChange={setFeedbackRpe} min={1} max={10} labelId="fb-rpe-label" />
               </div>
 
               <div className="el__field">
-                <label className="el__label">RIR promedio (repeticiones en reserva)</label>
-                <RatingPicker value={feedbackRir} onChange={setFeedbackRir} min={0} max={5} />
+                <span className="el__label" id="fb-rir-label">RIR promedio (repeticiones en reserva)</span>
+                <RatingPicker value={feedbackRir} onChange={setFeedbackRir} min={0} max={5} labelId="fb-rir-label" />
               </div>
 
               <div className="el__field">
@@ -472,6 +504,60 @@ function WorkoutLoggerModal({
                   onChange={e => setFeedbackNotes(e.target.value)}
                 />
               </div>
+
+              <div className="el__field">
+                <span className="el__label" id="fb-disc-label">¿Has tenido alguna molestia?</span>
+                <div className="cp__rating-picker" role="group" aria-labelledby="fb-disc-label">
+                  {[['no', 'No'], ['yes', 'Sí']].map(([v, l]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      className={`cp__rating-btn cp__choice-btn ${discomfort === v ? 'cp__rating-btn--active' : ''}`}
+                      aria-pressed={discomfort === v}
+                      onClick={() => setDiscomfort(v)}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {discomfort === 'yes' && (
+                <div className="cp__discomfort">
+                  <div className="el__field">
+                    <label className="el__label" htmlFor="fb-disc-area">Zona *</label>
+                    <select
+                      id="fb-disc-area"
+                      className="el__input el__input--select"
+                      value={discArea}
+                      onChange={e => setDiscArea(e.target.value)}
+                    >
+                      <option value="">Elige la zona…</option>
+                      {DISCOMFORT_AREAS.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="el__field">
+                    <span className="el__label" id="fb-disc-side">Lado *</span>
+                    <div className="cp__rating-picker" role="group" aria-labelledby="fb-disc-side">
+                      {DISCOMFORT_SIDES.map(sd => (
+                        <button
+                          key={sd.id}
+                          type="button"
+                          className={`cp__rating-btn cp__choice-btn ${discSide === sd.id ? 'cp__rating-btn--active' : ''}`}
+                          aria-pressed={discSide === sd.id}
+                          onClick={() => setDiscSide(sd.id)}
+                        >
+                          {sd.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="el__field">
+                    <span className="el__label" id="fb-disc-int">Intensidad (1 = muy leve, 10 = muy fuerte) *</span>
+                    <RatingPicker value={discIntensity} onChange={setDiscIntensity} min={1} max={10} labelId="fb-disc-int" />
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1040,10 +1126,10 @@ export default function ClientPortal() {
                         <span className="cp__agenda-meta" style={{ marginTop: '4px', display: 'block', fontStyle: 'italic' }}>
                           Actividad: {a.freeSessionActivityType} {a.distanceLoggedMeters ? ` | ${a.distanceLoggedMeters} m` : ''} {a.feedbackRpe ? ` | RPE: ${a.feedbackRpe}` : ''}
                         </span>
-                        {a.coachFeedback && (
+                        {coachFeedbackOf(a) && (
                           <div style={{ marginTop: '8px', padding: '8px 12px', background: '#f0fdf4', borderLeft: '4px solid #22c55e', borderRadius: '4px', fontSize: '0.8125rem' }}>
                             <strong style={{ color: '#166534', display: 'block', marginBottom: '2px' }}>🗣️ Feedback del Entrenador:</strong>
-                            <p style={{ margin: 0, color: '#14532d' }}>{a.coachFeedback}</p>
+                            <p style={{ margin: 0, color: '#14532d' }}>{coachFeedbackOf(a)}</p>
                           </div>
                         )}
                       </div>
@@ -1072,10 +1158,10 @@ export default function ClientPortal() {
                           ⚠️ Tienes progreso guardado en borrador.
                         </span>
                       )}
-                      {res && res.coachFeedback && (
+                      {res && coachFeedbackOf(res) && (
                         <div style={{ marginTop: '8px', padding: '8px 12px', background: '#f0fdf4', borderLeft: '4px solid #22c55e', borderRadius: '4px', fontSize: '0.8125rem' }}>
                           <strong style={{ color: '#166534', display: 'block', marginBottom: '2px' }}>🗣️ Feedback del Entrenador:</strong>
-                          <p style={{ margin: 0, color: '#14532d' }}>{res.coachFeedback}</p>
+                          <p style={{ margin: 0, color: '#14532d' }}>{coachFeedbackOf(res)}</p>
                         </div>
                       )}
                     </div>

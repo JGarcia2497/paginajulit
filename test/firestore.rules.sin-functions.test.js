@@ -345,6 +345,88 @@ describe('Resultados (sustituye a saveResultFn)', () => {
   });
 });
 
+describe('Molestias y revisión del entrenador (parte 2)', () => {
+  const base = { orgId: 'orgA', clientId: 'clientDocA', assignmentId: 'asgA', workoutAssignmentId: 'asgA', status: 'submitted', version: 1 };
+  const molestia = { discomfortReported: true, discomfortArea: 'rodilla', discomfortSide: 'left', discomfortIntensity: 6 };
+  const sinMolestia = { discomfortReported: false, discomfortArea: null, discomfortSide: null, discomfortIntensity: null };
+
+  it('El deportista guarda su resultado con o sin molestia', async () => {
+    const db = dbAs('clientA');
+    await assertSucceeds(db.collection('workout_results').doc('m1').set({ ...base, ...molestia }));
+    await assertSucceeds(db.collection('workout_results').doc('m2').set({ ...base, ...sinMolestia }));
+    // Resultados antiguos, sin los campos.
+    await assertSucceeds(db.collection('workout_results').doc('m3').set(base));
+  });
+
+  it('Molestia incompleta o con valores fuera de rango: rechazada', async () => {
+    const db = dbAs('clientA');
+    const malos = [
+      { ...molestia, discomfortArea: 'pie' },
+      { ...molestia, discomfortSide: 'centro' },
+      { ...molestia, discomfortIntensity: 0 },
+      { ...molestia, discomfortIntensity: 11 },
+      { ...molestia, discomfortIntensity: 5.5 },
+      { ...molestia, discomfortIntensity: '6' },
+      { ...molestia, discomfortSide: null },
+      { ...sinMolestia, discomfortArea: 'rodilla' },
+      { ...molestia, discomfortReported: 'si' },
+    ];
+    for (const [i, extra] of malos.entries()) {
+      await assertFails(db.collection('workout_results').doc(`bad${i}`).set({ ...base, ...extra }));
+    }
+  });
+
+  it('El deportista edita su molestia en su resultado', async () => {
+    const db = dbAs('clientA');
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ ...molestia }));
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ ...sinMolestia }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ discomfortReported: true }));
+  });
+
+  it('El deportista no puede marcarse como revisado, ni al crear ni al editar', async () => {
+    const db = dbAs('clientA');
+    await assertFails(db.collection('workout_results').doc('r1').set({ ...base, reviewedAt: serverTimestamp(), reviewedBy: 'clientA' }));
+    await assertFails(db.collection('workout_results').doc('r2').set({ ...base, reviewedAt: serverTimestamp(), reviewedBy: 'coachA' }));
+    await assertFails(db.collection('workout_results').doc('r3').set({ ...base, feedbackText: 'Me lo pongo yo' }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ reviewedAt: serverTimestamp(), reviewedBy: 'clientA' }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ reviewedByName: 'Yo' }));
+  });
+
+  it('El entrenador marca como revisado (con feedback o sin él), a su nombre y con la hora del servidor', async () => {
+    const db = dbAs('coachA');
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({
+      feedbackText: 'Muy bien', reviewedAt: serverTimestamp(), reviewedBy: 'coachA', reviewedByName: 'Coach A'
+    }));
+    await assertSucceeds(dbAs('ownerA').collection('workout_results').doc('resA').update({
+      reviewedAt: serverTimestamp(), reviewedBy: 'ownerA', reviewedByName: 'Owner'
+    }));
+  });
+
+  it('El entrenador no firma la revisión a nombre de otro ni con otra fecha', async () => {
+    const db = dbAs('coachA');
+    await assertFails(db.collection('workout_results').doc('resA').update({ reviewedAt: serverTimestamp(), reviewedBy: 'ownerA' }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ reviewedAt: Timestamp.fromMillis(0), reviewedBy: 'coachA' }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ reviewedAt: serverTimestamp() }));
+    // Otra organización, tampoco.
+    await assertFails(dbAs('coachB').collection('workout_results').doc('resA').update({ reviewedAt: serverTimestamp(), reviewedBy: 'coachB' }));
+  });
+
+  it('Tras la revisión, el deportista sigue guardando su resultado si no toca la marca', async () => {
+    await assertSucceeds(dbAs('coachA').collection('workout_results').doc('resA').update({
+      reviewedAt: serverTimestamp(), reviewedBy: 'coachA', reviewedByName: 'Coach A'
+    }));
+    const db = dbAs('clientA');
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ feedbackNotes: 'Añado algo', version: 3 }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ reviewedAt: null, reviewedBy: null }));
+  });
+
+  it('El entrenador puede quitar la marca de revisado', async () => {
+    const db = dbAs('coachA');
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ reviewedAt: serverTimestamp(), reviewedBy: 'coachA' }));
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ reviewedAt: null, reviewedBy: null }));
+  });
+});
+
 describe('Registro de auditoría', () => {
   it('Cada uno solo añade entradas suyas y de su organización', async () => {
     await assertSucceeds(dbAs('coachA').collection('audit_logs').doc('l1').set({ orgId: 'orgA', actorId: 'coachA', action: 'x' }));

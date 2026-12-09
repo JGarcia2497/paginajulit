@@ -17,6 +17,8 @@ import { overlayCloseProps } from '../utils/overlayClose';
 import { createInvite } from '../services/invitations';
 import { sessionService } from '../services/session';
 import { buildInviteLink } from '../utils/invite';
+import ResultSummary from './ResultSummary';
+import { coachFeedbackOf, isReviewed } from '../utils/workoutResult';
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -195,13 +197,23 @@ function ClientDetail({
   // Manejador Feedback
   async function handleSaveFeedback(resultId) {
     try {
-      const saved = await storage.saveWorkoutFeedback(resultId, feedbackText);
+      const saved = await storage.saveWorkoutFeedback(resultId, feedbackText, userProfile?.fullName || userProfile?.email || '');
       toast.success('Feedback guardado');
       setResults(prev => prev.map(r => r.id === resultId ? saved : r));
       setEditingFeedbackId(null);
       setFeedbackText('');
     } catch (err) {
       toast.error("Error guardando feedback: " + err.message);
+    }
+  }
+
+  async function handleMarkReviewed(resultId) {
+    try {
+      const saved = await storage.markWorkoutResultReviewed(resultId, userProfile?.fullName || userProfile?.email || '');
+      toast.success('Sesión marcada como vista');
+      setResults(prev => prev.map(r => r.id === resultId ? saved : r));
+    } catch (err) {
+      toast.error('No se pudo marcar como vista: ' + err.message);
     }
   }
 
@@ -610,9 +622,11 @@ function ClientDetail({
                     </div>
                   </div>
                   
+                  <ResultSummary result={res} />
+
                   {/* Feedback del entrenador */}
-                  <div style={{ marginTop: '12px', padding: '12px', background: 'var(--off-white)', borderRadius: '6px', border: '1px solid var(--border)' }}>
-                    <h5 style={{ margin: '0 0 8px 0', fontSize: '0.8125rem', color: 'var(--gray-800)' }}>🗣️ Feedback del Entrenador</h5>
+                  <div style={{ marginTop: '12px', padding: '12px', background: 'var(--off-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
+                    <h5 style={{ margin: '0 0 8px 0', fontSize: '0.8125rem', color: 'var(--gray-800)' }}>Feedback del entrenador</h5>
                     
                     {editingFeedbackId === res.id ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -622,6 +636,7 @@ function ClientDetail({
                           value={feedbackText}
                           onChange={e => setFeedbackText(e.target.value)}
                           placeholder="Escribe el feedback cualitativo para el cliente..."
+                          aria-label="Feedback para el deportista"
                         />
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                           <button className="el__btn el__btn--ghost" onClick={() => setEditingFeedbackId(null)} style={{ padding: '4px 12px', fontSize: '0.75rem' }}>Cancelar</button>
@@ -630,22 +645,23 @@ function ClientDetail({
                       </div>
                     ) : (
                       <div>
-                        {res.coachFeedback ? (
+                        {coachFeedbackOf(res) ? (
                           <>
-                            <p style={{ margin: '0 0 8px 0', fontSize: '0.875rem', color: 'var(--gray-700)' }}>{res.coachFeedback}</p>
-                            <button className="el__btn el__btn--ghost" onClick={() => { setEditingFeedbackId(res.id); setFeedbackText(res.coachFeedback); }} style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
-                              ✎ Editar Feedback
+                            <p style={{ margin: '0 0 8px 0', fontSize: '0.875rem', color: 'var(--gray-700)' }}>{coachFeedbackOf(res)}</p>
+                            <button className="el__btn el__btn--ghost" onClick={() => { setEditingFeedbackId(res.id); setFeedbackText(coachFeedbackOf(res)); }} style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                              Editar feedback
                             </button>
                           </>
                         ) : (
-                          <button className="el__btn el__btn--ghost" onClick={() => { setEditingFeedbackId(res.id); setFeedbackText(''); }} style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
-                            + Añadir Feedback
-                          </button>
-                        )}
-                        {res.reviewedAt && (
-                          <div style={{ fontSize: '0.65rem', color: 'var(--gray-400)', marginTop: '8px' }}>
-                            Revisado el: {formatDateTime(res.reviewedAt)}
-                            {res.coachFeedbackUpdatedAt && res.coachFeedbackUpdatedAt !== res.reviewedAt && ` (Editado: ${formatDateTime(res.coachFeedbackUpdatedAt)})`}
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button className="el__btn el__btn--ghost" onClick={() => { setEditingFeedbackId(res.id); setFeedbackText(''); }} style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                              + Añadir feedback
+                            </button>
+                            {!isReviewed(res) && (
+                              <button className="el__btn el__btn--ghost" onClick={() => handleMarkReviewed(res.id)} style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                                Marcar como vista
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>

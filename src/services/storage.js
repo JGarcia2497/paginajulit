@@ -1,6 +1,6 @@
 import { sessionService } from './session.js';
 import { firestoreService } from './firestoreService.js';
-import { saveAssignmentTx, rescheduleAssignmentTx, saveResultTx } from './domainWrites.js';
+import { saveAssignmentTx, rescheduleAssignmentTx, saveResultTx, reviewResult } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
@@ -899,13 +899,18 @@ export const storage = {
     return true;
   },
 
-  saveWorkoutFeedback: async (resultId, feedbackText) => {
-    const res = await firestoreService.getDocument('workout_results', String(resultId));
-    if (!res) throw new Error("Resultado de entrenamiento no encontrado.");
-    res.feedbackText = feedbackText;
-    res.updatedAt = new Date().toISOString();
-    await firestoreService.setDocument('workout_results', String(resultId), res);
-    return res;
+  // Responder a una sesión: guarda el feedback y la deja revisada (a nombre
+  // de quien responde y con la hora del servidor). Devuelve el resultado
+  // actualizado.
+  saveWorkoutFeedback: async (resultId, feedbackText, reviewerName = '') => {
+    await reviewResult(resultId, { feedbackText, reviewed: true, reviewerName });
+    return firestoreService.getDocument('workout_results', String(resultId));
+  },
+
+  // "Marcar como vista": revisada sin feedback (o desmarcarla con reviewed=false).
+  markWorkoutResultReviewed: async (resultId, reviewerName = '', reviewed = true) => {
+    await reviewResult(resultId, { reviewed, reviewerName });
+    return firestoreService.getDocument('workout_results', String(resultId));
   },
 
   getTestEvolution: async (clientId, testDefinitionId) => {
@@ -1412,7 +1417,7 @@ const coachOnlyMethods = [
   'saveClient', 'deleteClient', 'saveAnamnesis', 'saveTestDefinition',
   'saveWorkout', 'deleteWorkout', 'saveProgram', 'deleteProgram',
   'saveProgramAssignment', 'deleteProgramAssignment', 'savePrivateNote',
-  'deletePrivateNote', 'revertMissedAssignment', 'saveWorkoutFeedback',
+  'deletePrivateNote', 'revertMissedAssignment', 'saveWorkoutFeedback', 'markWorkoutResultReviewed',
   'rescheduleWorkoutAssignment'
 ];
 
