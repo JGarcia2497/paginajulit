@@ -121,7 +121,7 @@ export const consumeInvite = onCall(async (request) => {
     );
 
     if (inviteQuery.empty) {
-      throw new HttpsError('not-found', 'Invalid or non-existent invitation');
+      throw new HttpsError('not-found', 'El enlace de invitación no es válido.');
     }
 
     const inviteDoc = inviteQuery.docs[0];
@@ -129,7 +129,9 @@ export const consumeInvite = onCall(async (request) => {
 
     // 2. Comprobar estado
     if (inviteData.status !== 'pending') {
-      throw new HttpsError('failed-precondition', `Invitation is already ${inviteData.status}`);
+      throw new HttpsError('failed-precondition', inviteData.status === 'accepted'
+        ? 'Esta invitación ya se ha usado. Si ya tienes cuenta, inicia sesión.'
+        : 'Esta invitación ya no es válida. Pide a tu entrenador un enlace nuevo.');
     }
 
     // 3. Comprobar expiración
@@ -140,7 +142,7 @@ export const consumeInvite = onCall(async (request) => {
         status: 'expired',
         version: FieldValue.increment(1)
       });
-      throw new HttpsError('failed-precondition', 'Invitation has expired');
+      throw new HttpsError('failed-precondition', 'La invitación ha caducado. Pide a tu entrenador un enlace nuevo.');
     }
 
     // 4. Inyección Idempotente de perfiles
@@ -149,6 +151,18 @@ export const consumeInvite = onCall(async (request) => {
 
     const userRef = db.collection('users').doc(uid);
     const clientRef = db.collection('clients').doc(String(clientId));
+
+    // Un entrenador u owner que abra el enlace con su propia sesión no debe
+    // quedar convertido en cliente.
+    const userSnap = await t.get(userRef);
+    const clientSnap = await t.get(clientRef);
+    if (!clientSnap.exists) {
+      throw new HttpsError('not-found', 'La ficha de esta invitación ya no existe.');
+    }
+    const currentRole = userSnap.exists ? userSnap.data().role : null;
+    if (currentRole === 'owner' || currentRole === 'coach') {
+      throw new HttpsError('failed-precondition', 'Esta invitación es para la cuenta de un deportista, no para un entrenador.');
+    }
 
     // El modelo real de la app vive en users/{uid}: role, organizationId,
     // clientId y status. Se actualiza aquí en vez de en una colección
@@ -164,10 +178,20 @@ export const consumeInvite = onCall(async (request) => {
 
     // linkedUserId es lo que permite al cliente leer su propia ficha
     // (ver firestore.rules).
-    t.set(clientRef, {
+    // Igual que al vincular a mano desde Gestión de Usuarios (storage.js,
+    // linkUserToClient): la ficha pasa a mostrar el email de la cuenta y se
+    // guarda el de contacto anterior para devolverlo al desvincular.
+    const clientUpdate = {
       linkedUserId: uid,
       updatedAt: FieldValue.serverTimestamp()
-    }, { merge: true });
+    };
+    if (auth.token.email) {
+      if (!clientSnap.data().linkedUserId) {
+        clientUpdate.emailBeforeLink = clientSnap.data().email || '';
+      }
+      clientUpdate.email = auth.token.email;
+    }
+    t.set(clientRef, clientUpdate, { merge: true });
 
     // 5. Marcar invitación como consumida
     t.update(inviteDoc.ref, {

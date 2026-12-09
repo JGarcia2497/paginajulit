@@ -11,6 +11,9 @@ import GroupPicker from './GroupPicker';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
 import './ClientManager.css';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { functionsService } from '../services/functionsService';
+import { sessionService } from '../services/session';
+import { buildInviteLink } from '../utils/invite';
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -47,6 +50,11 @@ function ClientDetail({
   const [client, setClient] = useState(null);
   const [coaches, setCoaches] = useState([]);
   const [linkedAccount, setLinkedAccount] = useState(null);
+  // Enlace de invitación para que el deportista cree su cuenta (createInvite).
+  const [inviteLink, setInviteLink] = useState('');
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteError, setInviteError] = useState('');
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [savingCoach, setSavingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
   const [activeTab, setActiveTab] = useState('info');
@@ -116,6 +124,37 @@ function ClientDetail({
         setLinkedAccount(null);
       });
   }, [client?.linkedUserId]);
+
+  async function handleCreateInvite() {
+    setInviteError('');
+    setInviteCopied(false);
+    if (!client?.email) {
+      setInviteError('Añade un email a la ficha (Editar perfil) antes de generar la invitación.');
+      return;
+    }
+    setInviteLoading(true);
+    try {
+      const { token } = await functionsService.call('createInvite', {
+        orgId: client.orgId || sessionService.getOrgId(),
+        clientId: String(clientId),
+        email: client.email,
+      });
+      setInviteLink(buildInviteLink(token));
+    } catch (err) {
+      setInviteError(err.message || 'No se pudo generar la invitación.');
+    } finally {
+      setInviteLoading(false);
+    }
+  }
+
+  async function handleCopyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+    } catch {
+      setInviteError('No se pudo copiar automáticamente: selecciona el enlace y cópialo.');
+    }
+  }
 
   async function handleAssignCoach(coachId) {
     setCoachError('');
@@ -350,6 +389,39 @@ function ClientDetail({
                       : <span className="cm__linked-none">Sin vincular</span>}
                   </span>
                 </div>
+                {!client.linkedUserId && (
+                  <div className="cm__invite">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleCreateInvite}
+                      disabled={inviteLoading}
+                    >
+                      {inviteLoading ? 'Generando…' : (inviteLink ? 'Generar un enlace nuevo' : 'Generar enlace de invitación')}
+                    </button>
+                    {inviteLink && (
+                      <>
+                        <div className="cm__invite-row">
+                          <input
+                            className="cm__invite-input"
+                            type="text"
+                            readOnly
+                            value={inviteLink}
+                            aria-label="Enlace de invitación"
+                            onFocus={e => e.target.select()}
+                          />
+                          <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyInvite}>
+                            {inviteCopied ? 'Copiado' : 'Copiar'}
+                          </button>
+                        </div>
+                        <span className="cm__invite-hint" role="status">
+                          Envíaselo al deportista. Caduca en 7 días; generar uno nuevo anula el anterior.
+                        </span>
+                      </>
+                    )}
+                    {inviteError && <span className="cm__invite-error" role="alert">{inviteError}</span>}
+                  </div>
+                )}
                 <div className="cm__info-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
                   <span className="cm__info-item-label">Observaciones Generales:</span>
                   <span className="cm__info-item-value" style={{ textAlign: 'left', fontWeight: 'normal', color: 'var(--gray-600)', marginTop: '4px' }}>

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthProvider';
 import { Mail, Lock } from 'lucide-react';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
+import { invitePath } from '../utils/invite';
 import './Auth.css';
 
 // Google Icon SVG Component
@@ -26,6 +27,10 @@ export default function Login() {
   
   const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+  // Si se llega desde una invitación, tras iniciar sesión se vuelve a ella.
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
+  const afterLogin = token ? invitePath(token) : '/';
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -37,7 +42,7 @@ export default function Login() {
       setError('');
       setLoading(true);
       await login(email, password);
-      navigate('/');
+      navigate(afterLogin, { replace: true });
     } catch (err) {
       console.error(err);
       setError('Credenciales incorrectas o error de conexión.');
@@ -51,7 +56,7 @@ export default function Login() {
       setError('');
       setGoogleLoading(true);
       await loginWithGoogle();
-      navigate('/');
+      navigate(afterLogin, { replace: true });
     } catch (err) {
       console.error(err);
       setError('Error al iniciar sesión con Google.');
@@ -113,12 +118,9 @@ export default function Login() {
         Google
       </Button>
 
-      <div className="auth-links">
-        ¿No tienes una cuenta?
-        <Link to="/register" className="auth-link">
-          Crear cuenta
-        </Link>
-      </div>
+      <p className="auth-links">
+        Las cuentas nuevas se crean desde el enlace de invitación de tu entrenador.
+      </p>
     </AuthLayout>
   );
 }

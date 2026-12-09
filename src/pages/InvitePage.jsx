@@ -1,24 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthProvider';
 import { functionsService } from '../services/functionsService';
+import { AuthLayout } from '../components/layout/AuthLayout';
+import { Button } from '../components/ui/Button';
+import { withToken } from '../utils/invite';
 import './Auth.css';
 
 export default function InvitePage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
-  
+  const { currentUser, userProfile, logout } = useAuth();
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    if (!token) {
-      setError('Token de invitación no válido o ausente.');
-    }
-  }, [token]);
+  const isStaff = userProfile?.role === 'owner' || userProfile?.role === 'coach';
 
   async function handleConsumeInvite() {
     if (!token || !currentUser) return;
@@ -28,9 +27,9 @@ export default function InvitePage() {
     try {
       await functionsService.call('consumeInvite', { token });
       setSuccess(true);
-      setTimeout(() => {
-        navigate('/'); // Redirigir al dashboard al aceptar
-      }, 2000);
+      // El perfil (users/{uid}) se actualiza en vivo con el rol de cliente
+      // y su ficha; "/" lleva al portal del deportista.
+      setTimeout(() => navigate('/', { replace: true }), 1500);
     } catch (err) {
       console.error(err);
       setError(err.message || 'Error al procesar la invitación');
@@ -39,61 +38,73 @@ export default function InvitePage() {
     }
   }
 
-  if (error) {
+  if (!token) {
     return (
-      <div className="auth-container">
-        <div className="auth-card">
-          <h2>Invitación Inválida</h2>
-          <div className="alert error">{error}</div>
-          <Link to="/" className="btn secondary block">Ir al inicio</Link>
+      <AuthLayout title="Invitación no válida" error="El enlace de invitación no es válido o está incompleto.">
+        <div className="auth-links">
+          <Link to="/login" className="auth-link">Ir a iniciar sesión</Link>
         </div>
-      </div>
+      </AuthLayout>
     );
   }
 
   if (success) {
     return (
-      <div className="auth-container">
-        <div className="auth-card">
-          <h2>¡Invitación Aceptada!</h2>
-          <div className="alert success">Cuenta vinculada correctamente. Redirigiendo...</div>
+      <AuthLayout title="¡Invitación aceptada!" message="Cuenta vinculada correctamente. Entrando en tu portal..." />
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <AuthLayout
+        title="Has recibido una invitación"
+        subtitle="Crea tu cuenta (o inicia sesión si ya tienes una) para acceder a tu plan de entrenamiento."
+      >
+        <div className="auth-form">
+          <Button onClick={() => navigate(withToken('/register', token))}>Crear cuenta</Button>
         </div>
-      </div>
+        <div className="auth-links">
+          ¿Ya tienes una cuenta?
+          <Link to={withToken('/login', token)} className="auth-link">Iniciar sesión</Link>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (isStaff) {
+    return (
+      <AuthLayout
+        title="Invitación de deportista"
+        subtitle={`Has iniciado sesión como ${currentUser.email}, que es una cuenta de entrenador. Cierra sesión y abre el enlace con la cuenta del deportista.`}
+      >
+        <div className="auth-form">
+          <Button onClick={logout}>Cerrar sesión</Button>
+        </div>
+        <div className="auth-links">
+          <Link to="/" className="auth-link">Volver a la app</Link>
+        </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h2>Has recibido una invitación</h2>
-        <p>Para acceder a tu plan de entrenamiento, necesitas vincular esta invitación con una cuenta.</p>
-        
-        {currentUser ? (
-          <div className="invite-actions">
-            <p>Conectado como <strong>{currentUser.email}</strong></p>
-            <button 
-              className="btn primary block" 
-              onClick={handleConsumeInvite}
-              disabled={loading}
-            >
-              {loading ? 'Procesando...' : 'Aceptar Invitación'}
-            </button>
-            <button 
-              className="btn secondary block"
-              onClick={() => navigate('/')}
-              style={{marginTop: '10px'}}
-            >
-              Cancelar
-            </button>
-          </div>
-        ) : (
-          <div className="invite-actions">
-            <p>Inicia sesión o regístrate para aceptar la invitación.</p>
-            <Link to="/login" className="btn primary block">Iniciar Sesión</Link>
-            <Link to="/register" className="btn secondary block" style={{marginTop: '10px'}}>Crear Cuenta</Link>
-          </div>
-        )}
+    <AuthLayout
+      title="Has recibido una invitación"
+      subtitle="Acepta la invitación para vincular esta cuenta a tu ficha de deportista."
+      error={error}
+    >
+      <p className="auth-subtitle" style={{ textAlign: 'center' }}>
+        Conectado como <strong>{currentUser.email}</strong>
+      </p>
+      <div className="auth-form">
+        <Button onClick={handleConsumeInvite} loading={loading}>Aceptar invitación</Button>
       </div>
-    </div>
+      <div className="auth-links">
+        ¿No es tu cuenta?
+        <button type="button" className="auth-link" style={{ background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }} onClick={logout}>
+          Cerrar sesión
+        </button>
+      </div>
+    </AuthLayout>
   );
 }

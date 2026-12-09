@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthProvider';
 import { Mail, Lock } from 'lucide-react';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
+import { invitePath, withToken } from '../utils/invite';
 import './Auth.css';
 
 // Google Icon SVG Component
@@ -27,6 +28,10 @@ export default function Register() {
   
   const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+  // El registro solo está abierto con un enlace de invitación: tras crear
+  // la cuenta se vuelve a /invite para aceptarla y vincular la ficha.
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -42,7 +47,7 @@ export default function Register() {
       setError('');
       setLoading(true);
       await register(email, password);
-      navigate('/');
+      navigate(invitePath(token), { replace: true });
     } catch (err) {
       console.error(err);
       setError('Error al crear la cuenta: ' + err.message);
@@ -56,13 +61,29 @@ export default function Register() {
       setError('');
       setGoogleLoading(true);
       await loginWithGoogle();
-      navigate('/');
+      navigate(invitePath(token), { replace: true });
     } catch (err) {
       console.error(err);
       setError('Error al iniciar sesión con Google.');
     } finally {
       setGoogleLoading(false);
     }
+  }
+
+  if (!token) {
+    return (
+      <AuthLayout
+        title="Registro solo por invitación"
+        subtitle="Las cuentas se crean desde el enlace de invitación que te envía tu entrenador."
+      >
+        <div className="auth-links">
+          ¿Ya tienes una cuenta?
+          <Link to="/login" className="auth-link">
+            Iniciar sesión
+          </Link>
+        </div>
+      </AuthLayout>
+    );
   }
 
   return (
@@ -125,7 +146,7 @@ export default function Register() {
 
       <div className="auth-links">
         ¿Ya tienes una cuenta?
-        <Link to="/login" className="auth-link">
+        <Link to={withToken('/login', token)} className="auth-link">
           Iniciar sesión
         </Link>
       </div>
