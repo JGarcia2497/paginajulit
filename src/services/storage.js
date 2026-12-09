@@ -4,9 +4,6 @@ import { saveAssignmentTx, rescheduleAssignmentTx, saveResultTx } from './domain
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
-  CATEGORIES: 'fitcoach_categories', // Legacy - se migra a fitcoach_exercise_categories
-  SUBCATEGORIES: 'fitcoach_subcategories', // Legacy - se migra a fitcoach_exercise_subcategories
-
   // Catálogos Normalizados V4
   EX_CATEGORIES: 'fitcoach_ex_categories',
   EX_SUBCATEGORIES: 'fitcoach_ex_subcategories',
@@ -35,7 +32,6 @@ export const KEYS = {
   CHANGE_HISTORY: 'fitcoach_change_history'
 };
 
-const CURRENT_SCHEMA_VERSION = 8;
 
 
 const getCollection = async (coll) => {
@@ -347,16 +343,6 @@ export const storage = {
     return firestoreService.getDocumentsByQuery('clients', filters);
   },
 
-  // Todos los clientes de la organización, sin filtrar por rol. Solo para
-  // usos internos donde hace falta resolver nombres (p. ej. el calendario).
-  getAllClientsInOrg: async () => {
-    const orgId = sessionService.getOrgId();
-    if (!orgId) return [];
-    return firestoreService.getDocumentsByQuery('clients', [
-      { field: 'orgId', op: '==', value: orgId }
-    ]);
-  },
-
   getClientById: async (id) => {
     return firestoreService.getDocument('clients', String(id));
   },
@@ -393,63 +379,6 @@ export const storage = {
     await firestoreService.deleteDocument('clients', String(id));
     return true;
   },
-  deleteAssessment: async (id) => {
-    return firestoreService.deleteDocument('assessments', String(id));
-  },
-
-  migrateLegacyData: async () => {
-    const orgId = sessionService.getOrgId();
-    if (!orgId) return;
-    const isMigrated = localStorage.getItem(`migrated_from_localstorage_${orgId}`);
-    if (isMigrated) return;
-
-    try {
-      console.log('Iniciando migración de datos legacy desde localStorage...');
-      let totalMigrated = 0;
-
-      // Iterar por todas las llaves posibles
-      for (const [keyName, localKey] of Object.entries(KEYS)) {
-        const collectionName = keyName.toLowerCase();
-        
-        const localData = localStorage.getItem(localKey);
-        if (localData) {
-          try {
-            const items = JSON.parse(localData);
-            if (Array.isArray(items) && items.length > 0) {
-              console.log(`Migrando ${items.length} items de ${localKey} a la colección ${collectionName}...`);
-              let count = 0;
-              for (const item of items) {
-                // Forzar orgId si no lo tiene
-                const docData = { ...item, orgId: item.orgId || orgId };
-                
-                // Usar el ID original si existe, sino generar uno
-                const docId = String(docData.id || generateUUID());
-                if (!docData.id) docData.id = docId;
-
-                await firestoreService.setDocument(collectionName, docId, docData);
-                count++;
-                totalMigrated++;
-              }
-              console.log(`Migrados ${count} documentos a ${collectionName}`);
-            }
-          } catch (err) {
-            console.error(`Error parseando ${localKey} de localStorage:`, err);
-          }
-        }
-      }
-
-      localStorage.setItem(`migrated_from_localstorage_${orgId}`, 'true');
-      console.log(`Migración completada exitosamente. Total documentos: ${totalMigrated}`);
-      
-      if (totalMigrated > 0) {
-        // Forzar recarga si se migraron cosas
-        window.location.reload();
-      }
-    } catch (err) {
-      console.error('Error migrando data de localStorage:', err);
-    }
-  },
-
   // ANAMNESIS
   getAnamnesisByClientId: async (clientId) => {
     // Una ficha por cliente. Antes se devolvía la lista entera y las
@@ -650,11 +579,6 @@ export const storage = {
     }
 
     return saved;
-  },
-
-  rescheduleAssignment: async (assignmentId, newDate, version) => {
-    await rescheduleAssignmentTx(assignmentId, newDate, version);
-    return true;
   },
 
   deleteWorkoutAssignment: async (id) => {
@@ -1508,21 +1432,5 @@ coachOnlyMethods.forEach(method => {
     };
   }
 });
-
-// Helper for ChangeLogs (Re-added since it was lost)
-storage.saveChangeLog = async (log) => {
-  const orgId = sessionService.getOrgId();
-  const userId = sessionService.getUserId() || 'system';
-  let saved = {
-    ...log,
-    orgId,
-    userId,
-    actorId: userId,
-    id: generateUUID(),
-    createdAt: new Date().toISOString()
-  };
-  await firestoreService.setDocument('audit_logs', String(saved.id), saved);
-  return saved;
-};
 
 export default storage;

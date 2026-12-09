@@ -1,4 +1,4 @@
-// Utilidades para formatear fechas de manera segura en FitCoachPro
+// Utilidades para formatear fechas de manera segura en Julit
 
 /**
  * Convierte un Date a la clave local "AAAA-MM-DD" que usa el calendario.

@@ -348,9 +348,6 @@ function ClientDetail({
         <button className={`cm__detail-tab-btn ${activeTab === 'calendar' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('calendar')}>
           Calendario
         </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'payments' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('payments')}>
-          Pagos
-        </button>
         <button className={`cm__detail-tab-btn ${activeTab === 'notes' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('notes')}>
           Notas Privadas ({notes.length})
         </button>
@@ -675,15 +672,6 @@ function ClientDetail({
         {activeTab === 'calendar' && (
           <div className="cm__detail-section">
             <ClientCalendarTab clientId={client.id} />
-          </div>
-        )}
-
-        {activeTab === 'payments' && (
-          <div className="cm__placeholder">
-            <h4 className="cm__placeholder-title">Gestión de pagos</h4>
-            <p className="cm__placeholder-desc">
-              Historial de suscripciones y facturación del deportista.
-            </p>
           </div>
         )}
 

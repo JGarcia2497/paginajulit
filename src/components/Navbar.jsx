@@ -53,7 +53,7 @@ export default function Navbar({ activeTab, onTabChange, role, onLogout }) {
             />
           </svg>
         </div>
-        <span className="navbar__brand-name">FitCoach<span className="navbar__brand-accent">Pro</span></span>
+        <span className="navbar__brand-name">Julit</span>
       </button>
 
       {/* ── Tabs (escritorio) ── */}

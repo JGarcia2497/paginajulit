@@ -1,0 +1,102 @@
+# CLAUDE.md
+
+Guía para trabajar en este repositorio. Léela antes de tocar nada.
+
+## Qué es
+
+Julit: web de entrenamiento para un entrenador (owner) y sus deportistas.
+React 19 + Vite + Firebase (Authentication y Cloud Firestore). Interfaz,
+comentarios, mensajes y commits **en español**. El usuario no es técnico:
+explícale las cosas sin jerga.
+
+Roles (campo `role` en `users/{uid}`):
+- `owner`: todo; el email de `src/config/roles.js` (`OWNER_EMAILS`), que debe
+  coincidir con `isBootstrapOwner()` en `firestore.rules`.
+- `coach`: solo las fichas con `clients.coachId == su uid`.
+- `client`: el deportista; solo sus datos (`users.clientId` ↔ `clients.linkedUserId`).
+  Al registrarse queda `status: 'pending_assignment'` hasta aceptar una
+  invitación o que el owner lo vincule en Usuarios.
+
+## Cómo se trabaja aquí
+
+- **Los cambios van directos a `main`** (commit y push), sin ramas ni pull
+  requests, salvo que el usuario pida otra cosa. Un commit por tarea, con
+  mensaje en español que explique el porqué.
+- Antes de cada commit: `npm run build` sin errores y probar el cambio en
+  local con emuladores (ver abajo). Si tocas `firestore.rules`, añade tests
+  y pasa `npm run test:rules`.
+- `docs/auditoria.md` es la auditoría con el plan de mejoras (C1..C3, I1..I10,
+  M1..M16). Cuando arregles un punto, cítalo en el commit.
+
+## Despliegue
+
+| Qué | Cómo |
+|---|---|
+| Web | Automática con GitHub Actions: `.github/workflows/deploy.yml` publica en GitHub Pages en cada push a `main` (base `/paginajulit/`). |
+| Reglas e índices de Firestore | GitHub Actions: `.github/workflows/firebase-deploy.yml` (`firebase deploy --only firestore:rules,firestore:indexes --project julit-7df90`) al cambiar `firestore.rules` o `firestore.indexes.json`, o a mano. Usa el secreto `FIREBASE_SERVICE_ACCOUNT_JULIT_7DF90`. Si falla o no existe el secreto, se publican a mano: Firebase Console → Firestore → Reglas → pegar `firestore.rules` → Publicar. |
+| Cloud Functions | **No se usan ni se publican.** El proyecto está (o va a estar) en el plan gratuito Spark. |
+
+Ojo con el orden: la web se publica sola en cuanto llega a `main`. Si un
+cambio de la web necesita reglas nuevas, las reglas tienen que estar
+publicadas a la vez o antes; si no, esa parte falla en producción.
+
+## Sin Cloud Functions
+
+No añadas Cloud Functions ni nada que necesite el plan Blaze (Storage,
+funciones, extensiones de pago...). Todo se escribe desde la web y la
+seguridad va en `firestore.rules`:
+- Invitaciones: `src/services/invitations.js`. El id de
+  `client_invitations/{id}` es el SHA-256 del token del enlace. Aceptar es una
+  transacción (invitación + `users` + `clients`) que las reglas validan con
+  `getAfter()`.
+- Asignar, reprogramar y guardar resultados: `src/services/domainWrites.js`,
+  en transacciones con control de versión y entrada en `audit_logs`.
+- `functions/` se queda en el repo solo como referencia; no está en
+  `firebase.json`.
+
+## Estructura
+
+- `src/App.jsx`: rutas. HashRouter (las URL llevan `#/`). Portal del
+  deportista en `/client`; pestañas del entrenador en `/coach/clients`,
+  `/coach/library`, `/coach/workouts`, `/coach/schedule`, `/coach/users`.
+  Cada pantalla se carga con `React.lazy`, dentro de un `ErrorBoundary`.
+- `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
+  InvitePage).
+- `src/components/`: pantallas y modales. Las grandes: `ClientManager`
+  (fichas), `ClientPortal` (deportista), `WorkoutManager` +
+  `WorkoutBuilderView`, `ProgramManager` + `ProgramBuilderView`,
+  `GlobalCalendar`, `UserManager`, `ExerciseLibrary`, `AssessmentTab`.
+- `src/services/storage.js`: casi todo el acceso a datos. Filtra por
+  `orgId`/`coachId`/`clientId` en la propia consulta, porque las reglas
+  rechazan las consultas que no puedan demostrar que cumplen.
+- `src/services/firestoreService.js`: envoltorio fino de Firestore.
+- `src/contexts/AuthProvider.jsx`: sesión, perfil `users/{uid}` en vivo y
+  arranque del owner.
+- `src/utils/toast.js` + `components/Toaster.jsx`: avisos. Usa
+  `toast.success()` / `toast.error()`; **nunca `alert()`**. Para confirmar
+  acciones destructivas se sigue usando `window.confirm()`.
+- `firestore.rules` + `test/`: seguridad y sus tests.
+- `scripts/`: utilidades sueltas que se ejecutan a mano.
+
+## Comandos
+
+```bash
+npm ci
+npx firebase emulators:start --only auth,firestore --project julit-mock-project
+VITE_USE_FIREBASE_EMULATOR=true npm run dev   # en otra terminal
+npm run build
+npm run lint
+npm run test:rules   # arranca el emulador de Firestore y pasa test/
+```
+
+Con emuladores el proyecto es `julit-mock-project`. El owner de pruebas se
+crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
+
+## Convenciones
+
+- Fechas de sesión (`scheduledAt`) como `YYYY-MM-DD` local, sin hora.
+- Firestore rechaza `undefined`: limpia los campos antes de guardar.
+- Botones y elementos clicables deben funcionar con teclado (`<button>`, no
+  `div` con `onClick`); los botones de solo icono llevan `aria-label`.
+- Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
+  `--radius-*`) en vez de colores sueltos.

@@ -43,11 +43,11 @@ function drawBrandHeader(doc, { coachName }) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(255, 255, 255);
-  doc.text('FC', PAGE_MARGIN_X + 4, y - 1.1, { align: 'center' });
+  doc.text('J', PAGE_MARGIN_X + 4, y - 1.1, { align: 'center' });
 
   doc.setFontSize(11.5);
   doc.setTextColor(...ACCENT);
-  doc.text('FitCoachPro', PAGE_MARGIN_X + 11, y - 1.1);
+  doc.text('Julit', PAGE_MARGIN_X + 11, y - 1.1);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
