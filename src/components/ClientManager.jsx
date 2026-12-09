@@ -11,7 +11,7 @@ import GroupPicker from './GroupPicker';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
 import './ClientManager.css';
 import { overlayCloseProps } from '../utils/overlayClose';
-import { functionsService } from '../services/functionsService';
+import { createInvite } from '../services/invitations';
 import { sessionService } from '../services/session';
 import { buildInviteLink } from '../utils/invite';
 
@@ -134,7 +134,7 @@ function ClientDetail({
     }
     setInviteLoading(true);
     try {
-      const { token } = await functionsService.call('createInvite', {
+      const { token } = await createInvite({
         orgId: client.orgId || sessionService.getOrgId(),
         clientId: String(clientId),
         email: client.email,

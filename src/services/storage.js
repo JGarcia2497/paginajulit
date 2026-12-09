@@ -1,6 +1,6 @@
 import { sessionService } from './session.js';
 import { firestoreService } from './firestoreService.js';
-import { functionsService } from './functionsService.js';
+import { saveAssignmentTx, rescheduleAssignmentTx, saveResultTx } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
@@ -641,8 +641,8 @@ export const storage = {
       saved.id = generateUUID();
     }
 
-    // Call Cloud Function for critical mutation
-    await functionsService.call('saveAssignmentFn', { assignment: saved });
+    // Transacción directa: asignación + auditoría (ver domainWrites.js).
+    await saveAssignmentTx(saved);
 
     // RECALCULAR PROGRESO DERIVADO SI TIENE PROGRAMA VINCULADO
     if (saved.programAssignmentId) {
@@ -653,13 +653,7 @@ export const storage = {
   },
 
   rescheduleAssignment: async (assignmentId, newDate, version) => {
-    const orgId = sessionService.getOrgId();
-    await functionsService.call('rescheduleAssignmentFn', {
-      assignmentId: String(assignmentId),
-      newDate,
-      orgId,
-      version
-    });
+    await rescheduleAssignmentTx(assignmentId, newDate, version);
     return true;
   },
 
@@ -959,7 +953,7 @@ export const storage = {
       saved.workoutAssignmentId = saved.assignmentId;
     }
 
-    await functionsService.call('saveResultFn', { result: saved });
+    await saveResultTx(saved);
     return saved;
   },
 
@@ -1483,11 +1477,7 @@ export const storage = {
   },
 
   rescheduleWorkoutAssignment: async (assignmentId, newDateStr) => {
-    const wa = await firestoreService.getDocument('workout_assignments', String(assignmentId));
-    if (!wa) throw new Error("Asignación no encontrada.");
-    wa.scheduledAt = newDateStr;
-    wa.updatedAt = new Date().toISOString();
-    await firestoreService.setDocument('workout_assignments', String(assignmentId), wa);
+    await rescheduleAssignmentTx(assignmentId, newDateStr);
     return true;
   }
 };
@@ -1527,6 +1517,7 @@ storage.saveChangeLog = async (log) => {
     ...log,
     orgId,
     userId,
+    actorId: userId,
     id: generateUUID(),
     createdAt: new Date().toISOString()
   };

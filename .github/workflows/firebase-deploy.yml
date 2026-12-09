@@ -1,0 +1,62 @@
+name: Deploy Firestore rules and indexes
+
+# Publica en Firebase (proyecto julit-7df90) las reglas de Firestore y los
+# índices. Nunca publica Cloud Functions: la app funciona en el plan gratuito
+# Spark sin ellas (ver README). Se lanza solo cuando un push a main toca las
+# reglas o los índices, o a mano desde la pestaña Actions de GitHub.
+# La web (GitHub Pages) se publica aparte, en deploy.yml.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - firestore.rules
+      - firestore.indexes.json
+      - .github/workflows/firebase-deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Nunca dos despliegues a la vez; si llega otro push, espera a que acabe el
+# que está en marcha en vez de cortarlo a medias.
+concurrency:
+  group: firebase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # firebase-tools viene como devDependency del proyecto.
+      - name: Install Firebase CLI
+        run: npm ci
+
+      # Cuenta de servicio guardada en el secreto FIREBASE_SERVICE_ACCOUNT_JULIT_7DF90
+      # (el JSON completo de la clave). Deja GOOGLE_APPLICATION_CREDENTIALS
+      # apuntando a ella, que es lo que usa la CLI de Firebase.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JULIT_7DF90 }}
+
+      # Solo reglas e índices, nunca "functions". Los índices que existan en
+      # Firebase y no estén en firestore.indexes.json no se borran (eso solo
+      # lo haría --force).
+      - name: Deploy
+        run: >
+          npx firebase deploy
+          --only firestore:rules,firestore:indexes
+          --project julit-7df90
+          --non-interactive

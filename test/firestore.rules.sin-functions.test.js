@@ -1,0 +1,303 @@
+// Reglas que sustituyen a las Cloud Functions (createInvite, consumeInvite,
+// saveAssignmentFn, rescheduleAssignmentFn y saveResultFn): la web escribe
+// directamente en Firestore y estas reglas hacen las comprobaciones que
+// antes hacía el servidor.
+//
+// Requiere el emulador de Firestore en 127.0.0.1:8080:
+//   npx firebase emulators:exec --only firestore --project julit-mock-project "npx vitest run"
+
+import { readFileSync } from 'fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+
+const { serverTimestamp } = firebase.firestore.FieldValue;
+const { Timestamp } = firebase.firestore;
+
+let testEnv;
+
+const DAY = 24 * 60 * 60 * 1000;
+const inDays = (d) => Timestamp.fromMillis(Date.now() + d * DAY);
+
+beforeAll(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: 'julit-mock-project-sinfn',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  });
+});
+
+afterAll(async () => {
+  await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const users = [
+      { uid: 'ownerA', role: 'owner', organizationId: 'orgA', clientId: null, status: 'active' },
+      { uid: 'coachA', role: 'coach', organizationId: 'orgA', clientId: null, status: 'active' },
+      { uid: 'coachA2', role: 'coach', organizationId: 'orgA', clientId: null, status: 'active' },
+      { uid: 'coachB', role: 'coach', organizationId: 'orgB', clientId: null, status: 'active' },
+      { uid: 'clientA', role: 'client', organizationId: 'orgA', clientId: 'clientDocA', status: 'active' },
+      // Recién registrados, pendientes de vincular (como los crea authService).
+      { uid: 'newUser', role: 'client', organizationId: null, clientId: null, status: 'pending_assignment' },
+      { uid: 'newUser2', role: 'client', organizationId: null, clientId: null, status: 'pending_assignment' },
+    ];
+    for (const u of users) {
+      await db.collection('users').doc(u.uid).set({ ...u, email: `${u.uid}@test.com` });
+    }
+    await db.collection('clients').doc('clientDocA').set({ orgId: 'orgA', firstName: 'A', coachId: 'coachA', linkedUserId: 'clientA', email: 'clientA@test.com' });
+    await db.collection('clients').doc('clientDocA2').set({ orgId: 'orgA', firstName: 'A2', coachId: 'coachA2' });
+    await db.collection('clients').doc('clientDocNew').set({ orgId: 'orgA', firstName: 'Nuevo', coachId: 'coachA', email: 'contacto@test.com' });
+
+    // Invitaciones ya creadas (el id es el hash del token; aquí da igual).
+    const base = { orgId: 'orgA', clientId: 'clientDocNew', email: 'contacto@test.com', invitedBy: 'coachA', createdAt: Timestamp.now() };
+    await db.collection('client_invitations').doc('invPending').set({ ...base, status: 'pending', expiresAt: inDays(7) });
+    await db.collection('client_invitations').doc('invExpired').set({ ...base, status: 'pending', expiresAt: inDays(-1) });
+    await db.collection('client_invitations').doc('invAccepted').set({ ...base, status: 'accepted', acceptedBy: 'someone', expiresAt: inDays(7) });
+    await db.collection('client_invitations').doc('invOtherClient').set({ ...base, clientId: 'clientDocA2', status: 'pending', expiresAt: inDays(7) });
+
+    await db.collection('workout_assignments').doc('asgA').set({ orgId: 'orgA', clientId: 'clientDocA', workoutId: 'w1', scheduledAt: '2026-12-10', status: 'pending', version: 1 });
+    await db.collection('workout_assignments').doc('asgA2').set({ orgId: 'orgA', clientId: 'clientDocA2', workoutId: 'w1', scheduledAt: '2026-12-10', status: 'pending', version: 1 });
+    await db.collection('workout_assignments').doc('asgDone').set({ orgId: 'orgA', clientId: 'clientDocA', workoutId: 'w1', scheduledAt: '2026-12-01', status: 'completed', version: 2 });
+    await db.collection('workout_assignments').doc('asgCancelled').set({ orgId: 'orgA', clientId: 'clientDocA', workoutId: 'w1', scheduledAt: '2026-12-01', status: 'cancelled', version: 1 });
+    await db.collection('workout_results').doc('resA').set({ orgId: 'orgA', clientId: 'clientDocA', assignmentId: 'asgDone', status: 'submitted', feedbackText: 'Bien hecho', version: 1 });
+  });
+});
+
+const dbAs = (uid, email = `${uid}@test.com`) => testEnv.authenticatedContext(uid, { email }).firestore();
+
+// Lo mismo que hace acceptInvite() en src/services/invitations.js.
+function acceptTx(db, uid, email, inviteId, invite) {
+  return db.runTransaction(async (t) => {
+    const inviteRef = db.collection('client_invitations').doc(inviteId);
+    await t.get(inviteRef);
+    t.update(inviteRef, { status: 'accepted', acceptedBy: uid, acceptedAt: serverTimestamp() });
+    t.update(db.collection('users').doc(uid), {
+      role: 'client', organizationId: invite.orgId, clientId: invite.clientId,
+      status: 'active', inviteId, updatedAt: 'now'
+    });
+    t.update(db.collection('clients').doc(invite.clientId), {
+      linkedUserId: uid, email, emailBeforeLink: 'contacto@test.com', updatedAt: 'now'
+    });
+  });
+}
+
+const NEW_INVITE = { orgId: 'orgA', clientId: 'clientDocNew', email: 'contacto@test.com' };
+
+describe('Invitaciones (sustituye a createInvite / consumeInvite)', () => {
+  const newInvite = (uid, extra = {}) => ({
+    ...NEW_INVITE, status: 'pending', invitedBy: uid, createdAt: serverTimestamp(), expiresAt: inDays(6.9), ...extra
+  });
+
+  it('El entrenador de la ficha crea una invitación', async () => {
+    await assertSucceeds(dbAs('coachA').collection('client_invitations').doc('inv1').set(newInvite('coachA')));
+  });
+
+  it('El owner de la organización crea una invitación', async () => {
+    await assertSucceeds(dbAs('ownerA').collection('client_invitations').doc('inv1').set(newInvite('ownerA')));
+  });
+
+  it('Un entrenador que no lleva la ficha, otra organización o un deportista no pueden crearla', async () => {
+    await assertFails(dbAs('coachA2').collection('client_invitations').doc('inv1').set(newInvite('coachA2')));
+    await assertFails(dbAs('coachB').collection('client_invitations').doc('inv1').set(newInvite('coachB')));
+    await assertFails(dbAs('clientA').collection('client_invitations').doc('inv1').set(newInvite('clientA')));
+    await assertFails(dbAs('newUser').collection('client_invitations').doc('inv1').set(newInvite('newUser')));
+  });
+
+  it('No se puede crear con más de 7 días de caducidad, ya aceptada o a nombre de otro', async () => {
+    const db = dbAs('coachA');
+    await assertFails(db.collection('client_invitations').doc('inv1').set(newInvite('coachA', { expiresAt: inDays(30) })));
+    await assertFails(db.collection('client_invitations').doc('inv2').set(newInvite('coachA', { status: 'accepted' })));
+    await assertFails(db.collection('client_invitations').doc('inv3').set(newInvite('ownerA')));
+  });
+
+  it('El entrenador lista las pendientes de su ficha y las anula', async () => {
+    const db = dbAs('coachA');
+    await assertSucceeds(db.collection('client_invitations')
+      .where('orgId', '==', 'orgA').where('clientId', '==', 'clientDocNew').where('status', '==', 'pending').get());
+    await assertSucceeds(db.collection('client_invitations').doc('invPending').update({ status: 'revoked', revokedAt: serverTimestamp() }));
+  });
+
+  it('Un deportista no lista ni anula invitaciones', async () => {
+    const db = dbAs('newUser');
+    await assertFails(db.collection('client_invitations').where('orgId', '==', 'orgA').get());
+    await assertFails(db.collection('client_invitations').doc('invPending').update({ status: 'revoked', revokedAt: serverTimestamp() }));
+  });
+
+  it('Una cuenta nueva acepta la invitación: perfil activo y ficha vinculada a la vez', async () => {
+    const db = dbAs('newUser', 'nuevo@test.com');
+    await assertSucceeds(acceptTx(db, 'newUser', 'nuevo@test.com', 'invPending', NEW_INVITE));
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const adb = ctx.firestore();
+      const user = (await adb.collection('users').doc('newUser').get()).data();
+      expect(user).toMatchObject({ role: 'client', organizationId: 'orgA', clientId: 'clientDocNew', status: 'active' });
+      const ficha = (await adb.collection('clients').doc('clientDocNew').get()).data();
+      expect(ficha.linkedUserId).toBe('newUser');
+      const inv = (await adb.collection('client_invitations').doc('invPending').get()).data();
+      expect(inv.status).toBe('accepted');
+    });
+
+    // Ya vinculado, ve su ficha.
+    await assertSucceeds(db.collection('clients').doc('clientDocNew').get());
+  });
+
+  it('Una invitación solo se usa una vez', async () => {
+    await assertSucceeds(acceptTx(dbAs('newUser', 'nuevo@test.com'), 'newUser', 'nuevo@test.com', 'invPending', NEW_INVITE));
+    await assertFails(acceptTx(dbAs('newUser2', 'otro@test.com'), 'newUser2', 'otro@test.com', 'invPending', NEW_INVITE));
+    await assertFails(acceptTx(dbAs('newUser2', 'otro@test.com'), 'newUser2', 'otro@test.com', 'invAccepted', NEW_INVITE));
+  });
+
+  it('Una invitación caducada no se puede aceptar', async () => {
+    await assertFails(acceptTx(dbAs('newUser', 'nuevo@test.com'), 'newUser', 'nuevo@test.com', 'invExpired', NEW_INVITE));
+  });
+
+  it('Un entrenador u owner no se convierte en cliente al aceptarla', async () => {
+    await assertFails(acceptTx(dbAs('coachA'), 'coachA', 'coachA@test.com', 'invPending', NEW_INVITE));
+    await assertFails(acceptTx(dbAs('ownerA'), 'ownerA', 'ownerA@test.com', 'invPending', NEW_INVITE));
+  });
+
+  it('No se puede aceptar a medias (solo perfil, solo ficha o solo invitación)', async () => {
+    const db = dbAs('newUser', 'nuevo@test.com');
+    await assertFails(db.collection('users').doc('newUser').update({
+      role: 'client', organizationId: 'orgA', clientId: 'clientDocNew', status: 'active', inviteId: 'invPending'
+    }));
+    await assertFails(db.collection('clients').doc('clientDocNew').update({ linkedUserId: 'newUser', email: 'nuevo@test.com' }));
+    await assertFails(db.collection('client_invitations').doc('invPending').update({
+      status: 'accepted', acceptedBy: 'newUser', acceptedAt: serverTimestamp()
+    }));
+  });
+
+  it('Con una invitación no se puede vincular otra ficha ni otra organización', async () => {
+    const db = dbAs('newUser', 'nuevo@test.com');
+    // La invitación es de clientDocNew, pero intenta quedarse con clientDocA2.
+    await assertFails(acceptTx(db, 'newUser', 'nuevo@test.com', 'invPending', { ...NEW_INVITE, clientId: 'clientDocA2' }));
+    await assertFails(acceptTx(db, 'newUser', 'nuevo@test.com', 'invPending', { ...NEW_INVITE, orgId: 'orgB' }));
+  });
+
+  it('Al aceptar no se puede poner un email distinto al de la cuenta', async () => {
+    await assertFails(acceptTx(dbAs('newUser', 'nuevo@test.com'), 'newUser', 'falso@test.com', 'invPending', NEW_INVITE));
+  });
+});
+
+describe('Asignaciones (sustituye a saveAssignmentFn / rescheduleAssignmentFn)', () => {
+  const asg = (orgId) => ({ orgId, clientId: 'clientDocA', workoutId: 'w1', scheduledAt: '2026-12-20', status: 'pending', version: 1 });
+
+  it('Un entrenador u owner asigna en su organización, con auditoría en la misma transacción', async () => {
+    for (const uid of ['coachA', 'ownerA']) {
+      const db = dbAs(uid);
+      await assertSucceeds(db.runTransaction(async (t) => {
+        const ref = db.collection('workout_assignments').doc(`new-${uid}`);
+        await t.get(ref);
+        t.set(ref, asg('orgA'));
+        t.set(db.collection('audit_logs').doc(), { orgId: 'orgA', action: 'WORKOUT_ASSIGNED', actorId: uid, createdAt: serverTimestamp() });
+      }));
+    }
+  });
+
+  it('No se asigna en otra organización ni siendo deportista', async () => {
+    await assertFails(dbAs('coachB').collection('workout_assignments').doc('x').set(asg('orgA')));
+    await assertFails(dbAs('coachA').collection('workout_assignments').doc('x').set(asg('orgB')));
+    await assertFails(dbAs('clientA').collection('workout_assignments').doc('x').set(asg('orgA')));
+  });
+
+  it('El entrenador reprograma; otra organización y el deportista no', async () => {
+    await assertSucceeds(dbAs('coachA').collection('workout_assignments').doc('asgA').update({ scheduledAt: '2026-12-11', version: 2 }));
+    await assertFails(dbAs('coachB').collection('workout_assignments').doc('asgA').update({ scheduledAt: '2026-12-12' }));
+    await assertFails(dbAs('clientA').collection('workout_assignments').doc('asgA').update({ scheduledAt: '2026-12-12' }));
+  });
+
+  it('El entrenador no puede mover una asignación a otra organización', async () => {
+    await assertFails(dbAs('coachA').collection('workout_assignments').doc('asgA').update({ orgId: 'orgB' }));
+  });
+});
+
+describe('Resultados (sustituye a saveResultFn)', () => {
+  const result = (extra = {}) => ({
+    orgId: 'orgA', clientId: 'clientDocA', assignmentId: 'asgA', workoutAssignmentId: 'asgA', status: 'submitted', version: 1, ...extra
+  });
+
+  // Lo mismo que hace saveResultTx() en src/services/domainWrites.js.
+  function saveResultTx(db, resultId, data, assignmentId, newStatus) {
+    return db.runTransaction(async (t) => {
+      const aRef = db.collection('workout_assignments').doc(assignmentId);
+      const rRef = db.collection('workout_results').doc(resultId);
+      await t.get(aRef);
+      await t.get(rRef);
+      t.set(rRef, data);
+      const upd = { lastResultId: resultId, updatedAt: 'now' };
+      if (newStatus) upd.status = newStatus;
+      t.update(aRef, upd);
+      t.set(db.collection('audit_logs').doc(), { orgId: 'orgA', action: 'WORKOUT_RESULT_LOGGED', actorId: 'clientA', createdAt: serverTimestamp() });
+    });
+  }
+
+  it('El deportista completa su sesión: resultado + asignación completada + auditoría', async () => {
+    await assertSucceeds(saveResultTx(dbAs('clientA'), 'r1', result(), 'asgA', 'completed'));
+  });
+
+  it('El deportista guarda un borrador: la asignación pasa a en curso', async () => {
+    await assertSucceeds(saveResultTx(dbAs('clientA'), 'r1', result({ status: 'draft' }), 'asgA', 'in_progress'));
+  });
+
+  it('El deportista no marca la sesión como completada sin guardar su resultado', async () => {
+    await assertFails(dbAs('clientA').collection('workout_assignments').doc('asgA').update({ status: 'completed' }));
+    await assertFails(dbAs('clientA').collection('workout_assignments').doc('asgA').update({ status: 'completed', lastResultId: 'noExiste' }));
+  });
+
+  it('El deportista no guarda resultados de otro deportista ni de una sesión ajena', async () => {
+    const db = dbAs('clientA');
+    await assertFails(db.collection('workout_results').doc('r2').set(result({ clientId: 'clientDocA2' })));
+    await assertFails(db.collection('workout_results').doc('r3').set(result({ assignmentId: 'asgA2', workoutAssignmentId: 'asgA2' })));
+    await assertFails(saveResultTx(db, 'r4', result({ assignmentId: 'asgA2' }), 'asgA2', 'completed'));
+  });
+
+  it('El deportista no puede reabrir una sesión completada ni completar una cancelada', async () => {
+    await assertFails(saveResultTx(dbAs('clientA'), 'r1', result({ assignmentId: 'asgDone', status: 'draft' }), 'asgDone', 'in_progress'));
+    await assertFails(saveResultTx(dbAs('clientA'), 'r1', result({ assignmentId: 'asgCancelled' }), 'asgCancelled', 'completed'));
+  });
+
+  it('El deportista edita su resultado pero no el feedback del entrenador', async () => {
+    const db = dbAs('clientA');
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ feedbackNotes: 'Corregido', version: 2 }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ feedbackText: 'Me pongo un 10' }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ clientId: 'clientDocA2' }));
+  });
+
+  it('El deportista registra una sesión libre (sin asignación)', async () => {
+    await assertSucceeds(dbAs('clientA').collection('workout_results').doc('libre').set({
+      orgId: 'orgA', clientId: 'clientDocA', assignmentId: null, workoutAssignmentId: null, status: 'submitted', freeSessionTitle: 'Correr'
+    }));
+  });
+
+  it('Un deportista sin vincular no guarda resultados', async () => {
+    await assertFails(dbAs('newUser').collection('workout_results').doc('x').set(result({ clientId: null })));
+  });
+
+  it('Leer un resultado o asignación que no existe (para crearlo) está permitido', async () => {
+    await assertSucceeds(dbAs('clientA').collection('workout_results').doc('nuevo').get());
+    await assertSucceeds(dbAs('clientA').collection('workout_assignments').doc('nuevo').get());
+  });
+});
+
+describe('Registro de auditoría', () => {
+  it('Cada uno solo añade entradas suyas y de su organización', async () => {
+    await assertSucceeds(dbAs('coachA').collection('audit_logs').doc('l1').set({ orgId: 'orgA', actorId: 'coachA', action: 'x' }));
+    await assertFails(dbAs('coachA').collection('audit_logs').doc('l2').set({ orgId: 'orgA', actorId: 'ownerA', action: 'x' }));
+    await assertFails(dbAs('coachA').collection('audit_logs').doc('l3').set({ orgId: 'orgB', actorId: 'coachA', action: 'x' }));
+    await assertFails(dbAs('newUser').collection('audit_logs').doc('l4').set({ orgId: null, actorId: 'newUser', action: 'x' }));
+  });
+
+  it('Nadie las cambia ni las borra; solo el owner las lee', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection('audit_logs').doc('l1').set({ orgId: 'orgA', actorId: 'coachA', action: 'x' });
+    });
+    await assertFails(dbAs('coachA').collection('audit_logs').doc('l1').update({ action: 'y' }));
+    await assertFails(dbAs('ownerA').collection('audit_logs').doc('l1').delete());
+    await assertFails(dbAs('coachA').collection('audit_logs').doc('l1').get());
+    await assertSucceeds(dbAs('ownerA').collection('audit_logs').doc('l1').get());
+  });
+});

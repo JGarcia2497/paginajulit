@@ -131,9 +131,12 @@ describe('Firestore Security Rules', () => {
       await assertSucceeds(db.collection('workout_assignments').doc('assignmentA').get());
     });
 
-    it('Cliente A no puede escribir en workout_results (denegado en 12A)', async () => {
+    // Desde que no hay Cloud Functions el deportista escribe sus resultados
+    // directamente (ver firestore.rules.sin-functions.test.js), pero nunca
+    // los de otro deportista.
+    it('Cliente A no puede escribir resultados de otro deportista', async () => {
       const db = getDb('clientA');
-      await assertFails(db.collection('workout_results').doc('newResult').set({ orgId: 'orgA', clientId: 'clientDocA' }));
+      await assertFails(db.collection('workout_results').doc('newResult').set({ orgId: 'orgA', clientId: 'clientDocA2' }));
     });
   });
 

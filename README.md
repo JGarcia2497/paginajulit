@@ -1,16 +1,62 @@
-# React + Vite
+# Julit
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Web para entrenadores y deportistas: fichas de clientes, librería de
+ejercicios, entrenamientos, programas, agenda y portal del deportista.
+React + Vite, con Firebase Authentication y Cloud Firestore.
 
-Currently, two official plugins are available:
+## Funciona en el plan gratuito de Firebase (Spark), sin Cloud Functions
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+La app **no usa Cloud Functions**. Todo lo que hacían (crear y aceptar
+invitaciones, asignar y reprogramar sesiones, guardar resultados) lo hace la
+web escribiendo directamente en Firestore, en transacciones cuando varias
+escrituras tienen que ir juntas, y **la seguridad está en
+`firestore.rules`**:
 
-## React Compiler
+| Antes (Cloud Function) | Ahora (web) | Lo comprueba la regla de |
+|---|---|---|
+| `createInvite` | `src/services/invitations.js` · `createInvite` | `client_invitations` |
+| `consumeInvite` | `src/services/invitations.js` · `acceptInvite` | `client_invitations`, `users`, `clients` |
+| `saveAssignmentFn` | `src/services/domainWrites.js` · `saveAssignmentTx` | `workout_assignments`, `audit_logs` |
+| `rescheduleAssignmentFn` | `src/services/domainWrites.js` · `rescheduleAssignmentTx` | `workout_assignments`, `audit_logs` |
+| `saveResultFn` | `src/services/domainWrites.js` · `saveResultTx` | `workout_results`, `workout_assignments`, `audit_logs` |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+La carpeta `functions/` se conserva solo como referencia histórica: **nada en
+`src/` la llama, no se publica y no hace falta el plan Blaze**. No la
+despliegues (`firebase deploy --only functions`).
 
-## Expanding the Oxlint configuration
+## Publicación
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- **Web:** `.github/workflows/deploy.yml` la publica en GitHub Pages en cada
+  push a `main`.
+- **Reglas e índices de Firestore:** `.github/workflows/firebase-deploy.yml`
+  los publica (`firebase deploy --only firestore:rules,firestore:indexes`)
+  cuando un push a `main` toca `firestore.rules` o `firestore.indexes.json`, o
+  a mano desde la pestaña *Actions*. Usa una cuenta de servicio guardada en el
+  secreto `FIREBASE_SERVICE_ACCOUNT_JULIT_7DF90`.
+
+## Desarrollo
+
+```bash
+npm ci
+npm run dev
+```
+
+Contra emuladores locales (Auth y Firestore):
+
+```bash
+npx firebase emulators:start --only auth,firestore --project julit-mock-project
+VITE_USE_FIREBASE_EMULATOR=true npm run dev
+```
+
+Tests de las reglas de Firestore (arrancan y paran el emulador solos):
+
+```bash
+npm run test:rules
+```
+
+Comprobar el código y compilar:
+
+```bash
+npm run lint
+npm run build
+```

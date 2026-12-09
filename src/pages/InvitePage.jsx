@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthProvider';
-import { functionsService } from '../services/functionsService';
+import { acceptInvite } from '../services/invitations';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Button } from '../components/ui/Button';
 import { withToken } from '../utils/invite';
@@ -25,7 +25,7 @@ export default function InvitePage() {
     setLoading(true);
     setError('');
     try {
-      await functionsService.call('consumeInvite', { token });
+      await acceptInvite(token);
       setSuccess(true);
       // El perfil (users/{uid}) se actualiza en vivo con el rol de cliente
       // y su ficha; "/" lleva al portal del deportista.

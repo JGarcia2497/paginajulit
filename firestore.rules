@@ -57,6 +57,31 @@ service cloud.firestore {
         && request.resource.data.status == 'pending_assignment';
     }
 
+    // ── Invitaciones (sin Cloud Functions) ──
+    // El enlace lleva un token aleatorio; el documento client_invitations/{id}
+    // usa como id el SHA-256 de ese token. Aceptar una invitación es UNA
+    // transacción desde la web que escribe a la vez:
+    //   client_invitations/{id}  pending -> accepted (acceptedBy = uid)
+    //   users/{uid}              role client + organizationId/clientId + inviteId
+    //   clients/{clientId}       linkedUserId = uid
+    // Cada una de las tres escrituras comprueba a las otras dos con getAfter()
+    // y que la invitación estaba "pending" ANTES (get()), así que solo se
+    // puede usar una vez, no caducada, y nunca a medias.
+    function invitationPath(inviteId) {
+      return /databases/$(database)/documents/client_invitations/$(inviteId);
+    }
+
+    // La invitación inviteId estaba pendiente y sin caducar, y en esta misma
+    // escritura queda aceptada por quien hace la petición.
+    function isBeingAcceptedByMe(inviteId) {
+      return inviteId is string
+        && exists(invitationPath(inviteId))
+        && get(invitationPath(inviteId)).data.status == 'pending'
+        && get(invitationPath(inviteId)).data.expiresAt > request.time
+        && getAfter(invitationPath(inviteId)).data.status == 'accepted'
+        && getAfter(invitationPath(inviteId)).data.acceptedBy == request.auth.uid;
+    }
+
     match /users/{userId} {
 
       // El usuario puede leer su propio documento aunque todavía
@@ -89,6 +114,19 @@ service cloud.firestore {
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.clientId == resource.data.clientId
         && request.resource.data.status == resource.data.status;
+
+      // 3. Aceptar una invitación: una cuenta de deportista (nunca coach ni
+      // owner) pasa a estar activa en la organización y ficha de la invitación.
+      allow update: if isAuthenticated()
+        && request.auth.uid == userId
+        && resource.data.role == 'client'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['role', 'organizationId', 'clientId', 'status', 'inviteId', 'updatedAt'])
+        && isBeingAcceptedByMe(request.resource.data.inviteId)
+        && request.resource.data.role == 'client'
+        && request.resource.data.status == 'active'
+        && request.resource.data.organizationId == get(invitationPath(request.resource.data.inviteId)).data.orgId
+        && request.resource.data.clientId == get(invitationPath(request.resource.data.inviteId)).data.clientId;
 
       // Owner puede gestionar perfiles de su organización libremente. Coach no puede cambiar roles.
       allow update: if isOwner();
@@ -137,8 +175,72 @@ service cloud.firestore {
           && resource.data.coachId == request.auth.uid
           && request.resource.data.coachId == resource.data.coachId
         );
+      // El deportista que acepta una invitación de esta ficha la vincula a su
+      // cuenta (y la ficha pasa a mostrar el email de la cuenta, igual que al
+      // vincular a mano desde Gestión de Usuarios).
+      allow update: if isAuthenticated()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['linkedUserId', 'email', 'emailBeforeLink', 'updatedAt'])
+        && request.resource.data.linkedUserId == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && isBeingAcceptedByMe(getAfter(userPath()).data.inviteId)
+        && get(invitationPath(getAfter(userPath()).data.inviteId)).data.clientId == clientId;
+
       allow delete: if isOwner()
         || (isCoach() && resource.data.coachId == request.auth.uid);
+    }
+
+    match /client_invitations/{inviteId} {
+      // Leer una invitación concreta exige conocer su id (el hash del token
+      // del enlace). Listar, solo el entrenador del cliente u owner (para
+      // anular las anteriores al generar una nueva).
+      allow get: if isAuthenticated();
+      allow list: if canManageClientData(resource.data);
+
+      // Crear: el entrenador de la ficha u owner, pendiente y con caducidad
+      // de 7 días como máximo.
+      allow create: if canManageClientData(request.resource.data)
+        && request.resource.data.keys().hasOnly(['orgId', 'clientId', 'email', 'status', 'invitedBy', 'createdAt', 'expiresAt'])
+        && request.resource.data.clientId is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
+
+      // Anular una pendiente (al generar otra para la misma ficha).
+      allow update: if canManageClientData(resource.data)
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt'])
+        && request.resource.data.status == 'revoked'
+        && request.resource.data.revokedAt == request.time;
+
+      // Aceptarla: solo si estaba pendiente y sin caducar, solo una cuenta de
+      // deportista, y en la misma transacción que vincula perfil y ficha.
+      allow update: if isClient()
+        && resource.data.status == 'pending'
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedBy', 'acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.acceptedBy == request.auth.uid
+        && request.resource.data.acceptedAt == request.time
+        && getAfter(userPath()).data.inviteId == inviteId
+        && getAfter(userPath()).data.clientId == resource.data.clientId
+        && getAfter(/databases/$(database)/documents/clients/$(resource.data.clientId)).data.linkedUserId == request.auth.uid;
+
+      allow delete: if false;
+    }
+
+    // Registro de auditoría: cada cual solo añade entradas propias de su
+    // organización; nadie las cambia ni las borra. Solo el owner las lee.
+    match /audit_logs/{logId} {
+      allow read: if isOwner() && belongsToOrganization(resource.data.orgId);
+      allow create: if isAuthenticated()
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.orgId is string
+        && belongsToOrganization(request.resource.data.orgId);
+      allow update, delete: if false;
     }
 
     match /programs/{programId} {
@@ -166,37 +268,82 @@ service cloud.firestore {
       allow create, update, delete: if isCoach();
     }
 
+    function assignmentPath(assignmentId) {
+      return /databases/$(database)/documents/workout_assignments/$(assignmentId);
+    }
+
     match /workout_assignments/{assignmentId} {
+      // get de un id que no existe: permitido (las transacciones de la web
+      // leen antes de crear para controlar versiones).
+      allow get: if isAuthenticated() && resource == null;
       allow read: if isCoach()
         || (
           isClient()
           && resource.data.clientId == getUserData().clientId
         );
 
-      allow create, update, delete: if isCoach();
+      // Asignar, editar, reprogramar y borrar: entrenador u owner, y solo en
+      // su organización (antes lo comprobaba saveAssignmentFn).
+      allow create: if isCoach()
+        && belongsToOrganization(request.resource.data.orgId);
+      allow update: if isCoach()
+        && belongsToOrganization(resource.data.orgId)
+        && request.resource.data.orgId == resource.data.orgId;
+      allow delete: if isCoach()
+        && belongsToOrganization(resource.data.orgId);
+
+      // El deportista marca su sesión "en curso" o "completada", solo al
+      // guardar en la misma escritura un resultado suyo de esta asignación
+      // (lastResultId). No puede tocar nada más, ni reabrir una completada
+      // ni una cancelada.
+      allow update: if isOwnClientData(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'lastResultId', 'updatedAt'])
+        && request.resource.data.status in ['in_progress', 'completed']
+        && resource.data.status != 'cancelled'
+        && !(resource.data.status == 'completed' && request.resource.data.status == 'in_progress')
+        && getAfter(/databases/$(database)/documents/workout_results/$(request.resource.data.lastResultId)).data.assignmentId == assignmentId
+        && getAfter(/databases/$(database)/documents/workout_results/$(request.resource.data.lastResultId)).data.clientId == resource.data.clientId;
+    }
+
+    // El resultado de un deportista: suyo, de su organización y, si va ligado
+    // a una sesión, de una sesión suya (antes lo comprobaba saveResultFn).
+    function isValidOwnResult(data) {
+      return isOwnClientData(data)
+        && belongsToOrganization(data.orgId)
+        && (
+          data.get('assignmentId', null) == null
+          || get(assignmentPath(data.assignmentId)).data.clientId == data.clientId
+        );
     }
 
     match /workout_results/{resultId} {
+      allow get: if isAuthenticated() && resource == null;
       allow read: if isCoach()
         || (
           isClient()
           && resource.data.clientId == getUserData().clientId
         );
 
-      allow create: if isCoach()
+      allow create: if (isCoach() && belongsToOrganization(request.resource.data.orgId))
+        || isValidOwnResult(request.resource.data);
+
+      // El deportista no puede cambiar de quién es, a qué sesión pertenece ni
+      // el feedback del entrenador.
+      allow update: if (
+          isCoach()
+          && belongsToOrganization(resource.data.orgId)
+          && request.resource.data.orgId == resource.data.orgId
+        )
         || (
-          isClient()
-          && request.resource.data.clientId == getUserData().clientId
+          isOwnClientData(resource.data)
+          && isValidOwnResult(request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['clientId', 'orgId', 'assignmentId', 'workoutAssignmentId', 'feedbackText'])
         );
 
-      allow update: if isCoach()
-        || (
-          isClient()
-          && resource.data.clientId == getUserData().clientId
-          && request.resource.data.clientId == resource.data.clientId
-        );
-
-      allow delete: if isCoach();
+      allow delete: if isCoach()
+        && belongsToOrganization(resource.data.orgId);
     }
 
     match /assessments/{assessmentId} {
