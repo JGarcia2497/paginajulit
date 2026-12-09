@@ -117,13 +117,17 @@ describe('Firestore Security Rules', () => {
 
     it('Cliente A no puede leer otros clientes de su misma orgA', async () => {
       const db = getDb('clientA');
-      // No existe otro clientDocA2, pero si lo probamos, fallaría porque no está en client_profiles
-      await assertFails(db.collection('clients').doc('otherDoc').get());
+      // clientDocA2 es de la misma organización, pero no está vinculada a él.
+      await assertFails(db.collection('clients').doc('clientDocA2').get());
     });
 
     it('Cliente A NO puede leer workouts de su OrgA', async () => {
       const db = getDb('clientA');
       await assertFails(db.collection('workouts').doc('workoutA').get());
+      // Ni una cuenta pendiente de asignar.
+      await assertFails(getDb('pendingUser').collection('workouts').doc('workoutA').get());
+      // El entrenador sí.
+      await assertSucceeds(getDb('coachA').collection('workouts').doc('workoutA').get());
     });
 
     it('Cliente A puede leer sus asignaciones', async () => {
@@ -141,12 +145,14 @@ describe('Firestore Security Rules', () => {
   });
 
   describe('Restricciones de Auditoría e Invitaciones', () => {
-    it('Coach A no puede escribir en audit_logs', async () => {
+    // Sin Cloud Functions la web escribe en audit_logs y client_invitations,
+    // pero solo entradas bien formadas (ver firestore.rules.sin-functions.test.js).
+    it('Coach A no puede escribir en audit_logs sin firmar la entrada como suya', async () => {
       const db = getDb('coachA');
       await assertFails(db.collection('audit_logs').doc('log1').set({ orgId: 'orgA', action: 'test' }));
     });
 
-    it('Coach A no puede crear invitaciones directamente', async () => {
+    it('Coach A no puede crear invitaciones incompletas', async () => {
       const db = getDb('coachA');
       await assertFails(db.collection('client_invitations').doc('inv1').set({ orgId: 'orgA' }));
     });

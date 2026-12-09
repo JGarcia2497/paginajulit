@@ -183,6 +183,68 @@ describe('Invitaciones (sustituye a createInvite / consumeInvite)', () => {
   });
 });
 
+describe('Cuentas nuevas solo con invitación', () => {
+  // Lo mismo que crea authService (createInvitedProfile) al registrarse o
+  // entrar con Google desde un enlace de invitación.
+  const profile = (uid, email, extra = {}) => ({
+    uid, email, fullName: '', role: 'client', organizationId: null, clientId: null,
+    status: 'pending_assignment', inviteId: 'invPending', createdAt: 'now', updatedAt: 'now', ...extra
+  });
+
+  it('Con una invitación pendiente se crea el perfil pendiente de aceptar', async () => {
+    await assertSucceeds(dbAs('fresh', 'fresh@test.com').collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com')));
+  });
+
+  it('Sin invitación no se puede crear perfil', async () => {
+    const { inviteId: _omit, ...sinInvite } = profile('fresh', 'fresh@test.com');
+    await assertFails(dbAs('fresh', 'fresh@test.com').collection('users').doc('fresh').set(sinInvite));
+    await assertFails(dbAs('fresh', 'fresh@test.com').collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { inviteId: null })));
+    await assertFails(dbAs('fresh', 'fresh@test.com').collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { inviteId: 'noExiste' })));
+  });
+
+  it('Con una invitación caducada, aceptada o anulada no se puede crear perfil', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection('client_invitations').doc('invRevoked').set({
+        orgId: 'orgA', clientId: 'clientDocNew', email: 'x@test.com', invitedBy: 'coachA', status: 'revoked', expiresAt: inDays(7)
+      });
+    });
+    const db = dbAs('fresh', 'fresh@test.com');
+    for (const inviteId of ['invExpired', 'invAccepted', 'invRevoked']) {
+      await assertFails(db.collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { inviteId })));
+    }
+  });
+
+  it('Aunque haya invitación, el perfil nuevo no puede ser de entrenador, activo ni de otra cuenta', async () => {
+    const db = dbAs('fresh', 'fresh@test.com');
+    await assertFails(db.collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { role: 'coach' })));
+    await assertFails(db.collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { status: 'active' })));
+    await assertFails(db.collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { organizationId: 'orgA', clientId: 'clientDocNew' })));
+    await assertFails(db.collection('users').doc('fresh').set(profile('fresh', 'otro@test.com')));
+    await assertFails(db.collection('users').doc('otraCuenta').set(profile('otraCuenta', 'fresh@test.com')));
+    await assertFails(db.collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com', { extra: true })));
+  });
+
+  it('Registro completo: perfil con invitación y después aceptarla', async () => {
+    const db = dbAs('fresh', 'fresh@test.com');
+    await assertSucceeds(db.collection('users').doc('fresh').set(profile('fresh', 'fresh@test.com')));
+    await assertSucceeds(acceptTx(db, 'fresh', 'fresh@test.com', 'invPending', NEW_INVITE));
+  });
+
+  it('El owner inicial sigue pudiendo crear su perfil sin invitación', async () => {
+    const db = dbAs('bootUid', 'julengarcia97@gmail.com');
+    await assertSucceeds(db.collection('users').doc('bootUid').set({
+      uid: 'bootUid', email: 'julengarcia97@gmail.com', role: 'owner', status: 'active', organizationId: 'julit', clientId: null
+    }));
+  });
+
+  it('Un entrenador u owner que ya existe sigue leyendo su perfil (entrar con Google)', async () => {
+    await assertSucceeds(dbAs('coachA').collection('users').doc('coachA').get());
+    await assertSucceeds(dbAs('ownerA').collection('users').doc('ownerA').get());
+    // Y una cuenta nueva puede comprobar que aún no tiene perfil.
+    await assertSucceeds(dbAs('fresh', 'fresh@test.com').collection('users').doc('fresh').get());
+  });
+});
+
 describe('Asignaciones (sustituye a saveAssignmentFn / rescheduleAssignmentFn)', () => {
   const asg = (orgId) => ({ orgId, clientId: 'clientDocA', workoutId: 'w1', scheduledAt: '2026-12-20', status: 'pending', version: 1 });
 

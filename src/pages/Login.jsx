@@ -6,6 +6,7 @@ import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { invitePath } from '../utils/invite';
+import { setAuthFlash, takeAuthFlash } from '../utils/authFlash';
 import './Auth.css';
 
 // Google Icon SVG Component
@@ -21,7 +22,7 @@ const GoogleIcon = ({ size = 18 }) => (
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(takeAuthFlash);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   
@@ -55,11 +56,13 @@ export default function Login() {
     try {
       setError('');
       setGoogleLoading(true);
-      await loginWithGoogle();
+      await loginWithGoogle(token);
       navigate(afterLogin, { replace: true });
     } catch (err) {
       console.error(err);
-      setError('Error al iniciar sesión con Google.');
+      const msg = err?.message && !err.code ? err.message : 'Error al iniciar sesión con Google.';
+      setError(msg);
+      setAuthFlash(msg);
     } finally {
       setGoogleLoading(false);
     }

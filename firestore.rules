@@ -46,15 +46,22 @@ service cloud.firestore {
         && getUserData().organizationId == orgId;
     }
 
+    // Cuenta nueva de deportista: solo con una invitación pendiente y sin
+    // caducar (inviteId = id de client_invitations, el hash del token del
+    // enlace). Sin invitación no se puede crear perfil: así nadie se registra
+    // por su cuenta y queda "pendiente de asignar". La invitación se acepta
+    // después (ver isBeingAcceptedByMe), que es lo que vincula la ficha.
     function isInitialClientRegistration(userId) {
       return isAuthenticated()
         && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'organizationId', 'clientId', 'status', 'inviteId', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.role == 'client'
         && request.resource.data.clientId == null
         && request.resource.data.organizationId == null
-        && request.resource.data.status == 'pending_assignment';
+        && request.resource.data.status == 'pending_assignment'
+        && isPendingInvitation(request.resource.data.get('inviteId', null));
     }
 
     // ── Invitaciones (sin Cloud Functions) ──
@@ -69,6 +76,14 @@ service cloud.firestore {
     // puede usar una vez, no caducada, y nunca a medias.
     function invitationPath(inviteId) {
       return /databases/$(database)/documents/client_invitations/$(inviteId);
+    }
+
+    // La invitación inviteId existe y está pendiente y sin caducar.
+    function isPendingInvitation(inviteId) {
+      return inviteId is string
+        && exists(invitationPath(inviteId))
+        && get(invitationPath(inviteId)).data.status == 'pending'
+        && get(invitationPath(inviteId)).data.expiresAt > request.time;
     }
 
     // La invitación inviteId estaba pendiente y sin caducar, y en esta misma
@@ -259,7 +274,9 @@ service cloud.firestore {
     }
 
     match /workouts/{workoutId} {
-      allow read: if isAuthenticated();
+      // Las plantillas solo las leen entrenadores y owner: el deportista ve
+      // su sesión por la copia (plannedSnapshot) que lleva cada asignación.
+      allow read: if isCoach();
       allow create, update, delete: if isCoach();
     }
 

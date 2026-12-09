@@ -6,6 +6,7 @@ import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { invitePath, withToken } from '../utils/invite';
+import { setAuthFlash, takeAuthFlash } from '../utils/authFlash';
 import './Auth.css';
 
 // Google Icon SVG Component
@@ -22,7 +23,7 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(takeAuthFlash);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   
@@ -46,11 +47,15 @@ export default function Register() {
     try {
       setError('');
       setLoading(true);
-      await register(email, password);
+      await register(email, password, '', token);
       navigate(invitePath(token), { replace: true });
     } catch (err) {
       console.error(err);
-      setError('Error al crear la cuenta: ' + err.message);
+      const msg = err?.code === 'auth/email-already-in-use'
+        ? 'Ya hay una cuenta con este email. Inicia sesión para aceptar la invitación.'
+        : (err?.code ? 'Error al crear la cuenta: ' + err.message : err.message);
+      setError(msg);
+      setAuthFlash(msg);
     } finally {
       setLoading(false);
     }
@@ -60,11 +65,13 @@ export default function Register() {
     try {
       setError('');
       setGoogleLoading(true);
-      await loginWithGoogle();
+      await loginWithGoogle(token);
       navigate(invitePath(token), { replace: true });
     } catch (err) {
       console.error(err);
-      setError('Error al iniciar sesión con Google.');
+      const msg = err?.message && !err.code ? err.message : 'Error al iniciar sesión con Google.';
+      setError(msg);
+      setAuthFlash(msg);
     } finally {
       setGoogleLoading(false);
     }
