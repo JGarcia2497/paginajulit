@@ -1,10 +1,6 @@
+import { lazy, Suspense } from 'react';
 import Navbar from './components/Navbar';
-import ExerciseLibrary from './components/ExerciseLibrary';
-import ClientManager from './components/ClientManager';
-import WorkoutManager from './components/WorkoutManager';
-import ClientPortal from './components/ClientPortal';
-import GlobalCalendar from './components/GlobalCalendar';
-import UserManager from './components/UserManager';
+import { Spinner } from './components/ui/Spinner';
 import { sessionService } from './services/session';
 import { confirmDiscardUnsaved } from './utils/unsavedChanges';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -18,13 +14,34 @@ import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import InvitePage from './pages/InvitePage';
 
+// Cada rol y cada pestaña se descargan solo cuando se abren: el deportista
+// no baja el constructor, la agenda ni la gestión de usuarios, y el
+// entrenador no baja el portal del deportista.
+const ClientPortal = lazy(() => import('./components/ClientPortal'));
+const ClientManager = lazy(() => import('./components/ClientManager'));
+const ExerciseLibrary = lazy(() => import('./components/ExerciseLibrary'));
+const WorkoutManager = lazy(() => import('./components/WorkoutManager'));
+const GlobalCalendar = lazy(() => import('./components/GlobalCalendar'));
+const UserManager = lazy(() => import('./components/UserManager'));
+
+function PageLoader() {
+  return (
+    <div className="app__page-loader" role="status" aria-live="polite">
+      <Spinner size={28} />
+      <span className="sr-only">Cargando…</span>
+    </div>
+  );
+}
+
 /* ─── ClientPortalLayout ───────────────────────────────────────────────────*/
 function ClientPortalLayout() {
   return (
     <div className="app app--client">
       <main className="app__main">
         <ErrorBoundary>
-          <ClientPortal />
+          <Suspense fallback={<PageLoader />}>
+            <ClientPortal />
+          </Suspense>
         </ErrorBoundary>
       </main>
     </div>
@@ -70,6 +87,7 @@ function CoachAppLayout() {
 
       <main className="app__main">
         <ErrorBoundary resetKey={activeTab}>
+        <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route index element={<Navigate to="clients" replace />} />
           <Route path="clients" element={<ClientManager key="clients" />} />
@@ -79,6 +97,7 @@ function CoachAppLayout() {
           <Route path="users" element={<UserManager key="users" />} />
           <Route path="*" element={<Navigate to="clients" replace />} />
         </Routes>
+        </Suspense>
         </ErrorBoundary>
       </main>
     </div>

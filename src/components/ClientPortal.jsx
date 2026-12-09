@@ -682,38 +682,42 @@ export default function ClientPortal() {
       return;
     }
 
-    const dbClients = await storage.getClients();
-    const currentClient = dbClients.find(c => c.id === cId);
+    // Todas las consultas son independientes: van en paralelo (antes eran 7
+    // en cadena y en el móvil se notaba). Los récords no deben tumbar el
+    // resto si fallan.
+    const [
+      currentClient,
+      dbAssigns,
+      dbResults,
+      dbTestDefs,
+      dbTestResults,
+      prs,
+      clientAnamnesis
+    ] = await Promise.all([
+      storage.getClientById(cId),
+      storage.getWorkoutAssignments(cId),
+      storage.getWorkoutResults(cId),
+      storage.getEntities(KEYS.TEST_DEFINITIONS),
+      storage.getTestResults(cId),
+      storage.getClientPersonalRecords(cId).catch(err => {
+        console.error('Error cargando PRs', err);
+        return [];
+      }),
+      storage.getAnamnesisByClientId(cId)
+    ]);
+
     setClient(currentClient || null);
 
-    // Cargar planificaciones y resultados
-    const dbAssigns = await storage.getWorkoutAssignments(cId);
     // Ordenar cronológicamente
     dbAssigns.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
     setAssignments(dbAssigns);
-
-    const dbResults = await storage.getWorkoutResults(cId);
     setWorkoutResults(dbResults);
 
-    // Cargar Tests
-    const dbTestDefs = await storage.getEntities(KEYS.TEST_DEFINITIONS);
     setTestDefs(dbTestDefs);
-
-    const dbTestResults = await storage.getTestResults(cId);
     dbTestResults.sort((a, b) => new Date(b.performedAt) - new Date(a.performedAt));
     setTestResults(dbTestResults);
 
-    // Cargar PRs del cliente
-    try {
-      const prs = await storage.getClientPersonalRecords(cId);
-      setClientPRs(prs);
-    } catch (err) {
-      console.error("Error cargando PRs", err);
-      setClientPRs([]);
-    }
-
-    // Cargar Anamnesis (método correcto: getAnamnesisByClientId)
-    const clientAnamnesis = await storage.getAnamnesisByClientId(cId);
+    setClientPRs(prs);
     setAnamnesis(clientAnamnesis || null);
 
     if (dbTestDefs.length > 0) {

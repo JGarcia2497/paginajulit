@@ -20,3 +20,11 @@
 .app--client .app__main {
   padding-top: 0;
 }
+
+/* Mientras se descarga la pestaña (React.lazy) */
+.app__page-loader {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+  color: var(--accent);
+}
