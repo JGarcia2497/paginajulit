@@ -7,6 +7,7 @@ import GlobalCalendar from './components/GlobalCalendar';
 import UserManager from './components/UserManager';
 import { sessionService } from './services/session';
 import { confirmDiscardUnsaved } from './utils/unsavedChanges';
+import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
 
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -22,7 +23,9 @@ function ClientPortalLayout() {
   return (
     <div className="app app--client">
       <main className="app__main">
-        <ClientPortal />
+        <ErrorBoundary>
+          <ClientPortal />
+        </ErrorBoundary>
       </main>
     </div>
   );
@@ -66,6 +69,7 @@ function CoachAppLayout() {
       />
 
       <main className="app__main">
+        <ErrorBoundary resetKey={activeTab}>
         <Routes>
           <Route index element={<Navigate to="clients" replace />} />
           <Route path="clients" element={<ClientManager key="clients" />} />
@@ -75,6 +79,7 @@ function CoachAppLayout() {
           <Route path="users" element={<UserManager key="users" />} />
           <Route path="*" element={<Navigate to="clients" replace />} />
         </Routes>
+        </ErrorBoundary>
       </main>
     </div>
   );

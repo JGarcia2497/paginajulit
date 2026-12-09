@@ -1,0 +1,46 @@
+.error-boundary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 16px;
+}
+
+.error-boundary--full {
+  min-height: 100vh;
+  background: var(--bg-color, #F9FAFB);
+}
+
+.error-boundary__card {
+  max-width: 420px;
+  text-align: center;
+  background: var(--white, #fff);
+  border: 1px solid var(--gray-200, #DEE2E6);
+  border-radius: var(--radius-lg, 12px);
+  padding: 32px 24px;
+}
+
+.error-boundary__title {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  color: var(--gray-900, #111827);
+}
+
+.error-boundary__text {
+  margin: 0 0 20px;
+  color: var(--gray-600, #4B5563);
+  line-height: 1.5;
+}
+
+.error-boundary__btn {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius-md, 8px);
+  background: var(--accent, #4F46E5);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.error-boundary__btn:hover { background: var(--accent-dark, #4338CA); }
+.error-boundary__btn:focus-visible { outline: 3px solid var(--accent-soft, #EEF2FF); outline-offset: 2px; }
