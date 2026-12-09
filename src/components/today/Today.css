@@ -1,0 +1,562 @@
+/* ─── Pantalla Hoy ───────────────────────────────────────── */
+.today {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 28px 32px 48px;
+}
+
+.today__header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.today__title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--gray-900);
+}
+
+.today__date {
+  color: var(--gray-500);
+  font-size: 0.9375rem;
+}
+
+.today__date::first-letter {
+  text-transform: uppercase;
+}
+
+.today__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.today__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ─── Tarjetas ───────────────────────────────────────────── */
+.today__card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.today__card--accent { border-top: 3px solid var(--accent); }
+.today__card--warning { border-top: 3px solid var(--yellow); }
+.today__card--orange { border-top: 3px solid var(--orange); }
+
+.today__card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+.today__card-sub {
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+  margin-top: 2px;
+}
+
+.today__count {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-size: 0.8125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.today__state {
+  color: var(--gray-500);
+  font-size: 0.875rem;
+  padding: 8px 0;
+}
+
+.today__state--error {
+  color: var(--red);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.today__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.today__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--off-white);
+  border: 1px solid var(--gray-100);
+}
+
+.today__item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.today__item-title {
+  font-size: 0.875rem;
+  color: var(--gray-700);
+  font-weight: 500;
+}
+
+.today__item-date {
+  font-size: 0.75rem;
+  color: var(--gray-500);
+  white-space: nowrap;
+}
+
+.today__client-link {
+  font-weight: 600;
+  color: var(--gray-900);
+  text-decoration: none;
+}
+
+.today__client-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.today__client-link:focus-visible,
+.tcal__chip:focus-visible,
+.tcal__icon-btn:focus-visible,
+.tcal__view:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.today__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.today__actions .el__btn {
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+}
+
+.today__reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.today__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.today__row:last-child {
+  border-bottom: none;
+}
+
+.today__row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.today__row-detail {
+  font-size: 0.8125rem;
+  color: var(--gray-600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today__intensity {
+  font-weight: 700;
+  font-size: 0.8125rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--yellow-soft);
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.today__intensity--high {
+  background: var(--red-soft);
+  color: #B91C1C;
+}
+
+.today__bars {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.today__bar-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.875rem;
+  margin-bottom: 4px;
+}
+
+.today__bar-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gray-900);
+}
+
+.today__bar-count {
+  font-weight: 400;
+  color: var(--gray-500);
+}
+
+.today__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  overflow: hidden;
+}
+
+.today__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.today__bar-fill--good { background: var(--green); }
+.today__bar-fill--mid { background: var(--yellow); }
+.today__bar-fill--low { background: var(--orange); }
+
+/* ─── Calendario ─────────────────────────────────────────── */
+.tcal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tcal__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tcal__nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tcal__icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--gray-700);
+  cursor: pointer;
+}
+
+.tcal__icon-btn:hover {
+  background: var(--gray-50);
+}
+
+.tcal__today-btn {
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+}
+
+.tcal__title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--gray-900);
+  margin-left: 6px;
+}
+
+.tcal__title::first-letter {
+  text-transform: uppercase;
+}
+
+.tcal__refreshing {
+  font-size: 0.75rem;
+  color: var(--gray-500);
+}
+
+.tcal__views {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius-md);
+}
+
+.tcal__view {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--gray-600);
+  cursor: pointer;
+}
+
+.tcal__view--active {
+  background: var(--white);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.tcal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tcal__weekday {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+
+.tcal__day {
+  min-height: 96px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--off-white);
+  border: 1px solid var(--gray-100);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tcal__grid--week .tcal__day {
+  min-height: 320px;
+}
+
+.tcal__day--today {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.tcal__day--outside {
+  opacity: 0.5;
+}
+
+.tcal__day-num {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gray-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.tcal__day--today .tcal__day-num {
+  color: var(--accent);
+}
+
+.tcal__today-pill {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--white);
+  background: var(--accent);
+  padding: 0 6px;
+  border-radius: 999px;
+}
+
+.tcal__chips {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tcal__chip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+  border-radius: 6px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.tcal__chip:hover {
+  filter: brightness(0.97);
+}
+
+.tcal__chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tcal__chip-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.tcal__chip-title {
+  font-size: 0.75rem;
+}
+
+.tcal__chip-state {
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.tcal__chip--completed {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: var(--green-text);
+}
+
+.tcal__chip--scheduled {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.tcal__chip--missed {
+  background: var(--orange-soft);
+  border-color: var(--orange);
+  color: var(--orange-text);
+}
+
+.tcal__grid--month .tcal__chip-title,
+.tcal__grid--month .tcal__chip-state {
+  display: none;
+}
+
+.tcal__more {
+  font-size: 0.6875rem;
+  color: var(--gray-500);
+  padding-left: 4px;
+}
+
+.tcal__legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.8125rem;
+  color: var(--gray-600);
+}
+
+.tcal__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tcal__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.tcal__dot--completed { background: var(--green); }
+.tcal__dot--scheduled { background: var(--accent); }
+.tcal__dot--missed { background: var(--orange); }
+
+/* Lista por días (móvil) */
+.tcal__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tcal__list-date {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--gray-700);
+  margin-bottom: 6px;
+}
+
+.tcal__list-date::first-letter {
+  text-transform: uppercase;
+}
+
+.tcal__list-day--today .tcal__list-date {
+  color: var(--accent);
+}
+
+.tcal__list .tcal__chip {
+  padding: 10px 12px;
+}
+
+/* ─── Responsive ─────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .today__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Las tarjetas primero; el calendario debajo. */
+  .today__side {
+    order: -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .today {
+    padding: 20px 16px 32px;
+  }
+  .tcal {
+    padding: 12px;
+  }
+}

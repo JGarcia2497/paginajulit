@@ -3,7 +3,7 @@ import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Tags } from 'lucide-react';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
@@ -792,8 +792,13 @@ export default function ClientManager() {
   const [selectedCoachFilter, setSelectedCoachFilter] = useState('Todos');
   const [sortOrder, setSortOrder] = useState('name-asc');
 
-  /* Enrutamiento SPA interno */
-  const [selectedClientId, setSelectedClientId] = useState(null);
+  /* Ficha abierta: va en la URL (/coach/clients?cliente=<id>) para que otras
+     pantallas (Hoy) puedan abrir una ficha concreta y "atrás" la cierre. */
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedClientId = searchParams.get('cliente');
+  const setSelectedClientId = (id) => {
+    setSearchParams(id ? { cliente: String(id) } : {});
+  };
 
   /* Modales */
   const [showModal, setShowModal] = useState(false);
@@ -1072,7 +1077,7 @@ export default function ClientManager() {
     toast.success('Cliente eliminado');
     setClients(prev => prev.filter(c => c.id !== deletingClient.id));
     
-    if (selectedClientId === deletingClient.id) {
+    if (selectedClientId === String(deletingClient.id)) {
       setSelectedClientId(null);
     }
     setDeletingClient(null);
@@ -1089,7 +1094,7 @@ export default function ClientManager() {
           onDelete={handleDeleteClientClick}
           groups={groups}
           subgroups={subgroups}
-          reloadKey={clients.find(c => c.id === selectedClientId)?.updatedAt}
+          reloadKey={clients.find(c => String(c.id) === selectedClientId)?.updatedAt}
         />
       ) : (
         <>

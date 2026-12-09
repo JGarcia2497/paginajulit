@@ -56,6 +56,38 @@ const getClientCollection = async (coll, clientId) => {
   ]);
 };
 
+// Documentos de la organización con un campo de fecha entre from y to
+// (cadenas comparables: 'AAAA-MM-DD' o ISO). El filtro va en la consulta,
+// así que solo baja ese tramo, no la colección entera. Necesita el índice
+// compuesto (orgId, campo) de firestore.indexes.json; si todavía no está
+// publicado, Firestore responde 'failed-precondition' y se repite la
+// consulta solo por fecha (índice automático) filtrando la organización
+// aquí, para que la pantalla funcione igual mientras tanto.
+const getOrgDocsInRange = async (coll, field, from, to) => {
+  const orgId = sessionService.getOrgId();
+  if (!orgId) return [];
+  const range = [
+    { field, op: '>=', value: from },
+    { field, op: '<=', value: to }
+  ];
+  try {
+    return await firestoreService.getDocumentsByQuery(coll, [
+      { field: 'orgId', op: '==', value: orgId },
+      ...range
+    ]);
+  } catch (err) {
+    if (err?.code !== 'failed-precondition') throw err;
+    console.warn(`Falta el índice ${coll} (orgId, ${field}); se consulta solo por fecha.`);
+    const docs = await firestoreService.getDocumentsByQuery(coll, range);
+    return docs.filter(d => d.orgId === orgId);
+  }
+};
+
+const addDays = (dateKey, n) => {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return toDateKey(new Date(y, m - 1, d + n));
+};
+
 const getCatalog = async (coll) => {
   return firestoreService.getDocumentsByQuery(coll, []);
 };
@@ -757,9 +789,18 @@ export const storage = {
     }
   },
 
-  getComplianceMetrics: async (periodDays = 30) => {
-    const assignments = await getCollection('workout_assignments');
-    const results = await getCollection('workout_results');
+  // Adherencia de los últimos periodDays días. Solo pide ese tramo de
+  // asignaciones y resultados (no las colecciones enteras). Se pueden pasar
+  // ya cargados ({ assignments, results }) para no repetir las consultas.
+  getComplianceMetrics: async (periodDays = 30, preloaded = null) => {
+    const today = toDateKey(new Date());
+    const from = addDays(today, -periodDays);
+    const [assignments, results] = preloaded
+      ? [preloaded.assignments || [], preloaded.results || []]
+      : await Promise.all([
+          getOrgDocsInRange('workout_assignments', 'scheduledAt', from, today),
+          getOrgDocsInRange('workout_results', 'createdAt', from, `${today}\uf8ff`)
+        ]);
 
     // Filtrar asignaciones dentro del periodo y pasadas
     const eligibleAssignments = assignments.filter(a => {
@@ -820,6 +861,18 @@ export const storage = {
       clients: clientList,
       recentActivity
     };
+  },
+
+  // Pantalla Hoy: asignaciones y resultados de los últimos `days` días de la
+  // organización (dos consultas acotadas por fecha, en paralelo).
+  getRecentActivity: async (days = 30) => {
+    const today = toDateKey(new Date());
+    const from = addDays(today, -days);
+    const [assignments, results] = await Promise.allSettled([
+      getOrgDocsInRange('workout_assignments', 'scheduledAt', from, today),
+      getOrgDocsInRange('workout_results', 'createdAt', from, `${today}\uf8ff`)
+    ]);
+    return { assignments, results };
   },
 
   // ── FEEDBACK Y EVOLUCIÓN (FASE 9) ──
@@ -1210,7 +1263,9 @@ export const storage = {
 
   // ── FASE 11: CALENDARIO Y PLANIFICACIÓN GLOBAL ──
 
-  getCalendarEvents: async ({ startDate, endDate, clientId = null, statuses = null, includeProgramMilestones = false }) => {
+  // Opciones extra (pantalla Hoy): clients = fichas ya cargadas (evita
+  // pedirlas otra vez) e includeCoachInfo = false para no listar usuarios.
+  getCalendarEvents: async ({ startDate, endDate, clientId = null, statuses = null, includeProgramMilestones = false, clients: preloadedClients = null, includeCoachInfo = true }) => {
     const startStr = startDate.split('T')[0];
     const endStr = endDate.split('T')[0];
 
@@ -1223,7 +1278,7 @@ export const storage = {
     let events = [];
     // getClients ya aplica el alcance por rol (owner ve todos, coach solo los
     // suyos) y consulta filtrando en Firestore, no en memoria.
-    const clients = await storage.getClients();
+    const clients = preloadedClients || await storage.getClients();
     // Los clientes se guardan con firstName/lastName; no existe campo "name",
     // así que esto devolvía siempre "Cliente Desconocido".
     const getClientName = (cId) => {
@@ -1256,9 +1311,13 @@ export const storage = {
     // cliente liste las asignaciones de toda la organización, y esa negación
     // tumbaba la carga entera dejando el calendario vacío.
     const scopedIds = [...allowedIds];
-    const fetchScoped = async (coll) => {
+    // Con varios deportistas se pide solo el tramo de fechas (rangeField),
+    // no la colección entera de la organización.
+    const fetchScoped = async (coll, rangeField = null, from = null, to = null) => {
       if (scopedIds.length === 0) return [];
-      if (scopedIds.length > 1) return getCollection(coll);
+      if (scopedIds.length > 1) {
+        return rangeField ? getOrgDocsInRange(coll, rangeField, from, to) : getCollection(coll);
+      }
 
       const orgId = sessionService.getOrgId();
       if (!orgId) return [];
@@ -1272,7 +1331,7 @@ export const storage = {
     // del owner. Solo el owner puede listar /users (ver firestore.rules), así
     // que para el resto de roles nos limitamos al id, sin resolver el nombre.
     let coaches = [];
-    if (role === 'owner') {
+    if (role === 'owner' && includeCoachInfo) {
       try {
         coaches = await firestoreService.getDocumentsByQuery('users', [
           { field: 'organizationId', op: '==', value: sessionService.getOrgId() }
@@ -1291,9 +1350,20 @@ export const storage = {
       };
     };
 
-    // 1. Extraer Workout Assignments
-    let workoutAssignments = await fetchScoped('workout_assignments');
-    workoutAssignments = workoutAssignments.filter(wa => isAllowed(wa.clientId));
+    // 1. Extraer Workout Assignments (y, a la vez, los resultados del tramo:
+    // sesiones libres y RPE de las completadas). Los resultados se piden con
+    // una semana de margen por los lados: una sesión se puede hacer (o
+    // empezar en borrador) unos días antes o después de su fecha.
+    const [assignmentsRaw, resultsRaw] = await Promise.all([
+      fetchScoped('workout_assignments', 'scheduledAt', startStr, endStr),
+      fetchScoped('workout_results', 'createdAt', addDays(startStr, -7), `${addDays(endStr, 7)}\uf8ff`)
+    ]);
+    const resultByAssignment = new Map();
+    resultsRaw.forEach(r => {
+      const aId = r.assignmentId || r.workoutAssignmentId;
+      if (aId) resultByAssignment.set(String(aId), r);
+    });
+    let workoutAssignments = assignmentsRaw.filter(wa => isAllowed(wa.clientId));
     if (statuses && statuses.length > 0) {
       workoutAssignments = workoutAssignments.filter(wa => statuses.includes(wa.status));
     }
@@ -1312,14 +1382,16 @@ export const storage = {
           clientName: getClientName(wa.clientId),
           ...getCoachInfo(wa.clientId),
           status: wa.status,
-          assignmentId: wa.id
+          assignmentId: wa.id,
+          scheduledAt: scheduledDate,
+          rpe: resultByAssignment.get(String(wa.id))?.feedbackRpe ?? null,
+          resultId: resultByAssignment.get(String(wa.id))?.id ?? null
         });
       }
     });
 
     // 2. Extraer Free Sessions (Desde WorkoutResults)
-    let workoutResults = await fetchScoped('workout_results');
-    workoutResults = workoutResults.filter(wr => isAllowed(wr.clientId));
+    const workoutResults = resultsRaw.filter(wr => isAllowed(wr.clientId));
     const freeSessions = workoutResults.filter(wr => wr.workoutAssignmentId === null);
     freeSessions.forEach(fs => {
       const performedDate = (fs.performedAt || fs.createdAt).split('T')[0];
@@ -1333,7 +1405,8 @@ export const storage = {
           clientName: getClientName(fs.clientId),
           ...getCoachInfo(fs.clientId),
           status: fs.status,
-          resultId: fs.id
+          resultId: fs.id,
+          rpe: fs.feedbackRpe ?? null
         });
       }
     });

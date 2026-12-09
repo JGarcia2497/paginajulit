@@ -11,8 +11,12 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 
+// Conserva el código de Firestore (p. ej. 'failed-precondition' cuando falta
+// un índice) para que quien llama pueda reaccionar a él.
 const normalizeError = (error) => {
-  return new Error(error.message || 'Error de base de datos. Inténtelo más tarde.');
+  const e = new Error(error.message || 'Error de base de datos. Inténtelo más tarde.');
+  if (error?.code) e.code = error.code;
+  return e;
 };
 
 export const firestoreService = {
