@@ -430,7 +430,16 @@ export default function WorkoutManager() {
                             />
                           </td>
                           <td>
-                            <div style={{ fontWeight: 600 }}>{w.name}</div>
+                            {/* La fila entera responde al ratón; con teclado se
+                                usa este botón (Tab + Enter). */}
+                            <button
+                              type="button"
+                              className="wk__name-btn"
+                              onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
+                              aria-label={`Ver entrenamiento ${w.name}`}
+                            >
+                              {w.name}
+                            </button>
                             {w.description && (
                               <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: '2px' }}>{w.description}</div>
                             )}
@@ -462,7 +471,7 @@ export default function WorkoutManager() {
                               <button className="el__btn el__btn--ghost" style={{ height: '30px', padding: '0 10px', fontSize: '0.75rem' }} onClick={() => handleDownloadTemplatePdf(w)} title="Descargar PDF del entrenamiento">
                                 PDF
                               </button>
-                              <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0, color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => handleDeleteWorkout(w.id, w.name)} title="Eliminar definitivamente">
+                              <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0, color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => handleDeleteWorkout(w.id, w.name)} title="Eliminar definitivamente" aria-label={`Eliminar entrenamiento ${w.name}`}>
                                 ✕
                               </button>
                             </div>

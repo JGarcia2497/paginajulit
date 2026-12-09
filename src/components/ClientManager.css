@@ -773,3 +773,13 @@
   font-size: 0.8rem;
   color: #dc2626;
 }
+
+/* La tarjeta se marca cuando su botón "Ver Ficha" tiene el foco del teclado */
+.cm__card:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.cm__card .el__card-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

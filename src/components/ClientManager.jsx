@@ -1222,10 +1222,17 @@ export default function ClientManager() {
                       </span>
                     )}
 
-                    <button className="el__btn el__btn--ghost el__card-btn" onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedClientId(c.id);
-                    }}>
+                    {/* Toda la tarjeta responde al clic con ratón; con teclado
+                        (Tab + Enter/Espacio) se usa este botón. */}
+                    <button
+                      type="button"
+                      className="el__btn el__btn--ghost el__card-btn"
+                      aria-label={`Ver ficha de ${c.firstName} ${c.lastName}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedClientId(c.id);
+                      }}
+                    >
                       Ver Ficha
                     </button>
                   </article>

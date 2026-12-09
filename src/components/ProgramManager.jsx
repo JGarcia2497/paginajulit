@@ -6,6 +6,7 @@ import ProgramBuilderView from './ProgramBuilderView';
 import ProgramAssignmentModal from './ProgramAssignmentModal';
 import GlobalCatalogModal from './GlobalCatalogModal';
 import './ProgramManager.css';
+import './WorkoutManager.css';
 import { loadGroupCatalog, groupDisplayName } from '../utils/clientGroups';
 
 function stripAccents(str) {
@@ -271,7 +272,16 @@ export default function ProgramManager() {
                       />
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{p.name}</div>
+                      {/* La fila entera responde al ratón; con teclado se usa
+                          este botón (Tab + Enter). */}
+                      <button
+                        type="button"
+                        className="wk__name-btn"
+                        onClick={e => { e.stopPropagation(); handleOpenEdit(p); }}
+                        aria-label={`Editar programa ${p.name}`}
+                      >
+                        {p.name}
+                      </button>
                       {p.description && (
                         <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: '2px' }}>{p.description}</div>
                       )}
@@ -291,10 +301,10 @@ export default function ProgramManager() {
                         >
                           Asignar
                         </button>
-                        <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0 }} onClick={() => handleDuplicateProgram(p.id)} title="Duplicar programa">
+                        <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0 }} onClick={() => handleDuplicateProgram(p.id)} title="Duplicar programa" aria-label={`Duplicar programa ${p.name}`}>
                           📋
                         </button>
-                        <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0, color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => handleDeleteProgram(p.id, p.name)} title="Eliminar definitivamente">
+                        <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0, color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => handleDeleteProgram(p.id, p.name)} title="Eliminar definitivamente" aria-label={`Eliminar programa ${p.name}`}>
                           ✕
                         </button>
                       </div>
