@@ -224,3 +224,14 @@
   font-size: 0.75rem;
   line-height: 1.4;
 }
+
+/* Dentro de Ajustes → Catálogos: sin ventana flotante. */
+.gc__modal--inline {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--border-color);
+  animation: none;
+}

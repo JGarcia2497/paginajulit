@@ -57,9 +57,17 @@ seguridad va en `firestore.rules`:
 ## Estructura
 
 - `src/App.jsx`: rutas. HashRouter (las URL llevan `#/`). Portal del
-  deportista en `/client`; pestañas del entrenador en `/coach/clients`,
-  `/coach/library`, `/coach/workouts`, `/coach/schedule`, `/coach/users`.
+  deportista en `/client`; menú del entrenador (`Navbar.jsx`, en móvil barra
+  inferior con "Más"): `/coach/today` (Hoy, la de entrada),
+  `/coach/clients`, `/coach/schedule`, `/coach/workouts/sessions` y
+  `/coach/workouts/programs` (`TrainingSection`), `/coach/exercises` y
+  `/coach/settings/{users,profile,catalogs}` (`components/settings/`).
+  Las rutas antiguas (`/coach/library`, `/coach/users`) redirigen. Dentro de
+  rutas con `*` usa siempre rutas absolutas en `Navigate` y `NavLink`.
   Cada pantalla se carga con `React.lazy`, dentro de un `ErrorBoundary`.
+- Catálogos (categorías de ejercicios, tests, grupos/etiquetas): se
+  gestionan en Ajustes → Catálogos; el resto de pantallas enlaza allí con
+  `catalogPath()` de `src/utils/catalogLinks.js`.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`
@@ -100,3 +108,4 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   `div` con `onClick`); los botones de solo icono llevan `aria-label`.
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
+- Iconos: `lucide-react` (de línea), no emojis.

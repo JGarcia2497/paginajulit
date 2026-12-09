@@ -32,7 +32,10 @@ export default function GlobalCatalogModal({
   initialActiveKey = null,
   title = 'Administración de Catálogos',
   onClose,
-  onRefresh
+  onRefresh,
+  // inline: se pinta dentro de la página (Ajustes → Catálogos) en vez de
+  // como ventana emergente, sin fondo oscuro ni botón de cerrar.
+  inline = false
 }) {
   const catalogsToShow = ALL_CATALOGS.filter(c => contextKeys.includes(c.key));
 
@@ -226,10 +229,8 @@ export default function GlobalCatalogModal({
       })
     : items;
 
-  return (
-    <div className="gc__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
-      <div className="gc__modal" onClick={e => e.stopPropagation()}>
-        
+  const content = (
+      <>
         <div className="gc__header">
           <h2 className="gc__title">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -237,7 +238,7 @@ export default function GlobalCatalogModal({
             </svg>
             {title}
           </h2>
-          <button className="gc__close" onClick={onClose} aria-label="Cerrar modal">✕</button>
+          {!inline && <button className="gc__close" onClick={onClose} aria-label="Cerrar">✕</button>}
         </div>
 
         {/* Pestañas de Catálogos */}
@@ -247,6 +248,7 @@ export default function GlobalCatalogModal({
               key={c.key}
               className={`gc__tab-btn ${activeKey === c.key ? 'gc__tab-btn--active' : ''}`}
               onClick={() => setActiveKey(c.key)}
+              aria-pressed={activeKey === c.key}
             >
               {c.label}
             </button>
@@ -539,7 +541,17 @@ export default function GlobalCatalogModal({
           )}
 
         </div>
+      </>
+  );
 
+  if (inline) {
+    return <div className="gc__modal gc__modal--inline">{content}</div>;
+  }
+
+  return (
+    <div className="gc__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
+      <div className="gc__modal" onClick={e => e.stopPropagation()}>
+        {content}
       </div>
     </div>
   );

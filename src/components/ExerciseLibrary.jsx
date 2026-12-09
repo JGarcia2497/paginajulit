@@ -4,7 +4,9 @@ import { toast } from '../utils/toast';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
-import GlobalCatalogModal from './GlobalCatalogModal';
+import { useNavigate } from 'react-router-dom';
+import { Tags } from 'lucide-react';
+import { catalogPath } from '../utils/catalogLinks';
 import './ExerciseLibrary.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -156,7 +158,7 @@ export default function ExerciseLibrary() {
   // Modales
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingEx, setEditingEx] = useState(null);
-  const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const navigate = useNavigate();
 
   // Cargar datos
   const [errorMsg, setErrorMsg] = useState(null);
@@ -294,19 +296,17 @@ export default function ExerciseLibrary() {
       {/* Cabecera */}
       <header className="el__header">
         <div className="el__title-group">
-          <h1 className="el__title">Biblioteca de Ejercicios</h1>
+          <h1 className="el__title">Ejercicios</h1>
           <p className="el__subtitle">
             Crea, edita y gestiona el catálogo de ejercicios de fuerza, cardio y movilidad.
           </p>
         </div>
 
         <div className="el__header-actions">
-          <button className="el__btn el__btn--ghost" onClick={() => setShowCatalogModal(true)} title="Gestionar categorías y subcategorías">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-            </svg>
-            Administración de categorías
-          </button>
+          <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('ejercicios'))} title="Gestionar categorías y subcategorías en Ajustes → Catálogos">
+                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
+                Categorías
+              </button>
           <button className="el__btn el__btn--primary" onClick={handleOpenCreate} title="Registrar ejercicio nuevo">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -527,15 +527,6 @@ export default function ExerciseLibrary() {
       )}
 
       {/* ══ MODAL GLOBAL DE CATÁLOGOS CONTEXTUAL ══════════════ */}
-      {showCatalogModal && (
-        <GlobalCatalogModal
-          contextKeys={[KEYS.EX_CATEGORIES, KEYS.EX_SUBCATEGORIES]}
-          initialActiveKey={KEYS.EX_CATEGORIES}
-          title="Administración de categorías"
-          onClose={() => setShowCatalogModal(false)}
-          onRefresh={loadLibraryData}
-        />
-      )}
 
     </section>
   );

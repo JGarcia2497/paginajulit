@@ -3,7 +3,9 @@ import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
-import GlobalCatalogModal from './GlobalCatalogModal';
+import { useNavigate } from 'react-router-dom';
+import { Tags } from 'lucide-react';
+import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
@@ -779,7 +781,7 @@ export default function ClientManager() {
 
   /* Modales */
   const [showModal, setShowModal] = useState(false);
-  const [showEntityModal, setShowEntityModal] = useState(false);
+  const navigate = useNavigate();
   const [editingClient, setEditingClient] = useState(null);
   const [deletingClient, setDeletingClient] = useState(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState('');
@@ -1084,11 +1086,9 @@ export default function ClientManager() {
             </div>
 
             <div className="cm__header-actions">
-              <button className="el__btn el__btn--ghost" onClick={() => setShowEntityModal(true)} title="Gestionar grupos y subgrupos de clientes">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-                </svg>
-                Administración de grupos
+              <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
+                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
+                Grupos
               </button>
               <button className="el__btn el__btn--primary" onClick={handleOpenCreateModal} title="Registrar deportista nuevo">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -1465,18 +1465,6 @@ export default function ClientManager() {
       )}
 
       {/* ══ MODAL DE GESTIÓN DE ENTIDADES UNIFICADO ═══════════ */}
-      {showEntityModal && (
-        <GlobalCatalogModal
-          contextKeys={[KEYS.GROUPS, KEYS.SUBGROUPS]}
-          initialActiveKey={KEYS.GROUPS}
-          title="Administración de grupos"
-          onClose={() => {
-            setShowEntityModal(false);
-            loadData();
-          }}
-          onRefresh={loadData}
-        />
-      )}
 
     </section>
   );

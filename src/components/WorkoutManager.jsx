@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
-import { storage, KEYS } from '../services/storage';
+import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { useAuth } from '../contexts/AuthProvider';
 import WorkoutBuilderView from './WorkoutBuilderView';
 import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import WorkoutPreviewModal from './WorkoutPreviewModal';
-import GlobalCatalogModal from './GlobalCatalogModal';
-import ProgramManager from './ProgramManager';
-import { confirmDiscardUnsaved } from '../utils/unsavedChanges';
+import { useNavigate } from 'react-router-dom';
+import { Tags } from 'lucide-react';
+import { catalogPath } from '../utils/catalogLinks';
 import './WorkoutManager.css';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
 
@@ -18,13 +18,6 @@ function stripAccents(str) {
 
 export default function WorkoutManager() {
   const { userProfile } = useAuth();
-  const [subTab, setSubTab] = useState('workouts'); // 'workouts' | 'programs'
-  // Cambiar de sección desmonta el editor de programas si está abierto: avisa
-  // antes si tiene cambios sin guardar.
-  const changeSubTab = (tab) => {
-    if (tab !== subTab && confirmDiscardUnsaved()) setSubTab(tab);
-  };
-
   const [workouts, setWorkouts] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -46,7 +39,7 @@ export default function WorkoutManager() {
 
   // Modales
   const [assignWorkoutIds, setAssignWorkoutIds] = useState(null); // array de ids a asignar
-  const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const navigate = useNavigate();
   // Al hacer clic en un entrenamiento se abre esta vista previa en vez del
   // constructor directamente; "Editar" dentro de ella es lo que abre el
   // constructor de verdad.
@@ -264,43 +257,20 @@ export default function WorkoutManager() {
 
   return (
     <section className="cm" aria-label="Entrenamientos y Planificación">
-      {/* Sub-navegación superior */}
-      <div style={{ display: 'flex', gap: '12px', borderBottom: '1px solid var(--gray-200)', marginBottom: '16px', paddingBottom: '4px' }}>
-        <button
-          className={`el__btn ${subTab === 'workouts' ? 'el__btn--primary' : 'el__btn--ghost'}`}
-          style={{ height: '36px', padding: '0 16px', fontSize: '0.8125rem' }}
-          onClick={() => changeSubTab('workouts')}
-        >
-          🏋️ Plantillas de Entrenamiento
-        </button>
-        <button
-          className={`el__btn ${subTab === 'programs' ? 'el__btn--primary' : 'el__btn--ghost'}`}
-          style={{ height: '36px', padding: '0 16px', fontSize: '0.8125rem' }}
-          onClick={() => changeSubTab('programs')}
-        >
-          📅 Programas y Macrociclos
-        </button>
-      </div>
-
-      {subTab === 'programs' ? (
-        <ProgramManager />
-      ) : (
         <>
           {/* Cabecera */}
           <header className="cm__header">
             <div className="el__title-group">
-              <h1 className="cm__title">Biblioteca de Entrenamientos</h1>
+              <h1 className="cm__title">Sesiones</h1>
               <p className="cm__subtitle">
                 Crea entrenamientos estructurados y asígnalos de manera rápida a clientes o equipos.
               </p>
             </div>
 
             <div className="cm__header-actions">
-              <button className="el__btn el__btn--ghost" onClick={() => setShowCatalogModal(true)} title="Gestionar grupos y subgrupos">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-                </svg>
-                Administración de grupos
+              <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
+                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
+                Grupos
               </button>
               <button className="el__btn el__btn--primary" onClick={handleOpenCreate} title="Abrir constructor para crear un entrenamiento">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -510,18 +480,6 @@ export default function WorkoutManager() {
             />
           )}
 
-          {showCatalogModal && (
-            <GlobalCatalogModal
-              contextKeys={[KEYS.GROUPS, KEYS.SUBGROUPS]}
-              initialActiveKey={KEYS.GROUPS}
-              title="Administración de grupos"
-              onClose={() => {
-                setShowCatalogModal(false);
-                loadData();
-              }}
-              onRefresh={loadData}
-            />
-          )}
 
           {previewWorkout && (
             <WorkoutPreviewModal
@@ -536,7 +494,6 @@ export default function WorkoutManager() {
             />
           )}
         </>
-      )}
     </section>
   );
 }

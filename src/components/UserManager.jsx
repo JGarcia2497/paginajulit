@@ -343,7 +343,7 @@ export default function UserManager() {
   return (
     <div className="section-container">
       <div className="section-header">
-        <h2 className="section-title">Gestión de Usuarios</h2>
+        <h2 className="section-title">Usuarios y roles</h2>
         <div className="section-actions">
           <select 
             className="el__input el__input--small" 

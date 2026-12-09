@@ -20,9 +20,10 @@ import InvitePage from './pages/InvitePage';
 const ClientPortal = lazy(() => import('./components/ClientPortal'));
 const ClientManager = lazy(() => import('./components/ClientManager'));
 const ExerciseLibrary = lazy(() => import('./components/ExerciseLibrary'));
-const WorkoutManager = lazy(() => import('./components/WorkoutManager'));
+const TrainingSection = lazy(() => import('./components/TrainingSection'));
 const GlobalCalendar = lazy(() => import('./components/GlobalCalendar'));
-const UserManager = lazy(() => import('./components/UserManager'));
+const SettingsPage = lazy(() => import('./components/settings/SettingsPage'));
+const TodayDashboard = lazy(() => import('./components/today/TodayDashboard'));
 
 function PageLoader() {
   return (
@@ -61,11 +62,12 @@ function CoachAppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // "/coach/workouts" -> "workouts"; "/coach" (sin sufijo) -> ''
+  // "/coach/workouts/programs" -> "workouts"; "/coach" (sin sufijo) -> ''
   const activeTab = location.pathname.split('/')[2] || '';
 
   // Cambiar de pestaña o cerrar sesión desmonta el constructor abierto:
   // si tiene cambios sin guardar, se pide confirmación antes.
+  // tabId puede llevar subruta ("settings/profile").
   const handleTabChange = (tabId) => {
     if (tabId === activeTab) return;
     if (!confirmDiscardUnsaved()) return;
@@ -81,21 +83,25 @@ function CoachAppLayout() {
       <Navbar
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        role={userProfile?.role || 'coach'}
         onLogout={handleLogout}
+        profile={userProfile}
       />
 
       <main className="app__main">
         <ErrorBoundary resetKey={activeTab}>
         <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route index element={<Navigate to="clients" replace />} />
+          <Route index element={<Navigate to="/coach/today" replace />} />
+          <Route path="today" element={<TodayDashboard key="today" />} />
           <Route path="clients" element={<ClientManager key="clients" />} />
-          <Route path="library" element={<ExerciseLibrary key="library" />} />
-          <Route path="workouts" element={<WorkoutManager key="workouts" />} />
           <Route path="schedule" element={<GlobalCalendar key="schedule" />} />
-          <Route path="users" element={<UserManager key="users" />} />
-          <Route path="*" element={<Navigate to="clients" replace />} />
+          <Route path="workouts/*" element={<TrainingSection key="workouts" />} />
+          <Route path="exercises" element={<ExerciseLibrary key="exercises" />} />
+          <Route path="settings/*" element={<SettingsPage key="settings" />} />
+          {/* Rutas antiguas */}
+          <Route path="library" element={<Navigate to="/coach/exercises" replace />} />
+          <Route path="users" element={<Navigate to="/coach/settings/users" replace />} />
+          <Route path="*" element={<Navigate to="/coach/today" replace />} />
         </Routes>
         </Suspense>
         </ErrorBoundary>

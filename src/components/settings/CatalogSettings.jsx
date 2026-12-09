@@ -1,0 +1,53 @@
+import { useSearchParams } from 'react-router-dom';
+import { KEYS } from '../../services/storage';
+import GlobalCatalogModal from '../GlobalCatalogModal';
+import { CATALOG_SECTIONS } from '../../utils/catalogLinks';
+
+// Qué catálogos se gestionan en cada apartado. Las "etiquetas" de los
+// entrenamientos son los grupos y subgrupos (ver utils/clientGroups.js).
+const SECTION_KEYS = {
+  ejercicios: [KEYS.EX_CATEGORIES, KEYS.EX_SUBCATEGORIES],
+  tests: [KEYS.TEST_CATEGORIES, KEYS.TEST_DEFINITIONS],
+  grupos: [KEYS.GROUPS, KEYS.SUBGROUPS],
+};
+
+const SECTION_HELP = {
+  ejercicios: 'Categorías y subcategorías para ordenar y filtrar la librería de ejercicios.',
+  tests: 'Categorías de tests y los tests que se registran en la valoración de cada deportista.',
+  grupos: 'Grupos y subgrupos de deportistas. También sirven de etiquetas para los entrenamientos y programas.',
+};
+
+export default function CatalogSettings() {
+  const [params, setParams] = useSearchParams();
+  const section = SECTION_KEYS[params.get('catalogo')] ? params.get('catalogo') : 'ejercicios';
+
+  return (
+    <div className="settings__panel">
+      <h2 className="settings__panel-title">Catálogos</h2>
+      <p className="settings__panel-help">Listas que usas en el resto de la web. Los cambios se ven al momento en todas las pantallas.</p>
+
+      <div className="settings__segmented" role="group" aria-label="Catálogo">
+        {Object.entries(CATALOG_SECTIONS).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`settings__segment ${section === id ? 'settings__segment--active' : ''}`}
+            aria-pressed={section === id}
+            onClick={() => setParams({ catalogo: id }, { replace: true })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="settings__panel-help">{SECTION_HELP[section]}</p>
+
+      <GlobalCatalogModal
+        key={section}
+        inline
+        contextKeys={SECTION_KEYS[section]}
+        initialActiveKey={SECTION_KEYS[section][0]}
+        title={CATALOG_SECTIONS[section]}
+      />
+    </div>
+  );
+}

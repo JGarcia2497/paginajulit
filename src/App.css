@@ -15,10 +15,18 @@
   padding-top: var(--nav-h); /* Deja hueco bajo la navbar fija */
 }
 
+/* En móvil la barra de menú va abajo: hueco para que no tape el final. */
+@media (max-width: 640px) {
+  .app__main {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
 /* El portal de cliente no tiene navbar fija: sin este hueco quedaba un
    espacio vacío arriba que no servía para nada. */
 .app--client .app__main {
   padding-top: 0;
+  padding-bottom: 0;
 }
 
 /* Mientras se descarga la pestaña (React.lazy) */

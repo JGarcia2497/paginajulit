@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
-import { storage, KEYS } from '../services/storage';
+import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
 import ProgramBuilderView from './ProgramBuilderView';
 import ProgramAssignmentModal from './ProgramAssignmentModal';
-import GlobalCatalogModal from './GlobalCatalogModal';
+import { useNavigate } from 'react-router-dom';
+import { Tags } from 'lucide-react';
+import { catalogPath } from '../utils/catalogLinks';
 import './ProgramManager.css';
 import './WorkoutManager.css';
 import { loadGroupCatalog, groupDisplayName } from '../utils/clientGroups';
@@ -37,7 +39,7 @@ export default function ProgramManager() {
   // Modales
   const [assignProgramIds, setAssignProgramIds] = useState(null); // array de ids a asignar
   const [assignDurationWeeks, setAssignDurationWeeks] = useState(4);
-  const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const navigate = useNavigate();
 
   // Cargar datos relacionales
   async function loadData() {
@@ -167,19 +169,17 @@ export default function ProgramManager() {
       {/* Cabecera */}
       <header className="cm__header">
         <div className="el__title-group">
-          <h1 className="cm__title">Programas y Macrociclos</h1>
+          <h1 className="cm__title">Programas</h1>
           <p className="cm__subtitle">
             Diseña planificaciones de mediano/largo plazo y asocia entrenamientos estructurados a tus clientes.
           </p>
         </div>
 
         <div className="cm__header-actions">
-          <button className="el__btn el__btn--ghost" onClick={() => setShowCatalogModal(true)} title="Gestionar grupos y subgrupos">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-            </svg>
-            Administración de grupos
-          </button>
+          <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
+                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
+                Grupos
+              </button>
           <button className="el__btn el__btn--primary" onClick={handleOpenCreate} title="Abrir editor para crear un programa">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -396,18 +396,6 @@ export default function ProgramManager() {
         />
       )}
 
-      {showCatalogModal && (
-        <GlobalCatalogModal
-          contextKeys={[KEYS.GROUPS, KEYS.SUBGROUPS]}
-          initialActiveKey={KEYS.GROUPS}
-          title="Administración de grupos"
-          onClose={() => {
-            setShowCatalogModal(false);
-            loadData();
-          }}
-          onRefresh={loadData}
-        />
-      )}
 
     </section>
   );

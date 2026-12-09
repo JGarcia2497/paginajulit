@@ -2,7 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDateTime } from '../utils/dateUtils';
-import GlobalCatalogModal from './GlobalCatalogModal';
+import { useNavigate } from 'react-router-dom';
+import { Tags } from 'lucide-react';
+import { catalogPath } from '../utils/catalogLinks';
 import './AssessmentTab.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -85,7 +87,7 @@ export default function AssessmentTab({ clientId }) {
 
   // Modales y sub-vistas
   const [showModal, setShowModal] = useState(false);
-  const [showCatModal, setShowCatModal] = useState(false);
+  const navigate = useNavigate();
   const [editingResult, setEditingResult] = useState(null);
   const [deletingResult, setDeletingResult] = useState(null);
   const [selectedHistoryDefId, setSelectedHistoryDefId] = useState(null);
@@ -511,9 +513,10 @@ export default function AssessmentTab({ clientId }) {
           <h3 className="as__section-title">Historial de Valoraciones y Tests Físicos</h3>
           
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="el__btn el__btn--ghost" onClick={() => setShowCatModal(true)} title="Gestionar categorías de test físico">
-              Gestionar Categorías
-            </button>
+            <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('tests'))} title="Gestionar categorías y tests en Ajustes → Catálogos">
+                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
+                Gestionar tests
+              </button>
             <button className="el__btn el__btn--primary" onClick={handleOpenCreateModal} title="Registrar una nueva medición">
               + Registrar Test
             </button>
@@ -950,17 +953,6 @@ export default function AssessmentTab({ clientId }) {
       )}
 
       {/* ══ MODAL DE CATEGORÍAS CONTEXTUAL ══════════════ */}
-      {showCatModal && (
-        <GlobalCatalogModal
-          contextKeys={[KEYS.TEST_CATEGORIES, KEYS.TEST_DEFINITIONS]}
-          initialActiveKey={KEYS.TEST_CATEGORIES}
-          onClose={() => {
-            setShowCatModal(false);
-            loadData();
-          }}
-          onRefresh={loadData}
-        />
-      )}
 
     </div>
   );
