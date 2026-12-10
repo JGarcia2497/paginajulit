@@ -338,6 +338,17 @@
   justify-content: space-between;
 }
 
+.cp__intensity {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.8125rem;
+}
+.cp__intensity-help { color: #475569; font-size: 0.75rem; }
+
 .cp__logger-block-desc {
   margin: 0;
   padding: 10px 16px;

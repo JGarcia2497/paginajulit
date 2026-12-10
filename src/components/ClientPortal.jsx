@@ -264,7 +264,7 @@ function WorkoutLoggerModal({
               completed: false,
               repsPlanned: e.plannedReps || '',
               repsLogged: null,
-              loadPlanned: e.loadValue !== null ? Number(e.loadValue) : null,
+              loadPlanned: e.loadValue != null && e.loadValue !== '' && !isNaN(Number(e.loadValue)) ? Number(e.loadValue) : null,
               loadLogged: null,
               timeLoggedSeconds: null,
               distanceLoggedMeters: null,
@@ -380,7 +380,7 @@ function WorkoutLoggerModal({
             ) : showLog ? (
               <RestTimer />
             ) : null}
-            <button className="el__modal-close" onClick={onClose} style={{ position: 'static' }}>✕</button>
+            <button type="button" className="el__modal-close" onClick={onClose} style={{ position: 'static' }} aria-label="Cerrar">✕</button>
           </div>
         </div>
 
@@ -426,6 +426,14 @@ function WorkoutLoggerModal({
                           )}
                         </div>
 
+                        {formatIntensity(snapEx) && (
+                          <p className="cp__intensity">
+                            Intensidad objetivo: <strong>{formatIntensity(snapEx)}</strong>
+                            <span className="cp__intensity-help">
+                              {snapEx.intensityType === 'rir' ? ' (repeticiones que te quedan en reserva)' : ' (esfuerzo de 1 a 10)'}
+                            </span>
+                          </p>
+                        )}
                         {snapEx?.instructions && (
                           <p className="cp__logger-instructions">{snapEx.instructions}</p>
                         )}

@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import { storage } from '../services/storage';
 import { formatDate } from './dateUtils';
 import { extractYouTubeId } from './youtubeHelpers';
-import { getBlockType, roundsText } from './blockTypes';
+import { getBlockType, roundsText, formatIntensity } from './blockTypes';
 
 // Paleta calcada de las variables de la app (--accent, grises, ámbar de las
 // notas) para que el PDF no desentone del resto de la interfaz.
@@ -270,6 +270,16 @@ function drawBlock(doc, y, block, exercisesById) {
     doc.setFontSize(8.5);
     doc.setTextColor(...GRAY_900);
     doc.text(formatObjetivo(ex), cx + 2, y + 5.5);
+    // Intensidad objetivo (RPE / RIR) debajo, si la hay
+    const intensity = formatIntensity(ex);
+    if (intensity) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(...ACCENT_DARK);
+      doc.text(intensity, cx + 2, y + 9.6);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+    }
     cx += COL_WIDTHS.reps;
 
     // Descanso

@@ -500,6 +500,8 @@
   gap: 4px;
   height: 32px;
   padding: 0 10px;
+  min-width: 100px;
+  justify-content: center;
   border: 1px solid var(--gray-200);
   border-radius: 6px;
   background: var(--white);
@@ -513,6 +515,50 @@
 .bld__rot { transform: rotate(180deg); }
 .bld__ex-notes { margin-top: 8px; font-size: 0.85rem; resize: vertical; }
 .bld__orphan-hint { margin: 6px 0 0; font-size: 0.78rem; color: #991B1B; }
+
+/* Intensidad objetivo (RPE / RIR) */
+.bld__int { display: flex; }
+.bld__int select { width: 64px; border-radius: 6px 0 0 6px; padding: 0 4px 0 8px; }
+.bld__int input { width: 56px; margin-left: -1px; border-radius: 0 6px 6px 0; }
+.bld__int input:disabled { background: var(--gray-50); color: var(--gray-400); }
+
+/* ── Arrastrar y soltar ──
+   Toda la tarjeta se puede coger (salvo los campos). Mientras se arrastra,
+   el sitio donde caerá se ve como un hueco discontinuo y una copia de la
+   tarjeta sigue al puntero. */
+.bld__block, .bld__ex { cursor: grab; }
+.bld__block input, .bld__block textarea, .bld__block select { cursor: auto; }
+.bld__block button { cursor: pointer; }
+body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-select: none; }
+.bld__block--ghost,
+.bld__ex--ghost {
+  border: 2px dashed var(--accent) !important;
+  background: var(--accent-soft) !important;
+  box-shadow: none !important;
+}
+.bld__block--ghost > *,
+.bld__ex--ghost > * { visibility: hidden; }
+.bld__exercises--over .bld__drop-hint { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.bld__lib-card--dragging { opacity: 0.5; }
+.bld__overlay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  max-width: 360px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid #C7D2FE;
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.875rem;
+  color: var(--gray-900);
+  cursor: grabbing;
+  transform: rotate(-1deg);
+}
+.bld__overlay strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bld__overlay--block { padding: 12px 14px; flex-wrap: wrap; }
+.bld__overlay-meta { margin-left: auto; font-size: 0.75rem; color: var(--gray-500); white-space: nowrap; }
 
 /* ── Móvil / tablet: una sola columna, biblioteca arriba con altura fija ── */
 @media (max-width: 900px) {
@@ -529,4 +575,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bld__block, .bld__lib-card { transition: none; }
+  .bld__overlay { transform: none; }
 }

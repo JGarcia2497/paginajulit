@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { toast } from '../utils/toast';
 import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, Dumbbell, Plus, Search, Tags, GripVertical } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
@@ -10,9 +12,11 @@ import ExerciseFormModal from './ExerciseFormModal';
 import GlobalCatalogModal from './GlobalCatalogModal';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
-import { getBlockType } from '../utils/blockTypes';
+import { getBlockType, formatIntensity } from '../utils/blockTypes';
 import TagSelector from './builder/TagSelector';
 import AddBlockMenu from './builder/AddBlockMenu';
+import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import './builder/Builder.css';
 
 function stripAccents(str) {
@@ -67,6 +71,9 @@ function normalizarEjercicio(e, i) {
     plannedReps: e.plannedReps ?? '10',
     loadValue: e.loadValue ?? null,
     restSeconds: e.restSeconds ?? 90,
+    // Objetivo de intensidad: RPE o RIR y su valor (lo ve el deportista).
+    intensityType: e.intensityType === 'rpe' || e.intensityType === 'rir' ? e.intensityType : '',
+    intensityValue: e.intensityValue === '' || e.intensityValue === undefined ? null : e.intensityValue,
     instructions: migrarInstrucciones(e)
   };
 }
@@ -96,6 +103,37 @@ function bloqueNuevo(type) {
 }
 
 const renumerar = (blocks) => blocks.map((b, i) => ({ ...b, order: i + 1 }));
+
+/* Tarjeta compacta que sigue al puntero mientras se arrastra. */
+function DragPreview({ info, blocks, exerciseById }) {
+  if (info.type === 'block') {
+    const block = blocks.find(b => b.id === info.blockId);
+    if (!block) return null;
+    const type = getBlockType(block.type);
+    return (
+      <div className="bld__overlay bld__overlay--block" style={{ '--type-fg': type.tone.fg, '--type-bg': type.tone.bg, '--type-border': type.tone.border }}>
+        <span className="bld__type">{type.label}</span>
+        <strong>{block.name || type.label}</strong>
+        <span className="bld__overlay-meta">{block.exercises.length} ejercicio{block.exercises.length === 1 ? '' : 's'}</span>
+      </div>
+    );
+  }
+  let exerciseId = info.exerciseId;
+  let target = '';
+  if (info.type === 'exercise') {
+    const ex = blocks.flatMap(b => b.exercises).find(e => e.id === info.exId);
+    exerciseId = ex?.exerciseId;
+    target = formatIntensity(ex || {});
+  }
+  const original = exerciseById.get(String(exerciseId));
+  return (
+    <div className="bld__overlay">
+      <ExerciseThumb image={original?.image} videoUrl={original?.videoUrl} />
+      <strong>{original?.name || 'Ejercicio'}</strong>
+      {target && <span className="bld__overlay-meta">{target}</span>}
+    </div>
+  );
+}
 
 export default function WorkoutBuilderView({
   editingWorkout = null,
@@ -139,8 +177,17 @@ export default function WorkoutBuilderView({
   // Bloque seleccionado: el último en el que se ha hecho clic o se está
   // editando. Ahí van los ejercicios del "+" y debajo de él los bloques nuevos.
   const [activeBlockId, setActiveBlockId] = useState('');
-  const [dropBlockId, setDropBlockId] = useState('');
-  const [arrastre, setArrastre] = useState(null);
+  // Arrastre en curso: { type: 'block' | 'exercise' | 'library', ... }
+  const [dragInfo, setDragInfo] = useState(null);
+  const [placeholderId, setPlaceholderId] = useState(null);
+  const dragSnapshot = useRef(null);   // bloques antes de arrastrar (para cancelar)
+  const placeholderRef = useRef(null); // id del hueco de un ejercicio traído de la librería
+  const justMoved = useRef(false);     // evita rebotes al pasar de un bloque a otro
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const sensors = useSensors(
+    useSensor(FieldSafeMouseSensor, MOUSE_OPTIONS),
+    useSensor(FieldSafeTouchSensor, TOUCH_OPTIONS)
+  );
   const [formError, setFormError] = useState('');
   const [expandedInstructions, setExpandedInstructions] = useState({});
   const blockRefs = useRef(new Map());
@@ -283,45 +330,146 @@ export default function WorkoutBuilderView({
     }));
   };
 
-  // Arrastrar desde la biblioteca o reordenar bloques por el asa.
-  const handleDragStartLibrary = (e, exercise) => {
-    setArrastre({ tipo: 'biblioteca', exerciseId: String(exercise.id) });
-    e.dataTransfer.setData('text/plain', String(exercise.id));
-    e.dataTransfer.effectAllowed = 'copy';
+  // --- Arrastrar y soltar (ver builder/dnd.jsx) ---
+  // Mientras se arrastra un ejercicio a otro bloque (o uno nuevo desde la
+  // librería) se mueve de verdad en la lista, así el hueco aparece donde va
+  // a caer. Si se cancela (Escape o soltar fuera), se vuelve a como estaba.
+  const findBlockOf = (blocks, exId) => blocks.find(b => b.exercises.some(e => e.id === exId));
+
+  const handleDragStart = ({ active }) => {
+    const data = active.data.current || {};
+    dragSnapshot.current = workoutForm.blocks;
+    document.body.classList.add('bld-dragging');
+    if (data.type === 'library') {
+      const id = generateUUID();
+      placeholderRef.current = id;
+      setPlaceholderId(id);
+    }
+    setDragInfo(data);
   };
-  const handleDragStartBlock = (e, blockId) => {
-    setArrastre({ tipo: 'bloque', blockId });
-    e.dataTransfer.setData('text/plain', blockId);
-    e.dataTransfer.effectAllowed = 'move';
+
+  const endDrag = () => {
+    document.body.classList.remove('bld-dragging');
+    placeholderRef.current = null;
+    dragSnapshot.current = null;
+    setPlaceholderId(null);
+    setDragInfo(null);
   };
-  const handleDragEnd = () => { setArrastre(null); setDropBlockId(''); };
-  const handleDragOverBlock = (e, blockId) => {
-    if (!arrastre) return;
-    e.preventDefault();
-    if (arrastre.tipo === 'bloque') {
-      if (arrastre.blockId !== blockId) {
-        setWorkoutForm(prev => {
-          const desde = prev.blocks.findIndex(b => b.id === arrastre.blockId);
-          const hasta = prev.blocks.findIndex(b => b.id === blockId);
-          if (desde < 0 || hasta < 0) return prev;
-          const blocks = [...prev.blocks];
-          const [movido] = blocks.splice(desde, 1);
-          blocks.splice(hasta, 0, movido);
-          return { ...prev, blocks: renumerar(blocks) };
-        });
-      }
+
+  const handleDragOver = ({ active, over }) => {
+    const data = active.data.current || {};
+    if (!over && data.type !== 'block' && dragSnapshot.current) {
+      // Fuera de la columna de bloques: el hueco vuelve a su sitio original.
+      const snap = dragSnapshot.current;
+      setWorkoutForm(prev => (prev.blocks === snap ? prev : { ...prev, blocks: snap }));
       return;
     }
-    if (dropBlockId !== blockId) setDropBlockId(blockId);
+    if (!over || data.type === 'block' || justMoved.current) return;
+    const overData = over.data.current || {};
+    const targetBlockId = overData.blockId;
+    if (!targetBlockId) return;
+
+    const movingId = data.type === 'library' ? placeholderRef.current : data.exId;
+    if (!movingId) return;
+    const translated = active.rect.current.translated;
+    const below = translated && over.rect ? translated.top > over.rect.top + over.rect.height / 2 : false;
+
+    setWorkoutForm(prev => {
+      const from = findBlockOf(prev.blocks, movingId);
+      const target = prev.blocks.find(b => b.id === targetBlockId);
+      if (!target) return prev;
+
+      // Mismo bloque: si es un ejercicio del propio bloque, lo coloca dnd-kit
+      // al soltar; el hueco de la librería sí se mueve aquí.
+      if (from && from.id === targetBlockId) {
+        if (data.type !== 'library' || overData.type !== 'exercise' || overData.exId === movingId) return prev;
+        const oldIndex = target.exercises.findIndex(e => e.id === movingId);
+        const newIndex = target.exercises.findIndex(e => e.id === overData.exId);
+        if (oldIndex === newIndex) return prev;
+        return {
+          ...prev,
+          blocks: prev.blocks.map(b => b.id !== target.id ? b : {
+            ...b,
+            exercises: arrayMove(b.exercises, oldIndex, newIndex).map((e, i) => ({ ...e, order: i + 1 }))
+          })
+        };
+      }
+
+      // A otro bloque (o primera vez que el de la librería entra en uno)
+      const moving = from
+        ? from.exercises.find(e => e.id === movingId)
+        : normalizarEjercicio({ id: movingId, exerciseId: data.exerciseId, plannedReps: '10', restSeconds: 90, instructions: '' }, 0);
+      let insertAt = target.exercises.length;
+      if (overData.type === 'exercise') {
+        const overIndex = target.exercises.findIndex(e => e.id === overData.exId);
+        if (overIndex >= 0) insertAt = overIndex + (below ? 1 : 0);
+      }
+      justMoved.current = true;
+      requestAnimationFrame(() => { justMoved.current = false; });
+      return {
+        ...prev,
+        blocks: prev.blocks.map(b => {
+          if (from && b.id === from.id) {
+            return { ...b, exercises: b.exercises.filter(e => e.id !== movingId).map((e, i) => ({ ...e, order: i + 1 })) };
+          }
+          if (b.id === target.id) {
+            const exs = [...b.exercises];
+            exs.splice(insertAt, 0, moving);
+            return { ...b, exercises: exs.map((e, i) => ({ ...e, order: i + 1 })) };
+          }
+          return b;
+        })
+      };
+    });
   };
-  const handleDropOnBlock = (e, blockId) => {
-    e.preventDefault();
-    if (arrastre?.tipo === 'biblioteca') {
-      const exercise = exercises.find(x => String(x.id) === String(arrastre.exerciseId));
-      if (exercise) anadirEjercicio(exercise, blockId);
+
+  const handleDragEnd = ({ active, over }) => {
+    const data = active.data.current || {};
+    const overData = over?.data.current || {};
+
+    if (!over) {
+      // Soltado fuera: se deshace lo movido durante el arrastre.
+      if (dragSnapshot.current) setWorkoutForm(prev => ({ ...prev, blocks: dragSnapshot.current }));
+      endDrag();
+      return;
     }
-    handleDragEnd();
+
+    if (data.type === 'block') {
+      if (overData.type === 'block' && overData.blockId !== data.blockId) {
+        setWorkoutForm(prev => {
+          const oldIndex = prev.blocks.findIndex(b => b.id === data.blockId);
+          const newIndex = prev.blocks.findIndex(b => b.id === overData.blockId);
+          return { ...prev, blocks: renumerar(arrayMove(prev.blocks, oldIndex, newIndex)) };
+        });
+      }
+    } else {
+      const movingId = data.type === 'library' ? placeholderRef.current : data.exId;
+      setWorkoutForm(prev => {
+        const block = findBlockOf(prev.blocks, movingId);
+        if (!block) return prev;
+        if (overData.type !== 'exercise' || overData.blockId !== block.id || overData.exId === movingId) return prev;
+        const oldIndex = block.exercises.findIndex(e => e.id === movingId);
+        const newIndex = block.exercises.findIndex(e => e.id === overData.exId);
+        return {
+          ...prev,
+          blocks: prev.blocks.map(b => b.id !== block.id ? b : {
+            ...b,
+            exercises: arrayMove(b.exercises, oldIndex, newIndex).map((e, i) => ({ ...e, order: i + 1 }))
+          })
+        };
+      });
+      if (overData.blockId) setActiveBlockId(overData.blockId);
+      setFormError('');
+    }
+    endDrag();
   };
+
+  const handleDragCancel = () => {
+    if (dragSnapshot.current) setWorkoutForm(prev => ({ ...prev, blocks: dragSnapshot.current }));
+    endDrag();
+  };
+
+  useEffect(() => () => document.body.classList.remove('bld-dragging'), []);
 
   const handleUpdateExerciseField = (blockId, exId, field, value) => {
     setWorkoutForm(prev => ({
@@ -403,6 +551,11 @@ export default function WorkoutBuilderView({
           setFormError('El descanso entre series no puede ser negativo.');
           return;
         }
+        const v = ex.intensityValue;
+        if (ex.intensityType && v !== null && (v < (ex.intensityType === 'rpe' ? 1 : 0) || v > 10)) {
+          setFormError(`El ${ex.intensityType.toUpperCase()} de un ejercicio del bloque "${b.name}" debe estar entre ${ex.intensityType === 'rpe' ? 1 : 0} y 10.`);
+          return;
+        }
       }
     }
 
@@ -414,7 +567,13 @@ export default function WorkoutBuilderView({
       blocks: workoutForm.blocks.map(b => ({
         ...b,
         name: b.name.trim() || getBlockType(b.type).defaultName,
-        description: b.description.trim()
+        description: b.description.trim(),
+        // Sin valor, el tipo de intensidad no sirve de nada: se guarda vacío.
+        exercises: b.exercises.map(ex => (
+          ex.intensityType && ex.intensityValue !== null
+            ? ex
+            : { ...ex, intensityType: '', intensityValue: null }
+        ))
       }))
     };
 
@@ -472,6 +631,16 @@ export default function WorkoutBuilderView({
         }
       />
 
+      <DndContext
+        sensors={sensors}
+        collisionDetection={builderCollision}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+        accessibility={{ screenReaderInstructions: { draggable: 'Para reordenar con teclado usa los botones Subir y Bajar.' } }}
+      >
       <div className="bld__grid">
         {/* ══ IZQUIERDA: EJERCICIOS ══ */}
         <aside className="bld__lib" aria-labelledby="bld-lib-title">
@@ -525,28 +694,28 @@ export default function WorkoutBuilderView({
               <li className="bld__lib-state">{exercises.length === 0 ? 'Aún no hay ejercicios: crea el primero.' : 'Ningún ejercicio coincide con el filtro.'}</li>
             )}
             {libraryState === 'ready' && filteredLibrary.map(ex => (
-              <li
-                key={ex.id}
-                className="bld__lib-card"
-                draggable
-                onDragStart={e => handleDragStartLibrary(e, ex)}
-                onDragEnd={handleDragEnd}
-              >
-                <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} />
-                <button type="button" className="bld__lib-info" onClick={() => setPreviewEx(ex)} title="Ver el ejercicio">
-                  <span className="bld__lib-name">{ex.name}</span>
-                  <span className="bld__lib-detail">{getExerciseCategoryNames(ex, categories).join(', ') || 'Sin categoría'}</span>
-                </button>
-                <button type="button" className="bld__add" onClick={() => anadirEjercicio(ex)} aria-label={`Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`} title="Añadir al bloque seleccionado">
-                  <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-                </button>
-              </li>
+              <LibraryDraggable key={ex.id} id={`lib:${ex.id}`} data={{ type: 'library', exerciseId: ex.id }}>
+                {({ setNodeRef, listeners, isDragging }) => (
+                  <li ref={setNodeRef} {...listeners} className={`bld__lib-card ${isDragging ? 'bld__lib-card--dragging' : ''}`}>
+                    <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} />
+                    <button type="button" className="bld__lib-info" onClick={() => setPreviewEx(ex)} title="Ver el ejercicio">
+                      <span className="bld__lib-name">{ex.name}</span>
+                      <span className="bld__lib-detail">{getExerciseCategoryNames(ex, categories).join(', ') || 'Sin categoría'}</span>
+                    </button>
+                    <button type="button" className="bld__add" onClick={() => anadirEjercicio(ex)} aria-label={`Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`} title="Añadir al bloque seleccionado">
+                      <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+                    </button>
+                  </li>
+                )}
+              </LibraryDraggable>
             ))}
           </ul>
         </aside>
 
         {/* ══ DERECHA: DATOS Y BLOQUES ══ */}
-        <div className="bld__main">
+        <DropList id="column" data={{ type: 'column' }}>
+        {({ setNodeRef: setColumnRef }) => (
+        <div className="bld__main" ref={setColumnRef}>
           <section className="bld__card bld__meta" aria-label="Datos de la sesión">
             <div className="bld__field">
               <label className="bld__label" htmlFor="wb-name">Nombre de la sesión *</label>
@@ -594,37 +763,32 @@ export default function WorkoutBuilderView({
             </div>
           )}
 
+          <SortableContext items={workoutForm.blocks.map(b => `block:${b.id}`)} strategy={verticalListSortingStrategy}>
           <div className="bld__blocks">
             {workoutForm.blocks.map((block, bIdx) => {
               const type = getBlockType(block.type);
               const isActive = activeBlockId === block.id;
               return (
+                <SortableBox key={block.id} id={`block:${block.id}`} data={{ type: 'block', blockId: block.id }} reduceMotion={reduceMotion}>
+                {({ setNodeRef, listeners, isDragging, style }) => (
                 <section
-                  key={block.id}
-                  ref={el => { if (el) blockRefs.current.set(block.id, el); else blockRefs.current.delete(block.id); }}
+                  ref={el => {
+                    setNodeRef(el);
+                    if (el) blockRefs.current.set(block.id, el); else blockRefs.current.delete(block.id);
+                  }}
+                  {...listeners}
                   className={
                     'bld__block' +
                     (isActive ? ' bld__block--active' : '') +
-                    (dropBlockId === block.id ? ' bld__block--drop' : '') +
-                    (arrastre?.tipo === 'bloque' && arrastre.blockId === block.id ? ' bld__block--dragging' : '')
+                    (isDragging ? ' bld__block--ghost' : '')
                   }
-                  style={{ '--type-fg': type.tone.fg, '--type-bg': type.tone.bg, '--type-border': type.tone.border }}
+                  style={{ ...style, '--type-fg': type.tone.fg, '--type-bg': type.tone.bg, '--type-border': type.tone.border }}
                   aria-label={`Bloque ${bIdx + 1}: ${block.name || type.label}`}
-                  onMouseDown={() => setActiveBlockId(block.id)}
+                  onPointerDown={() => setActiveBlockId(block.id)}
                   onFocusCapture={() => setActiveBlockId(block.id)}
-                  onDragOver={e => handleDragOverBlock(e, block.id)}
-                  onDragLeave={() => setDropBlockId('')}
-                  onDrop={e => handleDropOnBlock(e, block.id)}
                 >
                   <header className="bld__block-top">
-                    <span
-                      className="bld__grip"
-                      draggable
-                      onDragStart={e => handleDragStartBlock(e, block.id)}
-                      onDragEnd={handleDragEnd}
-                      title="Arrastra para reordenar el bloque"
-                      aria-hidden="true"
-                    >
+                    <span className="bld__grip" title="Arrastra la tarjeta para moverla" aria-hidden="true">
                       <GripVertical size={16} strokeWidth={2} />
                     </span>
                     <span className="bld__type">{type.label}</span>
@@ -666,7 +830,14 @@ export default function WorkoutBuilderView({
                     aria-label="Descripción del bloque"
                   />
 
-                  <ol className="bld__exercises" aria-label={`Ejercicios de ${block.name || 'este bloque'}`}>
+                  <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
+                  <DropList id={`list:${block.id}`} data={{ type: 'container', blockId: block.id }}>
+                  {({ setNodeRef: setListRef, isOver }) => (
+                  <ol
+                    ref={setListRef}
+                    className={`bld__exercises ${isOver && dragInfo && dragInfo.type !== 'block' ? 'bld__exercises--over' : ''}`}
+                    aria-label={`Ejercicios de ${block.name || 'este bloque'}`}
+                  >
                     {block.exercises.length === 0 && (
                       <li className="bld__drop-hint">Arrastra aquí un ejercicio de la izquierda, o pulsa su <strong>+</strong>.</li>
                     )}
@@ -677,7 +848,18 @@ export default function WorkoutBuilderView({
                       const original = exerciseById.get(String(ex.exerciseId));
                       const isOrphan = libraryState === 'ready' && !original;
                       return (
-                        <li key={ex.id} className={`bld__ex ${isOrphan ? 'bld__ex--orphan' : ''}`}>
+                        <SortableBox key={ex.id} id={`ex:${ex.id}`} data={{ type: 'exercise', blockId: block.id, exId: ex.id }} reduceMotion={reduceMotion}>
+                        {({ setNodeRef: setExRef, listeners: exListeners, isDragging: exDragging, style: exStyle }) => (
+                        <li
+                          ref={setExRef}
+                          {...exListeners}
+                          style={exStyle}
+                          className={
+                            'bld__ex' +
+                            (isOrphan ? ' bld__ex--orphan' : '') +
+                            (exDragging || ex.id === placeholderId ? ' bld__ex--ghost' : '')
+                          }
+                        >
                           <div className="bld__ex-row">
                             {original ? (
                               <button type="button" className="bld__ex-thumb" onClick={() => setPreviewEx(original)} aria-label={`Ver ${original.name}`}>
@@ -702,6 +884,38 @@ export default function WorkoutBuilderView({
                                   <span>Desc. (s)</span>
                                   <input type="number" min="0" value={ex.restSeconds} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'restSeconds', Number(e.target.value) || 0)} />
                                 </label>
+                                {/* Objetivo de intensidad: RPE (esfuerzo 1-10) o RIR
+                                    (repeticiones en reserva). Lo ve el deportista. */}
+                                <div className="bld__f bld__f--int" role="group" aria-label="Intensidad objetivo">
+                                  <span>Intensidad</span>
+                                  <div className="bld__int">
+                                    <select
+                                      value={ex.intensityType}
+                                      onChange={e => {
+                                        const t = e.target.value;
+                                        handleUpdateExerciseField(block.id, ex.id, 'intensityType', t);
+                                        if (!t) handleUpdateExerciseField(block.id, ex.id, 'intensityValue', null);
+                                      }}
+                                      aria-label="Tipo de intensidad"
+                                    >
+                                      <option value="">—</option>
+                                      <option value="rpe">RPE</option>
+                                      <option value="rir">RIR</option>
+                                    </select>
+                                    <input
+                                      type="number"
+                                      inputMode="decimal"
+                                      step="0.5"
+                                      min={ex.intensityType === 'rpe' ? 1 : 0}
+                                      max="10"
+                                      placeholder={ex.intensityType === 'rir' ? '2' : ex.intensityType === 'rpe' ? '8' : ''}
+                                      value={ex.intensityValue ?? ''}
+                                      disabled={!ex.intensityType}
+                                      onChange={e => handleUpdateExerciseField(block.id, ex.id, 'intensityValue', e.target.value === '' ? null : Number(e.target.value))}
+                                      aria-label={ex.intensityType ? `Valor de ${ex.intensityType.toUpperCase()}` : 'Elige RPE o RIR primero'}
+                                    />
+                                  </div>
+                                </div>
                                 <button
                                   type="button"
                                   className={`bld__notes-btn ${ex.instructions ? 'bld__notes-btn--on' : ''}`}
@@ -736,19 +950,35 @@ export default function WorkoutBuilderView({
                             />
                           )}
                         </li>
+                        )}
+                        </SortableBox>
                       );
                     })}
                   </ol>
+                  )}
+                  </DropList>
+                  </SortableContext>
                 </section>
+                )}
+                </SortableBox>
               );
             })}
           </div>
+          </SortableContext>
 
           {workoutForm.blocks.length > 0 && (
             <AddBlockMenu className="abm--bottom" onAdd={handleAddBlock} targetName={activeBlock?.name} />
           )}
         </div>
+        )}
+        </DropList>
       </div>
+
+      {/* Copia que sigue al puntero mientras se arrastra */}
+      <DragOverlay dropAnimation={reduceMotion ? null : { duration: 180, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
+        {dragInfo ? <DragPreview info={dragInfo} blocks={workoutForm.blocks} exerciseById={exerciseById} /> : null}
+      </DragOverlay>
+      </DndContext>
 
       {/* Vista del ejercicio: si tiene vídeo de YouTube se reproduce aquí. */}
       {previewEx && (
