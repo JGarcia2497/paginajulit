@@ -74,10 +74,10 @@ export default function TagSelector({ groups, subgroups, clients, value, onChang
 
   return (
     <div className="tsel" ref={rootRef}>
-      <div className="tsel__head">
+      <div className="tsel__head" title="Para ordenar la lista de sesiones. No asigna la sesión a nadie.">
         <Tag size={15} strokeWidth={2} aria-hidden="true" />
         <span className="tsel__title" id="tsel-title">Etiquetas</span>
-        <span className="tsel__help">Para ordenar la lista de sesiones. No asigna la sesión a nadie.</span>
+        <span className="sr-only">Para ordenar la lista de sesiones. No asigna la sesión a nadie.</span>
       </div>
 
       <div className="tsel__buttons" role="group" aria-labelledby="tsel-title">

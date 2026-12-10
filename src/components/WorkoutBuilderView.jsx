@@ -7,7 +7,7 @@ import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
-import { getExerciseCategoryIds, getExerciseCategoryNames, sortByName } from '../utils/exerciseCatalog';
+import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
 import GlobalCatalogModal from './GlobalCatalogModal';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -143,11 +143,13 @@ export default function WorkoutBuilderView({
   // Ejercicios y categorías de la biblioteca
   const [exercises, setExercises] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [subcategories, setSubcategories] = useState([]);
   const [libraryState, setLibraryState] = useState('loading'); // loading | ready | error
 
   // Filtros de la biblioteca (columna izquierda)
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
+  const [subcatFilter, setSubcatFilter] = useState('all');
 
   // Modales embebidos
   const [showFormModal, setShowFormModal] = useState(false);
@@ -204,12 +206,14 @@ export default function WorkoutBuilderView({
 
   async function loadLibraryData() {
     try {
-      const [dbExs, dbCats] = await Promise.all([
+      const [dbExs, dbCats, dbSubs] = await Promise.all([
         storage.getExercises(),
-        storage.getEntities(KEYS.EX_CATEGORIES)
+        storage.getEntities(KEYS.EX_CATEGORIES),
+        storage.getEntities(KEYS.EX_SUBCATEGORIES)
       ]);
       setExercises(dbExs);
       setCategories(sortByName(dbCats));
+      setSubcategories(sortByName(dbSubs));
       setLibraryState('ready');
     } catch (err) {
       console.error('Error cargando la biblioteca', err);
@@ -600,12 +604,20 @@ export default function WorkoutBuilderView({
     if (catFilter !== 'all') {
       result = result.filter(ex => getExerciseCategoryIds(ex).includes(String(catFilter)));
     }
+    if (subcatFilter !== 'all') {
+      result = result.filter(ex => getExerciseSubcategoryIds(ex).includes(String(subcatFilter)));
+    }
     if (search.trim()) {
       const query = stripAccents(search);
       result = result.filter(ex => stripAccents(ex.name).includes(query));
     }
     return [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
-  }, [exercises, catFilter, search]);
+  }, [exercises, catFilter, subcatFilter, search]);
+
+  // Subcategorías del desplegable: solo las de la categoría elegida.
+  const visibleSubcategories = useMemo(() => (
+    catFilter === 'all' ? subcategories : subcategories.filter(sc => String(sc.categoryId) === String(catFilter))
+  ), [subcategories, catFilter]);
 
   const exerciseById = useMemo(() => new Map(exercises.map(e => [String(e.id), e])), [exercises]);
   const totalEjercicios = workoutForm.blocks.reduce((n, b) => n + b.exercises.length, 0);
@@ -668,13 +680,26 @@ export default function WorkoutBuilderView({
             />
           </div>
 
-          <div className="bld__pills" role="group" aria-label="Filtrar por categoría">
-            <button type="button" className={`bld__pill ${catFilter === 'all' ? 'bld__pill--on' : ''}`} aria-pressed={catFilter === 'all'} onClick={() => setCatFilter('all')}>Todos</button>
-            {categories.map(c => (
-              <button key={c.id} type="button" className={`bld__pill ${catFilter === String(c.id) ? 'bld__pill--on' : ''}`} aria-pressed={catFilter === String(c.id)} onClick={() => setCatFilter(String(c.id))}>
-                {c.name}
-              </button>
-            ))}
+          <div className="bld__lib-filters">
+            <select
+              className="bld__lib-select"
+              value={catFilter}
+              onChange={e => { setCatFilter(e.target.value); setSubcatFilter('all'); }}
+              aria-label="Filtrar por categoría"
+            >
+              <option value="all">Categoría</option>
+              {categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            </select>
+            <select
+              className="bld__lib-select"
+              value={subcatFilter}
+              onChange={e => setSubcatFilter(e.target.value)}
+              aria-label="Filtrar por subcategoría"
+              disabled={visibleSubcategories.length === 0}
+            >
+              <option value="all">Subcategoría</option>
+              {visibleSubcategories.map(sc => <option key={sc.id} value={String(sc.id)}>{sc.name}</option>)}
+            </select>
           </div>
 
           <p className="bld__lib-hint">
@@ -700,7 +725,7 @@ export default function WorkoutBuilderView({
                     <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} />
                     <button type="button" className="bld__lib-info" onClick={() => setPreviewEx(ex)} title="Ver el ejercicio">
                       <span className="bld__lib-name">{ex.name}</span>
-                      <span className="bld__lib-detail">{getExerciseCategoryNames(ex, categories).join(', ') || 'Sin categoría'}</span>
+                      <span className="bld__lib-detail">{[...getExerciseCategoryNames(ex, categories), ...getExerciseSubcategoryNames(ex, subcategories)].join(' · ') || 'Sin categoría'}</span>
                     </button>
                     <button type="button" className="bld__add" onClick={() => anadirEjercicio(ex)} aria-label={`Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`} title="Añadir al bloque seleccionado">
                       <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
@@ -717,7 +742,7 @@ export default function WorkoutBuilderView({
         {({ setNodeRef: setColumnRef }) => (
         <div className="bld__main" ref={setColumnRef}>
           <section className="bld__card bld__meta" aria-label="Datos de la sesión">
-            <div className="bld__field">
+            <div className="bld__field bld__field--name">
               <label className="bld__label" htmlFor="wb-name">Nombre de la sesión *</label>
               <input
                 id="wb-name"
@@ -729,12 +754,12 @@ export default function WorkoutBuilderView({
                 required
               />
             </div>
-            <div className="bld__field">
+            <div className="bld__field bld__field--desc">
               <label className="bld__label" htmlFor="wb-desc">Descripción</label>
               <textarea
                 id="wb-desc"
                 className="bld__input bld__textarea"
-                rows={2}
+                rows={1}
                 placeholder="De qué va la sesión: enfoque, indicaciones generales… Es lo que sale en la lista de sesiones."
                 value={workoutForm.description}
                 onChange={e => setWorkoutForm(w => ({ ...w, description: e.target.value }))}
@@ -791,17 +816,7 @@ export default function WorkoutBuilderView({
                     <span className="bld__grip" title="Arrastra la tarjeta para moverla" aria-hidden="true">
                       <GripVertical size={16} strokeWidth={2} />
                     </span>
-                    <span className="bld__type">{type.label}</span>
-                    <span className="bld__block-num">Bloque {bIdx + 1}</span>
-                    <div className="bld__tools">
-                      <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, -1)} disabled={bIdx === 0} aria-label="Subir bloque" title="Subir bloque"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></button>
-                      <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, 1)} disabled={bIdx === workoutForm.blocks.length - 1} aria-label="Bajar bloque" title="Bajar bloque"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></button>
-                      <button type="button" className="bld__icon" onClick={() => handleDuplicateBlock(block)} aria-label="Duplicar bloque" title="Duplicar bloque"><Copy size={15} strokeWidth={2} aria-hidden="true" /></button>
-                      <button type="button" className="bld__icon bld__icon--danger" onClick={() => handleDeleteBlock(block.id)} aria-label="Eliminar bloque" title="Eliminar bloque"><Trash2 size={15} strokeWidth={2} aria-hidden="true" /></button>
-                    </div>
-                  </header>
-
-                  <div className="bld__block-fields">
+                    <span className="bld__type" title={`Bloque ${bIdx + 1}`}>{type.label}</span>
                     <input
                       type="text"
                       className="bld__block-name"
@@ -809,6 +824,16 @@ export default function WorkoutBuilderView({
                       onChange={e => handleUpdateBlockField(block.id, 'name', e.target.value)}
                       placeholder="Nombre del bloque"
                       aria-label="Nombre del bloque"
+                    />
+                    {/* Descripción del bloque: una línea (recortada) en la misma
+                        cabecera; al escribir en ella se despliega entera. */}
+                    <textarea
+                      className="bld__block-desc"
+                      rows={1}
+                      value={block.description}
+                      onChange={e => handleUpdateBlockField(block.id, 'description', e.target.value)}
+                      placeholder="Descripción (opcional): la ve el deportista y sale en el PDF"
+                      aria-label="Descripción del bloque"
                     />
                     <label className="bld__rounds">
                       <span>{type.roundsLabel}</span>
@@ -820,15 +845,13 @@ export default function WorkoutBuilderView({
                         onChange={e => handleUpdateBlockField(block.id, 'rounds', Number(e.target.value) || 1)}
                       />
                     </label>
-                  </div>
-                  <textarea
-                    className="bld__block-desc"
-                    rows={1}
-                    value={block.description}
-                    onChange={e => handleUpdateBlockField(block.id, 'description', e.target.value)}
-                    placeholder="Descripción del bloque (opcional): la ve el deportista y sale en el PDF"
-                    aria-label="Descripción del bloque"
-                  />
+                    <div className="bld__tools">
+                      <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, -1)} disabled={bIdx === 0} aria-label="Subir bloque" title="Subir bloque"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></button>
+                      <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, 1)} disabled={bIdx === workoutForm.blocks.length - 1} aria-label="Bajar bloque" title="Bajar bloque"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></button>
+                      <button type="button" className="bld__icon" onClick={() => handleDuplicateBlock(block)} aria-label="Duplicar bloque" title="Duplicar bloque"><Copy size={15} strokeWidth={2} aria-hidden="true" /></button>
+                      <button type="button" className="bld__icon bld__icon--danger" onClick={() => handleDeleteBlock(block.id)} aria-label="Eliminar bloque" title="Eliminar bloque"><Trash2 size={15} strokeWidth={2} aria-hidden="true" /></button>
+                    </div>
+                  </header>
 
                   <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
                   <DropList id={`list:${block.id}`} data={{ type: 'container', blockId: block.id }}>
@@ -877,17 +900,17 @@ export default function WorkoutBuilderView({
                                   <input type="text" value={ex.plannedReps} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'plannedReps', e.target.value)} />
                                 </label>
                                 <label className="bld__f bld__f--load">
-                                  <span>Carga (kg)</span>
+                                  <span title="Carga en kg">kg</span>
                                   <input type="number" placeholder="—" value={ex.loadValue ?? ''} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'loadValue', e.target.value ? Number(e.target.value) : null)} />
                                 </label>
                                 <label className="bld__f bld__f--rest">
-                                  <span>Desc. (s)</span>
+                                  <span title="Descanso en segundos">Desc. s</span>
                                   <input type="number" min="0" value={ex.restSeconds} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'restSeconds', Number(e.target.value) || 0)} />
                                 </label>
                                 {/* Objetivo de intensidad: RPE (esfuerzo 1-10) o RIR
                                     (repeticiones en reserva). Lo ve el deportista. */}
                                 <div className="bld__f bld__f--int" role="group" aria-label="Intensidad objetivo">
-                                  <span>Intensidad</span>
+                                  <span className="sr-only">Intensidad</span>
                                   <div className="bld__int">
                                     <select
                                       value={ex.intensityType}
