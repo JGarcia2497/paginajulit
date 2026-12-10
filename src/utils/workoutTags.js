@@ -7,15 +7,17 @@ import { getTagIds } from './clientGroups';
      ("Tolosa Eskubaloia › 1ª Nacional") va en `title`. Si dos subgrupos de
      grupos distintos se llaman igual, esos dos sí llevan el grupo delante.
    - Al final, cualquier nombre que aún se repita se muestra una sola vez.
+   En el constructor se pasa { hideCoveredGroups: false } para poder quitar
+   cada etiqueta elegida, también el grupo.
    Devuelve [{ key, name, title, kind: 'group' | 'subgroup' | 'client' }]. */
-export function workoutTagChips(workoutOrTags, groups, subgroups, clients) {
+export function workoutTagChips(workoutOrTags, groups, subgroups, clients, { hideCoveredGroups = true } = {}) {
   const t = workoutOrTags && 'tags' in workoutOrTags ? getTagIds(workoutOrTags) : getTagIds({ tags: workoutOrTags });
   const groupById = new Map(groups.map(g => [String(g.id), g]));
   const subById = new Map(subgroups.map(s => [String(s.id), s]));
   const clientById = new Map((clients || []).map(c => [String(c.id), c]));
 
   const subs = t.subgroupIds.map(id => subById.get(id)).filter(Boolean);
-  const coveredGroups = new Set(subs.map(s => String(s.categoryId)));
+  const coveredGroups = new Set(hideCoveredGroups ? subs.map(s => String(s.categoryId)) : []);
   const subNameCount = subs.reduce((m, s) => m.set(s.name, (m.get(s.name) || 0) + 1), new Map());
 
   const chips = [];

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { roundsText, formatIntensity } from '../utils/blockTypes';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
@@ -401,8 +402,11 @@ function WorkoutLoggerModal({
                 <div key={b.blockId} className="cp__logger-block-card">
                   <div className="cp__logger-block-title">
                     <span>Bloque {bIdx + 1}: {snapBlock?.name || 'Ejercicios'}</span>
-                    <span>{snapBlock?.rounds || 1} serie{(snapBlock?.rounds || 1) === 1 ? '' : 's'}</span>
+                    <span>{roundsText(snapBlock)}</span>
                   </div>
+                  {snapBlock?.description && (
+                    <p className="cp__logger-block-desc">{snapBlock.description}</p>
+                  )}
 
                   {b.exercises.map((ex, exIdx) => {
                     const exUid = ex.id || `${b.blockId}-${exIdx}`;

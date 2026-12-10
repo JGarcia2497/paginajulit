@@ -579,11 +579,14 @@ export const storage = {
           name: template.name,
           description: template.description || '',
           estimatedDurationMinutes: template.estimatedDurationMinutes || 60,
-          // El bloque solo tiene nombre y series. Firestore rechaza undefined,
-          // así que los campos retirados no se copian si la plantilla es antigua.
+          // Bloque: tipo, nombre, descripción y series. Firestore rechaza
+          // undefined, así que los campos que falten en plantillas antiguas
+          // se guardan vacíos y los retirados no se copian.
           blocks: (template.blocks || []).map(b => ({
             id: b.id,
+            type: b.type || 'free',
             name: b.name,
+            description: b.description || '',
             order: b.order,
             rounds: Number(b.rounds) || 1,
             exercises: (b.exercises || []).map(e => {

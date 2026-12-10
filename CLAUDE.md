@@ -111,6 +111,11 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   botones (`ph__btn`, `ph__btn ph__btn--ghost`); `ph--bar` en los editores a
   pantalla completa. Las subpestañas de Entrenamientos (`TrainingTabs`) van
   dentro.
+- Constructor de sesiones: `WorkoutBuilderView` + `components/builder/`.
+  Los tipos de bloque (Preparación, Fuerza · circuito...) están en
+  `src/utils/blockTypes.js`; para añadir uno, se añade ahí. Cada bloque
+  guarda `type` y `description`, que se copian al `plannedSnapshot` de la
+  asignación (portal y PDF los leen de ahí).
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
 - Iconos: `lucide-react` (de línea), no emojis.

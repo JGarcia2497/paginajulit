@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { storage } from '../services/storage';
 import { formatDate } from './dateUtils';
 import { extractYouTubeId } from './youtubeHelpers';
+import { getBlockType, roundsText } from './blockTypes';
 
 // Paleta calcada de las variables de la app (--accent, grises, ámbar de las
 // notas) para que el PDF no desentone del resto de la interfaz.
@@ -171,8 +172,7 @@ function drawBlock(doc, y, block, exercisesById) {
   doc.setTextColor(...ACCENT_DARK);
   doc.text(block.name || 'Ejercicios', PAGE_MARGIN_X + 3, y + 5.3);
 
-  const rounds = Number(block.rounds) || 1;
-  const roundsLabel = `${rounds} serie${rounds === 1 ? '' : 's'}`;
+  const roundsLabel = roundsText(block);
   doc.setFontSize(8);
   const roundsW = doc.getTextWidth(roundsLabel) + 6;
   doc.setFillColor(255, 255, 255);
@@ -181,6 +181,29 @@ function drawBlock(doc, y, block, exercisesById) {
   doc.text(roundsLabel, pageWidth - PAGE_MARGIN_X - roundsW / 2 - 2, y + 4.9, { align: 'center' });
 
   y += 8;
+
+  // Tipo y descripción del bloque (la que también ve el deportista)
+  const typeLabel = block.type ? getBlockType(block.type).label.toUpperCase() : '';
+  const desc = (block.description || '').trim();
+  if (typeLabel || desc) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(...GRAY_400);
+    let dy = y + 4;
+    if (typeLabel) {
+      doc.text(typeLabel, PAGE_MARGIN_X + 3, dy);
+      dy += 3.6;
+    }
+    if (desc) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(...GRAY_500);
+      const lines = doc.splitTextToSize(desc, usable - 6);
+      doc.text(lines, PAGE_MARGIN_X + 3, dy + 0.6);
+      dy += lines.length * 3.7;
+    }
+    y = dy + 1.5;
+  }
 
   const exercises = block.exercises || [];
   const rows = exercises.map(ex => {

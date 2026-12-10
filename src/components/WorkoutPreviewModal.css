@@ -191,3 +191,26 @@
     margin-left: 8px;
   }
 }
+
+/* Tipo y descripción del bloque */
+.wpv__block-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wpv__block-type {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid;
+  border-radius: 6px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wpv__block-desc {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--gray-600);
+  white-space: pre-line;
+}

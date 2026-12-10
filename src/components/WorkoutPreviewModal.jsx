@@ -3,6 +3,7 @@ import { storage } from '../services/storage';
 import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { getBlockType, roundsText, formatIntensity } from '../utils/blockTypes';
 
 // Objetivo de la serie con el mismo criterio que el PDF: si son reps
 // numéricas se añade "reps", si el coach escribió otra cosa (rango, "AMRAP",
@@ -11,7 +12,9 @@ function formatObjetivo(ex) {
   const reps = (ex.plannedReps ?? '').toString().trim();
   const repsPart = /^\d+$/.test(reps) ? `${reps} reps` : (reps || '—');
   const hasLoad = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '';
-  return hasLoad ? `${repsPart} @ ${ex.loadValue} kg` : repsPart;
+  const base = hasLoad ? `${repsPart} @ ${ex.loadValue} kg` : repsPart;
+  const intensity = formatIntensity(ex);
+  return intensity ? `${base} · ${intensity}` : base;
 }
 
 function formatDescanso(ex) {
@@ -123,13 +126,19 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
             <p className="wpv__loading">Este entrenamiento todavía no tiene bloques.</p>
           ) : (
             blocks.map((block, bi) => {
-              const rounds = Number(block.rounds) || 1;
+              const type = getBlockType(block.type);
               return (
                 <div key={block.id || bi} className="wpv__block">
                   <div className="wpv__block-head">
-                    <span>{block.name || 'Bloque'}</span>
-                    <span className="wpv__block-rounds">{rounds} serie{rounds === 1 ? '' : 's'}</span>
+                    <span className="wpv__block-name">
+                      {block.type && (
+                        <span className="wpv__block-type" style={{ color: type.tone.fg, background: type.tone.bg, borderColor: type.tone.border }}>{type.label}</span>
+                      )}
+                      {block.name || 'Bloque'}
+                    </span>
+                    <span className="wpv__block-rounds">{roundsText(block)}</span>
                   </div>
+                  {block.description && <p className="wpv__block-desc">{block.description}</p>}
                   {(block.exercises || []).map((ex, ei) => {
                     const exUid = ex.id || `${block.id}-${ei}`;
                     exerciseCounter += 1;

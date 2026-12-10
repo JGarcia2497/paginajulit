@@ -338,6 +338,16 @@
   justify-content: space-between;
 }
 
+.cp__logger-block-desc {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--gray-600);
+  border-bottom: 1px solid var(--gray-100);
+  white-space: pre-line;
+}
+
 .cp__logger-exercise-box {
   padding: 16px;
   border-bottom: 1px solid var(--gray-100);
