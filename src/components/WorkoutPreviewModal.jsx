@@ -4,6 +4,7 @@ import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { getBlockType, roundsText, formatIntensity } from '../utils/blockTypes';
+import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
 
 // Objetivo de la serie con el mismo criterio que el PDF: si son reps
 // numéricas se añade "reps", si el coach escribió otra cosa (rango, "AMRAP",
@@ -27,7 +28,7 @@ function PreviewThumb({ exercise }) {
   const src = imgError ? null : (exercise?.image || getYouTubeThumbnail(exercise?.videoUrl));
 
   if (!src) {
-    return <span className="wpv__thumb wpv__thumb--empty" aria-hidden="true">🏋</span>;
+    return <span className="wpv__thumb wpv__thumb--empty" aria-hidden="true"><Dumbbell size={18} strokeWidth={1.75} /></span>;
   }
   return (
     <img
@@ -59,8 +60,8 @@ function PreviewExerciseRow({ ex, n, exercise, expanded, onToggle }) {
         <PreviewThumb exercise={exercise} />
         <span className="wpv__exercise-name">{exercise?.name || 'Ejercicio'}</span>
         <span className="wpv__exercise-stat wpv__exercise-stat--goal">{formatObjetivo(ex)}</span>
-        <span className="wpv__exercise-stat wpv__exercise-stat--rest">⏱ {formatDescanso(ex)}</span>
-        <span className={`wpv__chevron ${hasNotes ? '' : 'wpv__chevron--hidden'} ${expanded ? 'wpv__chevron--open' : ''}`} title={hasNotes ? 'Ver notas del entrenador' : undefined}>▾</span>
+        <span className="wpv__exercise-stat wpv__exercise-stat--rest"><Clock size={13} strokeWidth={2} aria-hidden="true" /> {formatDescanso(ex)}</span>
+        <span className={`wpv__chevron ${hasNotes ? '' : 'wpv__chevron--hidden'} ${expanded ? 'wpv__chevron--open' : ''}`} title={hasNotes ? 'Ver notas del entrenador' : undefined}><ChevronDown size={15} strokeWidth={2} aria-hidden="true" /></span>
       </button>
 
       {expanded && hasNotes && (
@@ -113,8 +114,8 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
 
         <div className="el__modal-body wpv__body">
           <div className="wpv__meta-row">
-            <span className="wpv__meta-pill">⏱ {workout.estimatedDurationMinutes || 60} minutos</span>
-            <span className="wpv__meta-pill">{blocks.length} bloque{blocks.length === 1 ? '' : 's'} · {totalExercises} ejercicio{totalExercises === 1 ? '' : 's'}</span>
+            <span className="wpv__meta-pill"><Clock size={13} strokeWidth={2} aria-hidden="true" /> {workout.estimatedDurationMinutes || 60} minutos</span>
+            <span className="wpv__meta-pill"><Layers size={13} strokeWidth={2} aria-hidden="true" /> {blocks.length} bloque{blocks.length === 1 ? '' : 's'} · {totalExercises} ejercicio{totalExercises === 1 ? '' : 's'}</span>
             {workout.description && (
               <span className="wpv__description">{workout.description}</span>
             )}
@@ -132,7 +133,7 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
                   <div className="wpv__block-head">
                     <span className="wpv__block-name">
                       {block.type && (
-                        <span className="wpv__block-type" style={{ color: type.tone.fg, background: type.tone.bg, borderColor: type.tone.border }}>{type.label}</span>
+                        <span className="wpv__block-type">{type.label}</span>
                       )}
                       {block.name || 'Bloque'}
                     </span>
@@ -161,14 +162,14 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
 
         <div className="el__modal-actions">
           <button type="button" className="el__btn el__btn--ghost" onClick={onDuplicate}>
-            📋 Duplicar
+            <Copy size={15} strokeWidth={2} aria-hidden="true" /> Duplicar
           </button>
           <button type="button" className="el__btn el__btn--ghost" onClick={onEdit}>
-            ✎ Editar
+            <Pencil size={15} strokeWidth={2} aria-hidden="true" /> Editar
           </button>
           {onAssign && (
             <button type="button" className="el__btn el__btn--primary" onClick={onAssign}>
-              Asignar
+              <Send size={15} strokeWidth={2} aria-hidden="true" /> Asignar
             </button>
           )}
         </div>

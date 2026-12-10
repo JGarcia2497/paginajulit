@@ -186,22 +186,15 @@ export default function WorkoutManager() {
   const folderSections = useMemo(() => {
     const countFor = (id) => workouts.filter(w => workoutTaggedWith(w, id, subgroups)).length;
     const secs = [{ key: 'all', label: 'Todos', count: workouts.length }];
-    groups.forEach(g => {
-      secs.push({
-        id: `g-${g.id}`,
-        key: `g:${g.id}`,
-        label: g.name,
-        count: countFor(g.id),
-        emptyText: 'Sin subgrupos.',
-        children: subgroups
-          .filter(sg => String(sg.categoryId) === String(g.id))
-          .map(sg => ({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }))
-      });
-    });
-    const groupIdSet = new Set(groups.map(g => String(g.id)));
-    subgroups
-      .filter(sg => !groupIdSet.has(String(sg.categoryId)))
-      .forEach(sg => secs.push({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }));
+    // Un grupo sin subgrupos es una opción normal, sin desplegable vacío.
+    const groupSection = (g) => {
+      const children = subgroups
+        .filter(sg => String(sg.categoryId) === String(g.id))
+        .map(sg => ({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }));
+      return children.length > 0
+        ? { id: `g-${g.id}`, key: `g:${g.id}`, label: g.name, count: countFor(g.id), children }
+        : { key: `g:${g.id}`, label: g.name, count: countFor(g.id) };
+    };
 
     // Solo los clientes que tienen algún entrenamiento etiquetado
     const nameOf = (id) => {
@@ -211,16 +204,35 @@ export default function WorkoutManager() {
     const taggedClientIds = [...new Set(workouts.flatMap(w => getTagIds(w).clientIds))]
       .filter(id => nameOf(id))
       .sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'es'));
-    secs.push({
-      id: 'clients',
-      label: 'Clientes',
-      emptyText: 'Ningún entrenamiento etiquetado con un cliente.',
-      children: taggedClientIds.map(id => ({
-        key: `c:${id}`,
-        label: nameOf(id),
-        count: workouts.filter(w => getTagIds(w).clientIds.includes(id)).length
-      }))
+    const clientItems = taggedClientIds.map(id => ({
+      key: `c:${id}`,
+      label: nameOf(id),
+      count: workouts.filter(w => getTagIds(w).clientIds.includes(id)).length
+    }));
+
+    // Si existe un grupo que se llama "Clientes", el desplegable de
+    // deportistas se funde con él para que no salgan dos "Clientes".
+    const isClientesName = (n) => stripAccents(String(n || '').trim()) === 'clientes';
+    const clientesGroup = groups.find(g => isClientesName(g.name));
+
+    groups.forEach(g => {
+      if (g === clientesGroup) return;
+      secs.push(groupSection(g));
     });
+    const groupIdSet = new Set(groups.map(g => String(g.id)));
+    subgroups
+      .filter(sg => !groupIdSet.has(String(sg.categoryId)))
+      .forEach(sg => secs.push({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }));
+
+    if (clientesGroup) {
+      const base = groupSection(clientesGroup);
+      const children = [...(base.children || []), ...clientItems];
+      secs.push(children.length > 0
+        ? { ...base, id: `g-${clientesGroup.id}`, children }
+        : base);
+    } else if (clientItems.length > 0) {
+      secs.push({ id: 'clients', label: 'Clientes', children: clientItems });
+    }
     secs.push({
       key: 'none',
       label: 'Sin etiquetar',
@@ -312,6 +324,9 @@ export default function WorkoutManager() {
             >
               {w.name}
             </button>
+            {/* En tarjetas la línea de etiquetas siempre ocupa su sitio, para que
+                descripción, fecha y acciones queden a la misma altura en todas. */}
+            {chips.length === 0 && view === 'grid' && <div className="wl__chips" aria-hidden="true" />}
             {chips.length > 0 && (
               <div className="gp__chips wl__chips">
                 {chips.map(t => (
@@ -469,7 +484,7 @@ export default function WorkoutManager() {
               <>
                 {view === 'rows' && (
                   <div className="wl__rows-head" aria-hidden="true">
-                    <span>Entrenamiento</span>
+                    <span>Sesión</span>
                     <span>Descripción</span>
                     <span>Creada</span>
                     <span>Acciones</span>
