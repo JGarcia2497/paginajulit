@@ -7,8 +7,14 @@
   color: var(--accent-text);
   border: 1px solid #E0E7FF;
   border-radius: var(--radius-lg);
-  padding: 14px 20px;
-  margin-bottom: 16px;
+  padding: 10px 18px;
+  margin-bottom: 14px;
+}
+
+/* La cabecera va pegada arriba: el contenedor de la pantalla que la lleva
+   como primer hijo reduce su margen superior, sea cual sea la pantalla. */
+:has(> .ph:not(.ph--bar):first-child) {
+  padding-top: 12px !important;
 }
 
 .ph__main {
@@ -26,8 +32,8 @@
 
 /* Foto o inicial (p. ej. en la ficha del cliente) */
 .ph__avatar {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--white);
@@ -48,7 +54,7 @@
 .ph__title {
   margin: 0;
   color: var(--accent-text);
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -56,10 +62,10 @@
 }
 
 .ph__subtitle {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--gray-600);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  font-size: 0.8125rem;
+  line-height: 1.35;
 }
 
 .ph__actions {
@@ -70,7 +76,7 @@
 }
 
 .ph__extra {
-  margin-top: 12px;
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -82,7 +88,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: 34px;
   padding: 0 14px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
@@ -127,7 +133,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: 28px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
   color: var(--accent-text);
@@ -162,7 +168,7 @@
 }
 .ph__search input {
   width: 100%;
-  height: 36px;
+  height: 34px;
   padding: 0 12px 0 38px;
   border: 1px solid #C7D2FE;
   border-radius: var(--radius-sm);
@@ -175,13 +181,15 @@
 
 @media (max-width: 640px) {
   .ph {
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-radius: var(--radius-md);
     margin-bottom: 12px;
   }
-  .ph__main { gap: 10px 16px; }
-  .ph__title { font-size: 1.2rem; }
-  .ph__avatar { width: 42px; height: 42px; font-size: 1.05rem; }
+  :has(> .ph:not(.ph--bar):first-child) { padding-top: 8px !important; }
+  .ph__main { gap: 8px 12px; }
+  .ph__extra { margin-top: 8px; gap: 8px; }
+  .ph__title { font-size: 1.125rem; }
+  .ph__avatar { width: 36px; height: 36px; font-size: 1rem; }
   .ph__subtitle { font-size: 0.8125rem; }
   .ph__actions { width: 100%; }
   .ph__actions > .ph__btn { flex: 1 1 auto; justify-content: center; }
