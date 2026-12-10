@@ -107,7 +107,7 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
 - Botones y elementos clicables deben funcionar con teclado (`<button>`, no
   `div` con `onClick`); los botones de solo icono llevan `aria-label`.
 - Cada pantalla del entrenador empieza con `<PageHeader>`
-  (`src/components/ui/PageHeader.jsx`): tarjeta azul con título, subtítulo y
+  (`src/components/ui/PageHeader.jsx`): tarjeta azul claro (`--accent-soft`, el tono de la opción activa del menú) y compacta, con título, subtítulo y
   botones (`ph__btn`, `ph__btn ph__btn--ghost`); `ph--bar` en los editores a
   pantalla completa. Las subpestañas de Entrenamientos (`TrainingTabs`) van
   dentro.
