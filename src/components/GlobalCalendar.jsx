@@ -8,6 +8,7 @@ import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import AssignmentDetailModal from './AssignmentDetailModal';
 import { useAuth } from '../contexts/AuthProvider';
 import { toDateKey } from '../utils/dateUtils';
+import PageHeader from './ui/PageHeader';
 
 export default function GlobalCalendar() {
   const { userProfile } = useAuth();
@@ -156,9 +157,10 @@ export default function GlobalCalendar() {
 
   return (
     <div className="view-container cal__page">
-      <div className="view-header">
-        <h1 className="view-title">Calendario Global</h1>
-      </div>
+      <PageHeader
+        title="Agenda"
+        subtitle="Todas las sesiones de tus deportistas, por mes o por semana."
+      />
 
       <div className="card">
         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>

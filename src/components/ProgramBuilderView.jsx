@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
+import { X, Save } from 'lucide-react';
+import PageHeader from './ui/PageHeader';
 
 function stripAccents(str) {
   if (!str) return '';
@@ -317,17 +319,23 @@ export default function ProgramBuilderView({
 
   return (
     <div className="wb__container">
-      <div className="wb__top-bar">
-        <button className="el__btn el__btn--ghost" onClick={handleExit}>
-          ✕ Salir del editor
-        </button>
-        <span className="wb__top-summary">
-          {weeks.length} semana{weeks.length === 1 ? '' : 's'} · {totalSesiones} sesión{totalSesiones === 1 ? '' : 'es'}
-        </span>
-        <button className="el__btn el__btn--primary" onClick={handleSave}>
-          Guardar Programa
-        </button>
-      </div>
+      <PageHeader
+        className="ph--bar"
+        title={editingProgram ? 'Editar programa' : 'Nuevo programa'}
+        subtitle={`${weeks.length} semana${weeks.length === 1 ? '' : 's'} · ${totalSesiones} sesión${totalSesiones === 1 ? '' : 'es'}`}
+        actions={
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit}>
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+              Salir del editor
+            </button>
+            <button type="button" className="ph__btn" onClick={handleSave}>
+              <Save size={16} strokeWidth={2} aria-hidden="true" />
+              Guardar programa
+            </button>
+          </>
+        }
+      />
 
       <div className="wb__grid">
 

@@ -4,7 +4,8 @@ import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Tags } from 'lucide-react';
+import { Tags, Plus, ArrowLeft, Pencil, Trash2 } from 'lucide-react';
+import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
 import { ClientCalendarTab } from './ClientCalendarTab';
@@ -275,73 +276,58 @@ function ClientDetail({
   return (
     <div className="cm__detail">
       {/* Cabecera de Ficha */}
-      <div className="cm__detail-header-row">
-        <div className="cm__detail-profile">
-          <div className="cm__detail-avatar-wrap">
-            {client.image ? (
-              <img src={client.image} alt={`${client.firstName} ${client.lastName}`} className="cm__detail-avatar" />
-            ) : (
-              <div className="cm__detail-avatar-fallback">
-                {client.firstName[0]}
-              </div>
-            )}
-          </div>
-          <div className="cm__detail-title-group">
-            <div className="cm__detail-name-row">
-              <h2 className="cm__detail-name">{client.firstName} {client.lastName}</h2>
-            </div>
-            {groupNames.length > 0 && (
-              <p className="cm__detail-meta-text">
-                <strong>{groupNames.join(' · ')}</strong>
-              </p>
-            )}
+      <PageHeader
+        title={`${client.firstName} ${client.lastName}`}
+        subtitle={groupNames.length > 0 ? groupNames.join(' · ') : 'Ficha del cliente'}
+        leading={client.image ? (
+          <img src={client.image} alt="" className="ph__avatar" />
+        ) : (
+          <span className="ph__avatar" aria-hidden="true">{(client.firstName || '?')[0]}</span>
+        )}
+        actions={
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={onClose}>
+              <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+              Volver
+            </button>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => onDelete(client)} aria-label="Eliminar definitivamente">
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+              Eliminar
+            </button>
+            <button type="button" className="ph__btn" onClick={() => onEdit(client)}>
+              <Pencil size={16} strokeWidth={2} aria-hidden="true" />
+              Editar perfil
+            </button>
+          </>
+        }
+      />
 
-            {/* Asignación de entrenador: solo el owner puede cambiarla */}
-            {isOwner ? (
-              <div className="cm__coach-assign">
-                <label className="cm__coach-assign-label" htmlFor="cm-coach-select">
-                  Entrenador asignado
-                </label>
-                <select
-                  id="cm-coach-select"
-                  className="el__input el__input--select cm__coach-assign-select"
-                  value={client.coachId || ''}
-                  onChange={e => handleAssignCoach(e.target.value)}
-                  disabled={savingCoach}
-                >
-                  <option value="">— Sin asignar —</option>
-                  {coaches.map(c => (
-                    <option key={c.uid || c.id} value={c.uid || c.id}>
-                      {c.fullName || c.email}{c.role === 'owner' ? ' (owner)' : ''}
-                    </option>
-                  ))}
-                </select>
-                {savingCoach && <span className="cm__coach-assign-hint">Guardando…</span>}
-                {coachError && <span className="cm__coach-assign-error">{coachError}</span>}
-              </div>
-            ) : null}
-          </div>
+      {/* Asignación de entrenador: solo el owner puede cambiarla */}
+      {isOwner ? (
+        <div className="cm__coach-assign cm__coach-assign--bar">
+          <label className="cm__coach-assign-label" htmlFor="cm-coach-select">
+            Entrenador asignado
+          </label>
+          <select
+            id="cm-coach-select"
+            className="el__input el__input--select cm__coach-assign-select"
+            value={client.coachId || ''}
+            onChange={e => handleAssignCoach(e.target.value)}
+            disabled={savingCoach}
+          >
+            <option value="">— Sin asignar —</option>
+            {coaches.map(c => (
+              <option key={c.uid || c.id} value={c.uid || c.id}>
+                {c.fullName || c.email}{c.role === 'owner' ? ' (owner)' : ''}
+              </option>
+            ))}
+          </select>
+          {savingCoach && <span className="cm__coach-assign-hint">Guardando…</span>}
+          {coachError && <span className="cm__coach-assign-error">{coachError}</span>}
         </div>
+      ) : null}
 
-        <div className="cm__detail-actions">
-          <button className="el__btn el__btn--ghost" onClick={() => onEdit(client)} aria-label="Editar deportista">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-            </svg>
-            Editar perfil
-          </button>
-          <button className="el__btn el__btn--ghost" style={{ color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => onDelete(client)} aria-label="Eliminar definitivamente">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-            </svg>
-            Eliminar
-          </button>
-          <button className="el__btn el__btn--primary" onClick={onClose} aria-label="Volver al listado">
-            Volver
-          </button>
-        </div>
-      </div>
-
+      <div className="cm__detail-body">
       {/* Tabs */}
       <div className="cm__detail-tabs">
         <button className={`cm__detail-tab-btn ${activeTab === 'info' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('info')}>
@@ -772,6 +758,7 @@ function ClientDetail({
           </div>
         )}
       </div>
+      </div>
     </div>
   );
 }
@@ -1098,27 +1085,22 @@ export default function ClientManager() {
         />
       ) : (
         <>
-          <header className="cm__header">
-            <div className="el__title-group">
-              <h1 className="cm__title">Clientes</h1>
-              <p className="cm__subtitle">
-                Gestiona y revisa los datos de tus deportistas y grupos de entrenamiento.
-              </p>
-            </div>
-
-            <div className="cm__header-actions">
-              <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
-                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
-                Grupos
-              </button>
-              <button className="el__btn el__btn--primary" onClick={handleOpenCreateModal} title="Registrar deportista nuevo">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                </svg>
-                Añadir Cliente
-              </button>
-            </div>
-          </header>
+          <PageHeader
+            title="Clientes"
+            subtitle="Gestiona y revisa los datos de tus deportistas y grupos de entrenamiento."
+            actions={
+              <>
+                <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
+                  <Tags size={16} strokeWidth={2} aria-hidden="true" />
+                  Grupos
+                </button>
+                <button type="button" className="ph__btn" onClick={handleOpenCreateModal}>
+                  <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+                  Añadir cliente
+                </button>
+              </>
+            }
+          />
 
           {/* Filtros */}
           <div className="cm__toolbar">

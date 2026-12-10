@@ -5,7 +5,9 @@ import { formatDate } from '../utils/dateUtils';
 import ProgramBuilderView from './ProgramBuilderView';
 import ProgramAssignmentModal from './ProgramAssignmentModal';
 import { useNavigate } from 'react-router-dom';
-import { Tags } from 'lucide-react';
+import { Tags, Plus } from 'lucide-react';
+import PageHeader from './ui/PageHeader';
+import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
 import './ProgramManager.css';
 import './WorkoutManager.css';
@@ -159,35 +161,27 @@ export default function ProgramManager() {
   }
 
   return (
-    // Sin la clase "cm": este componente siempre vive dentro del <section
-    // className="cm"> de WorkoutManager, que ya pone el padding de página. Con
-    // "cm" aquí también, el hueco se sumaba dos veces y el título quedaba
-    // metido hacia dentro en vez de pegado al borde, a diferencia de
-    // "Biblioteca de Entrenamientos".
-    <section aria-label="Programas de Entrenamiento">
+    <section className="cm" aria-label="Programas de Entrenamiento">
 
       {/* Cabecera */}
-      <header className="cm__header">
-        <div className="el__title-group">
-          <h1 className="cm__title">Programas</h1>
-          <p className="cm__subtitle">
-            Diseña planificaciones de mediano/largo plazo y asocia entrenamientos estructurados a tus clientes.
-          </p>
-        </div>
-
-        <div className="cm__header-actions">
-          <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
-                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
-                Grupos
-              </button>
-          <button className="el__btn el__btn--primary" onClick={handleOpenCreate} title="Abrir editor para crear un programa">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            Nuevo Programa
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Entrenamientos"
+        subtitle="Programas: planificaciones de varias semanas que asocian sesiones a tus clientes."
+        actions={
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
+              <Tags size={16} strokeWidth={2} aria-hidden="true" />
+              Grupos
+            </button>
+            <button type="button" className="ph__btn" onClick={handleOpenCreate}>
+              <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+              Crear programa
+            </button>
+          </>
+        }
+      >
+        <TrainingTabs />
+      </PageHeader>
 
       {/* Toolbar filtros */}
       <div className="cm__toolbar">

@@ -272,11 +272,7 @@
 
 /* ── Ficha del Cliente (Detalle) ── */
 .cm__detail {
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
-  padding: 32px;
-  box-shadow: var(--shadow-sm);
+  /* La cabecera azul (PageHeader) va fuera; la tarjeta blanca es el cuerpo. */
   /* "backwards": ver el comentario en ".cm" más arriba, mismo motivo. */
   animation: cm-fade-up 0.25s ease backwards;
 }
@@ -580,7 +576,7 @@
     padding: 24px 24px 48px;
   }
 
-  .cm__detail {
+  .cm__detail-body {
     padding: 24px;
   }
 }
@@ -627,7 +623,7 @@
     min-width: 0;
   }
 
-  .cm__detail {
+  .cm__detail-body {
     padding: 16px;
     border-radius: var(--radius-md);
   }
@@ -782,4 +778,21 @@
 .cm__card .el__card-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Barra de "Entrenador asignado" bajo la cabecera azul de la ficha */
+.cm__coach-assign--bar {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius-md);
+}
+
+.cm__detail-body {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  box-shadow: var(--shadow-sm);
 }

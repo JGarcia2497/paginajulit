@@ -106,6 +106,11 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
 - Firestore rechaza `undefined`: limpia los campos antes de guardar.
 - Botones y elementos clicables deben funcionar con teclado (`<button>`, no
   `div` con `onClick`); los botones de solo icono llevan `aria-label`.
+- Cada pantalla del entrenador empieza con `<PageHeader>`
+  (`src/components/ui/PageHeader.jsx`): tarjeta azul con título, subtítulo y
+  botones (`ph__btn`, `ph__btn ph__btn--ghost`); `ph--bar` en los editores a
+  pantalla completa. Las subpestañas de Entrenamientos (`TrainingTabs`) van
+  dentro.
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
 - Iconos: `lucide-react` (de línea), no emojis.

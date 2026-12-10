@@ -109,7 +109,6 @@ export default function ProfileSettings() {
 
   return (
     <div className="settings__panel">
-      <h2 className="settings__panel-title">Mi perfil</h2>
       <p className="settings__panel-help">{userProfile?.email}</p>
 
       {/* Foto */}

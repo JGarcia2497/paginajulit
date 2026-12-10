@@ -10,7 +10,12 @@ import { RescheduleModal } from '../RescheduleModal';
 import TodayCalendar from './TodayCalendar';
 import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard } from './TodayCards';
 import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
+import { useNavigate } from 'react-router-dom';
+import { CalendarDays } from 'lucide-react';
+import PageHeader from '../ui/PageHeader';
 import './Today.css';
+
+const capitalize = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
 /* Pantalla "Hoy" (/coach/today), la de entrada del entrenador.
    Izquierda: calendario de todos sus deportistas. Derecha: lo que pide
@@ -23,6 +28,7 @@ export default function TodayDashboard() {
   const reviewerName = userProfile?.fullName || userProfile?.email || '';
   const isMobile = useMediaQuery('(max-width: 640px)');
   const todayKey = toDateKey(new Date());
+  const navigate = useNavigate();
 
   // ── Fichas (compartidas por calendario y tarjetas) ──
   const clientsPromise = useRef(null);
@@ -197,10 +203,17 @@ export default function TodayDashboard() {
 
   return (
     <section className="today" aria-labelledby="today-title">
-      <header className="today__header">
-        <h1 id="today-title" className="today__title">Hoy</h1>
-        <p className="today__date">{formatLongDay(todayKey)}</p>
-      </header>
+      <PageHeader
+        title="Hoy"
+        titleId="today-title"
+        subtitle={capitalize(formatLongDay(todayKey))}
+        actions={
+          <button type="button" className="ph__btn" onClick={() => navigate('/coach/schedule')}>
+            <CalendarDays size={16} strokeWidth={2} aria-hidden="true" />
+            Abrir agenda
+          </button>
+        }
+      />
 
       <div className="today__layout">
         <div className="today__main">

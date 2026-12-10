@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from '../utils/toast';
+import { X, Save } from 'lucide-react';
+import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
@@ -541,17 +543,23 @@ export default function WorkoutBuilderView({
   return (
     <div className="wb__container">
       {/* Barra superior de acciones */}
-      <div className="wb__top-bar">
-        <button className="el__btn el__btn--ghost wb__top-btn" onClick={handleExit}>
-          ✕ Salir del constructor
-        </button>
-        <span className="wb__top-summary">
-          {workoutForm.blocks.length} bloque{workoutForm.blocks.length === 1 ? '' : 's'} · {totalEjercicios} ejercicio{totalEjercicios === 1 ? '' : 's'}
-        </span>
-        <button className="el__btn el__btn--primary wb__top-btn" onClick={handleSaveWorkout}>
-          Guardar Entrenamiento
-        </button>
-      </div>
+      <PageHeader
+        className="ph--bar"
+        title={editingWorkout ? 'Editar sesión' : 'Nueva sesión'}
+        subtitle={`${workoutForm.blocks.length} bloque${workoutForm.blocks.length === 1 ? '' : 's'} · ${totalEjercicios} ejercicio${totalEjercicios === 1 ? '' : 's'}`}
+        actions={
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit}>
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+              Salir del constructor
+            </button>
+            <button type="button" className="ph__btn" onClick={handleSaveWorkout}>
+              <Save size={16} strokeWidth={2} aria-hidden="true" />
+              Guardar sesión
+            </button>
+          </>
+        }
+      />
 
       <div className="wb__grid">
 

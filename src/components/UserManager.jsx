@@ -343,7 +343,7 @@ export default function UserManager() {
   return (
     <div className="section-container">
       <div className="section-header">
-        <h2 className="section-title">Usuarios y roles</h2>
+        <p className="settings__panel-help" style={{ margin: 0 }}>Cambia el rol de cada cuenta o vincula a un deportista con su ficha.</p>
         <div className="section-actions">
           <select 
             className="el__input el__input--small" 

@@ -5,7 +5,8 @@ import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../uti
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
 import { useNavigate } from 'react-router-dom';
-import { Tags } from 'lucide-react';
+import { Tags, Plus } from 'lucide-react';
+import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import './ExerciseLibrary.css';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -294,27 +295,22 @@ export default function ExerciseLibrary() {
     <section className="el" aria-label="Biblioteca de Ejercicios">
       
       {/* Cabecera */}
-      <header className="el__header">
-        <div className="el__title-group">
-          <h1 className="el__title">Ejercicios</h1>
-          <p className="el__subtitle">
-            Crea, edita y gestiona el catálogo de ejercicios de fuerza, cardio y movilidad.
-          </p>
-        </div>
-
-        <div className="el__header-actions">
-          <button className="el__btn el__btn--ghost" onClick={() => navigate(catalogPath('ejercicios'))} title="Gestionar categorías y subcategorías en Ajustes → Catálogos">
-                <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
-                Categorías
-              </button>
-          <button className="el__btn el__btn--primary" onClick={handleOpenCreate} title="Registrar ejercicio nuevo">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            Añadir Ejercicio
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Ejercicios"
+        subtitle="Crea, edita y gestiona el catálogo de ejercicios de fuerza, cardio y movilidad."
+        actions={
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('ejercicios'))} title="Gestionar categorías y subcategorías en Ajustes → Catálogos">
+              <Tags size={16} strokeWidth={2} aria-hidden="true" />
+              Categorías
+            </button>
+            <button type="button" className="ph__btn" onClick={handleOpenCreate}>
+              <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+              Añadir ejercicio
+            </button>
+          </>
+        }
+      />
 
       {/* Barra de Filtros */}
       <div className="el__toolbar-container">

@@ -23,7 +23,6 @@ export default function CatalogSettings() {
 
   return (
     <div className="settings__panel">
-      <h2 className="settings__panel-title">Catálogos</h2>
       <p className="settings__panel-help">Listas que usas en el resto de la web. Los cambios se ven al momento en todas las pantallas.</p>
 
       <div className="settings__segmented" role="group" aria-label="Catálogo">
