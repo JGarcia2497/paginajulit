@@ -1,14 +1,14 @@
 import { useState } from 'react';
 
 /* Casillas de grupos con sus subgrupos debajo (se pueden marcar varios de
-   cada). Opcionalmente, una lista de jugadores concretos con buscador, para
+   cada). Opcionalmente, una lista de clientes concretos con buscador, para
    las etiquetas de los entrenamientos. */
 export default function GroupPicker({
   groups,
   subgroups,
   value,            // { groupIds, subgroupIds, clientIds? }
   onChange,
-  clients = null    // si se pasa, se muestra la sección de jugadores
+  clients = null    // si se pasa, se muestra la sección de clientes
 }) {
   const [clientSearch, setClientSearch] = useState('');
 
@@ -66,13 +66,13 @@ export default function GroupPicker({
           <input
             type="text"
             className="el__input gp__client-search"
-            placeholder="Buscar jugador…"
+            placeholder="Buscar cliente…"
             value={clientSearch}
             onChange={e => setClientSearch(e.target.value)}
           />
           <div className="el__checkbox-list gp__list">
             {visibleClients.length === 0 && (
-              <p className="el__checkbox-list-empty">No hay jugadores que coincidan.</p>
+              <p className="el__checkbox-list-empty">No hay clientes que coincidan.</p>
             )}
             {visibleClients.map(c => (
               <label key={c.id} className="el__checkbox-item">

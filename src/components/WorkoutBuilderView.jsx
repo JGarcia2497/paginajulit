@@ -137,7 +137,7 @@ export default function WorkoutBuilderView({
   // siempre abiertas era lo que hacía cada fila de ejercicio tan alta.
   const [expandedInstructions, setExpandedInstructions] = useState({});
 
-  // Grupos y jugadores para las etiquetas del entrenamiento
+  // Grupos y clientes para las etiquetas del entrenamiento
   const [groupCatalog, setGroupCatalog] = useState({ groups: [], subgroups: [] });
   const [tagClients, setTagClients] = useState([]);
   const [showTagPicker, setShowTagPicker] = useState(false);
@@ -606,7 +606,7 @@ export default function WorkoutBuilderView({
             </div>
           </div>
 
-          {/* Etiquetas: grupos, subgrupos o jugadores para tener los
+          {/* Etiquetas: grupos, subgrupos o clientes para tener los
               entrenamientos ordenados. No es una asignación: no aparece en el
               calendario ni le llega a nadie. */}
           <div className="wb__tags">
@@ -618,7 +618,7 @@ export default function WorkoutBuilderView({
             >
               <span className="wb__meta-label">Etiquetas</span>
               {tagNames.length === 0 ? (
-                <span className="wb__tags-empty">Sin etiquetas — pulsa para añadir grupos o jugadores</span>
+                <span className="wb__tags-empty">Sin etiquetas — pulsa para añadir grupos o clientes</span>
               ) : (
                 <span className="gp__chips">
                   {tagNames.map(t => (

@@ -6,12 +6,17 @@ import WorkoutBuilderView from './WorkoutBuilderView';
 import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import WorkoutPreviewModal from './WorkoutPreviewModal';
 import { useNavigate } from 'react-router-dom';
-import { Tags, Plus } from 'lucide-react';
+import { Tags, Plus, Search, LayoutGrid, Rows3, PanelLeftOpen, Send, Pencil, Copy, FileDown, Trash2, User } from 'lucide-react';
+import WorkoutFolders from './WorkoutFolders';
+import { workoutTagChips } from '../utils/workoutTags';
+import { useStoredState } from '../hooks/useStoredState';
+import { formatDate } from '../utils/dateUtils';
 import PageHeader from './ui/PageHeader';
 import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
 import './WorkoutManager.css';
-import { loadGroupCatalog, getTagIds, workoutTaggedWith, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
+import './WorkoutList.css';
+import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
 
 function stripAccents(str) {
   if (!str) return '';
@@ -32,7 +37,7 @@ export default function WorkoutManager() {
 
   // Listas compactas: por defecto solo se ven los primeros N, con opción
   // de desplegar el resto (la búsqueda ya permite llegar a cualquiera).
-  const WORKOUTS_PAGE_SIZE = 10;
+  const WORKOUTS_PAGE_SIZE = 24;
   const [showAllWorkouts, setShowAllWorkouts] = useState(false);
 
   // Selección múltiple: para poder asignar o borrar varios entrenamientos
@@ -47,7 +52,13 @@ export default function WorkoutManager() {
   // constructor de verdad.
   const [previewWorkout, setPreviewWorkout] = useState(null);
 
-  // Grupos, subgrupos y jugadores: para las carpetas y las etiquetas
+  // Vista (tarjetas o filas), grupos abiertos y panel plegado: se recuerdan
+  // en este navegador.
+  const [view, setView] = useStoredState('julit.sesiones.vista', 'grid');
+  const [openFolders, setOpenFolders] = useStoredState('julit.sesiones.gruposAbiertos', {});
+  const [foldersCollapsed, setFoldersCollapsed] = useStoredState('julit.sesiones.panelPlegado', false);
+
+  // Grupos, subgrupos y clientes: para las carpetas y las etiquetas
   const [groups, setGroups] = useState([]);
   const [subgroups, setSubgroups] = useState([]);
   const [clients, setClients] = useState([]);
@@ -170,48 +181,69 @@ export default function WorkoutManager() {
     return true;
   };
 
-  const workoutTagNames = (w) => {
-    const t = getTagIds(w);
-    return [
-      ...[...t.groupIds, ...t.subgroupIds].map(id => ({ key: id, name: groupDisplayName(id, groups, subgroups), isClient: false })),
-      ...t.clientIds.map(id => ({ key: id, name: clientFullName(id), isClient: true }))
-    ].filter(x => x.name);
-  };
+  // Secciones del panel de grupos: Todos · un desplegable por grupo (con sus
+  // subgrupos) · subgrupos sueltos · Clientes (desplegable) · Sin etiquetar.
+  const folderSections = useMemo(() => {
+    const countFor = (id) => workouts.filter(w => workoutTaggedWith(w, id, subgroups)).length;
+    const secs = [{ key: 'all', label: 'Todos', count: workouts.length }];
+    groups.forEach(g => {
+      secs.push({
+        id: `g-${g.id}`,
+        key: `g:${g.id}`,
+        label: g.name,
+        count: countFor(g.id),
+        emptyText: 'Sin subgrupos.',
+        children: subgroups
+          .filter(sg => String(sg.categoryId) === String(g.id))
+          .map(sg => ({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }))
+      });
+    });
+    const groupIdSet = new Set(groups.map(g => String(g.id)));
+    subgroups
+      .filter(sg => !groupIdSet.has(String(sg.categoryId)))
+      .forEach(sg => secs.push({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }));
 
-  const folderItems = (() => {
-    const items = [{ key: 'all', label: 'Todos', count: workouts.length }];
-    const groupOptions = buildGroupOptions(groups, subgroups);
-    if (groupOptions.length > 0) {
-      items.push({ key: 'h-groups', heading: true, label: 'Grupos' });
-      groupOptions.forEach(o => items.push({
-        key: `g:${o.id}`,
-        label: o.name,
-        indent: o.isSubgroup,
-        count: workouts.filter(w => workoutTaggedWith(w, o.id, subgroups)).length
-      }));
-    }
-    // Solo los jugadores que tienen algún entrenamiento etiquetado
+    // Solo los clientes que tienen algún entrenamiento etiquetado
+    const nameOf = (id) => {
+      const c = clients.find(cl => String(cl.id) === String(id));
+      return c ? `${c.firstName} ${c.lastName}` : null;
+    };
     const taggedClientIds = [...new Set(workouts.flatMap(w => getTagIds(w).clientIds))]
-      .filter(id => clientFullName(id))
-      .sort((a, b) => clientFullName(a).localeCompare(clientFullName(b), 'es'));
-    if (taggedClientIds.length > 0) {
-      items.push({ key: 'h-clients', heading: true, label: 'Jugadores' });
-      taggedClientIds.forEach(id => items.push({
+      .filter(id => nameOf(id))
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'es'));
+    secs.push({
+      id: 'clients',
+      label: 'Clientes',
+      emptyText: 'Ningún entrenamiento etiquetado con un cliente.',
+      children: taggedClientIds.map(id => ({
         key: `c:${id}`,
-        label: clientFullName(id),
+        label: nameOf(id),
         count: workouts.filter(w => getTagIds(w).clientIds.includes(id)).length
-      }));
-    }
-    items.push({ key: 'none', label: 'Sin etiquetar', count: workouts.filter(isUntagged).length });
-    return items;
+      }))
+    });
+    secs.push({
+      key: 'none',
+      label: 'Sin etiquetar',
+      count: workouts.filter(w => {
+        const t = getTagIds(w);
+        return t.groupIds.length === 0 && t.subgroupIds.length === 0 && t.clientIds.length === 0;
+      }).length
+    });
+    return secs;
+  }, [workouts, groups, subgroups, clients]);
+
+  const folderLabel = (() => {
+    if (folder === 'all') return 'Todas las sesiones';
+    if (folder === 'none') return 'Sin etiquetar';
+    if (folder.startsWith('c:')) return clientFullName(folder.slice(2)) || 'Cliente';
+    return groupDisplayName(folder.slice(2), groups, subgroups) || 'Grupo';
   })();
 
   // --- Filtrado ---
   const filteredWorkouts = useMemo(() => {
     let result = workouts;
 
-    // 3. Buscador
-    // Carpeta elegida (grupo, subgrupo, jugador o sin etiquetar)
+    // Carpeta elegida (grupo, subgrupo, cliente o sin etiquetar)
     if (folder !== 'all') {
       result = result.filter(w => workoutInFolder(w, folder));
     }
@@ -237,13 +269,6 @@ export default function WorkoutManager() {
 
   const visibleWorkouts = showAllWorkouts ? filteredWorkouts : filteredWorkouts.slice(0, WORKOUTS_PAGE_SIZE);
 
-  if (loading) {
-    return <div className="wm-container"><p>Cargando módulo de entrenamientos...</p></div>;
-  }
-  if (errorMsg) {
-    return <div className="wm-container" style={{color: 'red'}}><p>Error: {errorMsg}</p></div>;
-  }
-
   if (showBuilder) {
     return (
       <WorkoutBuilderView
@@ -257,242 +282,239 @@ export default function WorkoutManager() {
     );
   }
 
-  return (
-    <section className="cm" aria-label="Entrenamientos y Planificación">
-        <>
-          {/* Cabecera */}
-          <PageHeader
-            title="Entrenamientos"
-            subtitle="Sesiones: crea entrenamientos estructurados y asígnalos rápido a clientes o equipos."
-            actions={
-              <>
-                <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
-                  <Tags size={16} strokeWidth={2} aria-hidden="true" />
-                  Grupos
-                </button>
-                <button type="button" className="ph__btn" onClick={handleOpenCreate}>
-                  <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-                  Crear sesión
-                </button>
-              </>
-            }
-          >
-            <TrainingTabs />
-          </PageHeader>
+  const allVisibleSelected = visibleWorkouts.length > 0 && visibleWorkouts.every(w => selectedIds.includes(w.id));
 
-          <div className="wk__layout">
-            {/* Carpetas: entrar en un grupo, subgrupo o jugador muestra solo los
-                entrenamientos etiquetados con él. */}
-            <aside className="wk__folders" aria-label="Carpetas de entrenamientos">
-              {folderItems.map(item => item.heading ? (
-                <p key={item.key} className="wk__folder-heading">{item.label}</p>
-              ) : (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`wk__folder ${item.indent ? 'wk__folder--sub' : ''} ${folder === item.key ? 'wk__folder--active' : ''}`}
-                  onClick={() => { setFolder(item.key); setShowAllWorkouts(false); }}
-                >
-                  <span className="wk__folder-name">{item.label}</span>
-                  <span className="wk__folder-count">{item.count}</span>
-                </button>
-              ))}
-            </aside>
-
-            <div className="wk__main">
-          {/* Toolbar filtros */}
-          <div className="cm__toolbar">
-            <div className="cm__search-wrap">
-              <svg className="cm__search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-              <input
-                type="text"
-                className="cm__search"
-                placeholder="Buscar entrenamiento por nombre o descripción..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                aria-label="Buscar entrenamientos"
-              />
-            </div>
-
-            <select
-              className="el__select"
-              style={{ width: 'auto' }}
-              value={sortOrder}
-              onChange={e => setSortOrder(e.target.value)}
-              aria-label="Ordenar entrenamientos"
+  const renderItem = (w) => {
+    const chips = workoutTagChips(w, groups, subgroups, clients);
+    const selected = selectedIds.includes(w.id);
+    return (
+      <li
+        key={w.id}
+        className={`wl__item ${selected ? 'wl__item--selected' : ''}`}
+        onClick={() => setPreviewWorkout(w)}
+      >
+        <div className="wl__cell wl__cell--main">
+          <input
+            type="checkbox"
+            className="wl__check"
+            checked={selected}
+            onChange={() => toggleSelected(w.id)}
+            onClick={e => e.stopPropagation()}
+            aria-label={`Seleccionar ${w.name}`}
+          />
+          <div className="wl__main-text">
+            {/* La tarjeta entera responde al ratón; con teclado se usa este
+                botón (Tab + Enter). */}
+            <button
+              type="button"
+              className="wl__name"
+              onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
             >
-              <option value="recent">Añadidos recientemente</option>
-              <option value="name">Alfabético (A-Z)</option>
-              <option value="updated">Modificados recientemente</option>
-            </select>
-
-            {selectedIds.length > 0 && (
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--gray-500)', fontWeight: 600 }}>
-                  {selectedIds.length} seleccionado{selectedIds.length === 1 ? '' : 's'}
-                </span>
-                <button
-                  className="el__btn el__btn--primary"
-                  style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem' }}
-                  onClick={() => setAssignWorkoutIds(selectedIds)}
-                >
-                  Asignar seleccionados
-                </button>
-                <button
-                  className="el__btn el__btn--ghost"
-                  style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem', color: '#e53e3e', borderColor: '#fbc2c2' }}
-                  onClick={handleBulkDeleteWorkouts}
-                >
-                  Eliminar seleccionados
-                </button>
+              {w.name}
+            </button>
+            {chips.length > 0 && (
+              <div className="gp__chips wl__chips">
+                {chips.map(t => (
+                  <span key={t.key} className={`gp__chip ${t.kind === 'client' ? 'gp__chip--client' : ''}`} title={t.title}>
+                    {t.kind === 'client' && <User size={11} strokeWidth={2} aria-hidden="true" />}
+                    {t.name}
+                  </span>
+                ))}
               </div>
             )}
           </div>
-
-          <div style={{ marginBottom: '16px', fontSize: '0.8125rem', color: 'var(--gray-400)' }}>
-            Mostrando <strong>{visibleWorkouts.length}</strong> de {filteredWorkouts.length} plantillas de entrenamiento.
+        </div>
+        <p className={`wl__cell wl__desc ${w.description ? '' : 'wl__desc--empty'}`}>
+          {w.description || 'Sin descripción'}
+        </p>
+        <p className="wl__cell wl__date">
+          <span className="wl__date-label">Creada el </span>
+          <time dateTime={w.createdAt || undefined}>{w.createdAt ? formatDate(w.createdAt) : '—'}</time>
+        </p>
+        <div className="wl__cell wl__actions" onClick={e => e.stopPropagation()}>
+          <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignWorkoutIds([w.id])}>
+            <Send size={14} strokeWidth={2} aria-hidden="true" />
+            Asignar
+          </button>
+          <button type="button" className="wl__btn" onClick={() => handleOpenEdit(w)} title="Abrir en el constructor">
+            <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+            Editar
+          </button>
+          <button type="button" className="wl__btn" onClick={() => handleDuplicateWorkout(w)} title="Crear una copia de esta sesión">
+            <Copy size={14} strokeWidth={2} aria-hidden="true" />
+            Duplicar
+          </button>
+          <div className="wl__extra">
+            <button type="button" className="wl__btn wl__btn--icon" onClick={() => handleDownloadTemplatePdf(w)} title="Descargar PDF" aria-label={`Descargar PDF de ${w.name}`}>
+              <FileDown size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <button type="button" className="wl__btn wl__btn--icon wl__btn--danger" onClick={() => handleDeleteWorkout(w.id, w.name)} title="Eliminar definitivamente" aria-label={`Eliminar ${w.name}`}>
+              <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
+        </div>
+      </li>
+    );
+  };
 
-          {/* Lista de Entrenamientos */}
-          {filteredWorkouts.length === 0 ? (
-            <div className="cm__empty" style={{ padding: '60px 24px' }}>
-              <p>No se encontraron plantillas de entrenamiento.</p>
-              <span>Ajusta los filtros o empieza creando un nuevo entrenamiento en el constructor.</span>
-            </div>
-          ) : (
-            <>
-              <div className="table-responsive">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '32px' }}>
-                        <input
-                          type="checkbox"
-                          checked={visibleWorkouts.length > 0 && visibleWorkouts.every(w => selectedIds.includes(w.id))}
-                          onChange={toggleSelectAllVisible}
-                          aria-label="Seleccionar todos los entrenamientos visibles"
-                        />
-                      </th>
-                      <th>Entrenamiento</th>
-                      <th>Duración</th>
-                      <th style={{ textAlign: 'center' }}>Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleWorkouts.map(w => {
-                      const blockCount = w.blocks?.length || 0;
-                      let exerciseCount = 0;
-                      w.blocks?.forEach(b => {
-                        exerciseCount += b.exercises?.length || 0;
-                      });
+  return (
+    <section className="cm wl-page" aria-label="Entrenamientos: sesiones">
+      <PageHeader
+        title="Entrenamientos"
+        subtitle="Sesiones: crea entrenamientos estructurados y asígnalos rápido a clientes o equipos."
+        actions={
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
+              <Tags size={16} strokeWidth={2} aria-hidden="true" />
+              Grupos
+            </button>
+            <button type="button" className="ph__btn" onClick={handleOpenCreate}>
+              <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+              Crear sesión
+            </button>
+          </>
+        }
+      >
+        <TrainingTabs />
+        <div className="ph__search">
+          <Search size={16} strokeWidth={2} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Buscar sesión por nombre o descripción…"
+            value={search}
+            onChange={e => { setSearch(e.target.value); setShowAllWorkouts(false); }}
+            aria-label="Buscar sesiones"
+          />
+        </div>
+      </PageHeader>
 
-                      return (
-                        <tr key={w.id} className="wk__row" onClick={() => setPreviewWorkout(w)}>
-                          <td onClick={e => e.stopPropagation()}>
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.includes(w.id)}
-                              onChange={() => toggleSelected(w.id)}
-                              aria-label={`Seleccionar ${w.name}`}
-                            />
-                          </td>
-                          <td>
-                            {/* La fila entera responde al ratón; con teclado se
-                                usa este botón (Tab + Enter). */}
-                            <button
-                              type="button"
-                              className="wk__name-btn"
-                              onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
-                              aria-label={`Ver entrenamiento ${w.name}`}
-                            >
-                              {w.name}
-                            </button>
-                            {w.description && (
-                              <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: '2px' }}>{w.description}</div>
-                            )}
-                            {(() => {
-                              const tagNames = workoutTagNames(w);
-                              return tagNames.length > 0 && (
-                                <div className="gp__chips" style={{ marginTop: '4px' }}>
-                                  {tagNames.map(t => (
-                                    <span key={t.key} className={`gp__chip ${t.isClient ? 'gp__chip--client' : ''}`}>{t.name}</span>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                          </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>
-                            {w.estimatedDurationMinutes} min · {blockCount} bloques ({exerciseCount} ej.)
-                          </td>
-                          <td onClick={e => e.stopPropagation()}>
-                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                              <button className="el__btn el__btn--primary" style={{ height: '30px', padding: '0 10px', fontSize: '0.75rem' }} onClick={() => setAssignWorkoutIds([w.id])}>
-                                Asignar
-                              </button>
-                              <button className="el__btn el__btn--ghost" style={{ height: '30px', padding: '0 10px', fontSize: '0.75rem' }} onClick={() => handleOpenEdit(w)} title="Abrir en el constructor">
-                                ✎ Editar
-                              </button>
-                              <button className="el__btn el__btn--ghost" style={{ height: '30px', padding: '0 10px', fontSize: '0.75rem' }} onClick={() => handleDuplicateWorkout(w)} title="Crear una copia de este entrenamiento">
-                                ⧉ Duplicar
-                              </button>
-                              <button className="el__btn el__btn--ghost" style={{ height: '30px', padding: '0 10px', fontSize: '0.75rem' }} onClick={() => handleDownloadTemplatePdf(w)} title="Descargar PDF del entrenamiento">
-                                PDF
-                              </button>
-                              <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0, color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => handleDeleteWorkout(w.id, w.name)} title="Eliminar definitivamente" aria-label={`Eliminar entrenamiento ${w.name}`}>
-                                ✕
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+      {loading ? (
+        <p className="wl__state" role="status">Cargando sesiones…</p>
+      ) : errorMsg ? (
+        <div className="wl__state wl__state--error" role="alert">
+          <p>No se pudieron cargar las sesiones: {errorMsg}</p>
+          <button type="button" className="wl__btn" onClick={loadData}>Reintentar</button>
+        </div>
+      ) : (
+        <div className={`wl__layout ${foldersCollapsed ? 'wl__layout--collapsed' : ''}`}>
+          {!foldersCollapsed && (
+            <WorkoutFolders
+              sections={folderSections}
+              folder={folder}
+              onSelect={(key) => { setFolder(key); setShowAllWorkouts(false); }}
+              open={openFolders}
+              onToggle={(id) => setOpenFolders(prev => ({ ...prev, [id]: !prev[id] }))}
+              onCollapse={() => setFoldersCollapsed(true)}
+            />
+          )}
 
-              {!showAllWorkouts && filteredWorkouts.length > WORKOUTS_PAGE_SIZE && (
-                <button
-                  className="el__btn el__btn--ghost"
-                  style={{ marginTop: '12px', width: '100%' }}
-                  onClick={() => setShowAllWorkouts(true)}
-                >
-                  Ver más… ({filteredWorkouts.length - WORKOUTS_PAGE_SIZE} más)
+          <div className="wl__main">
+            <div className="wl__toolbar">
+              {foldersCollapsed && (
+                <button type="button" className="wl__btn" onClick={() => setFoldersCollapsed(false)} aria-label="Mostrar el panel de grupos">
+                  <PanelLeftOpen size={15} strokeWidth={2} aria-hidden="true" />
+                  Grupos
                 </button>
               )}
-            </>
-          )}
+              <p className="wl__count" aria-live="polite">
+                <strong>{folderLabel}</strong> · {filteredWorkouts.length} sesi{filteredWorkouts.length === 1 ? 'ón' : 'ones'}
+              </p>
+
+              {selectedIds.length > 0 && (
+                <div className="wl__bulk">
+                  <span>{selectedIds.length} seleccionada{selectedIds.length === 1 ? '' : 's'}</span>
+                  <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignWorkoutIds(selectedIds)}>
+                    Asignar seleccionadas
+                  </button>
+                  <button type="button" className="wl__btn wl__btn--danger" onClick={handleBulkDeleteWorkouts}>
+                    Eliminar seleccionadas
+                  </button>
+                </div>
+              )}
+
+              <div className="wl__tools">
+                <label className="wl__select-all">
+                  <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+                  Seleccionar todas
+                </label>
+                <select
+                  className="wl__sort"
+                  value={sortOrder}
+                  onChange={e => setSortOrder(e.target.value)}
+                  aria-label="Ordenar sesiones"
+                >
+                  <option value="recent">Más recientes</option>
+                  <option value="name">Alfabético (A-Z)</option>
+                  <option value="updated">Últimas modificadas</option>
+                </select>
+                <div className="wl__views" role="group" aria-label="Vista de la lista">
+                  <button type="button" className={`wl__view ${view === 'grid' ? 'wl__view--active' : ''}`} aria-pressed={view === 'grid'} onClick={() => setView('grid')} title="Vista en tarjetas">
+                    <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />
+                    <span className="sr-only">Tarjetas</span>
+                  </button>
+                  <button type="button" className={`wl__view ${view === 'rows' ? 'wl__view--active' : ''}`} aria-pressed={view === 'rows'} onClick={() => setView('rows')} title="Vista en filas">
+                    <Rows3 size={16} strokeWidth={2} aria-hidden="true" />
+                    <span className="sr-only">Filas</span>
+                  </button>
+                </div>
+              </div>
             </div>
+
+            {filteredWorkouts.length === 0 ? (
+              <div className="wl__empty">
+                <p>{workouts.length === 0 ? 'Todavía no hay sesiones.' : 'No hay sesiones con este filtro.'}</p>
+                <span>{workouts.length === 0 ? 'Crea la primera con "Crear sesión".' : 'Prueba con otro grupo o cambia la búsqueda.'}</span>
+              </div>
+            ) : (
+              <>
+                {view === 'rows' && (
+                  <div className="wl__rows-head" aria-hidden="true">
+                    <span>Entrenamiento</span>
+                    <span>Descripción</span>
+                    <span>Creada</span>
+                    <span>Acciones</span>
+                  </div>
+                )}
+                <ul className={`wl__list wl__list--${view}`} aria-label="Sesiones">
+                  {visibleWorkouts.map(renderItem)}
+                </ul>
+
+                {!showAllWorkouts && filteredWorkouts.length > WORKOUTS_PAGE_SIZE && (
+                  <button type="button" className="wl__btn wl__more" onClick={() => setShowAllWorkouts(true)}>
+                    Ver todas ({filteredWorkouts.length - WORKOUTS_PAGE_SIZE} más)
+                  </button>
+                )}
+              </>
+            )}
           </div>
+        </div>
+      )}
 
-          {/* MODALES */}
-          {assignWorkoutIds && (
-            <WorkoutAssignmentModal
-              workoutIds={assignWorkoutIds}
-              onClose={() => setAssignWorkoutIds(null)}
-              onSave={() => {
-                setAssignWorkoutIds(null);
-                setSelectedIds([]);
-                loadData();
-              }}
-            />
-          )}
+      {/* MODALES */}
+      {assignWorkoutIds && (
+        <WorkoutAssignmentModal
+          workoutIds={assignWorkoutIds}
+          onClose={() => setAssignWorkoutIds(null)}
+          onSave={() => {
+            setAssignWorkoutIds(null);
+            setSelectedIds([]);
+            loadData();
+          }}
+        />
+      )}
 
-
-          {previewWorkout && (
-            <WorkoutPreviewModal
-              workout={previewWorkout}
-              onClose={() => setPreviewWorkout(null)}
-              onEdit={() => handleOpenEdit(previewWorkout)}
-              onDuplicate={() => handleDuplicateWorkout(previewWorkout)}
-              onAssign={() => {
-                setAssignWorkoutIds([previewWorkout.id]);
-                setPreviewWorkout(null);
-              }}
-            />
-          )}
-        </>
+      {previewWorkout && (
+        <WorkoutPreviewModal
+          workout={previewWorkout}
+          onClose={() => setPreviewWorkout(null)}
+          onEdit={() => handleOpenEdit(previewWorkout)}
+          onDuplicate={() => handleDuplicateWorkout(previewWorkout)}
+          onAssign={() => {
+            setAssignWorkoutIds([previewWorkout.id]);
+            setPreviewWorkout(null);
+          }}
+        />
+      )}
     </section>
   );
 }

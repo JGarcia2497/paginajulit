@@ -34,7 +34,7 @@ export function getTagIds(workout) {
 }
 
 // ¿Pertenece el cliente al grupo o subgrupo `id`? Estar en un subgrupo cuenta
-// también como estar en su grupo (un jugador de 1ª Nacional es de Tolosa
+// también como estar en su grupo (un cliente de 1ª Nacional es de Tolosa
 // Eskubaloia aunque no se le haya marcado el grupo).
 export function clientInGroup(client, id, subgroups) {
   const target = String(id);
