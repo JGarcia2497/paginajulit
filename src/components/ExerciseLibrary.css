@@ -214,6 +214,9 @@
 }
 
 .el__finder-select:hover { border-color: var(--gray-400); }
+
+/* Desplegables con buscador (FilterSelect) en la fila del buscador */
+.el__finder-filter { flex: 0 1 170px; min-width: 130px; }
 .el__finder-select:focus-visible,
 .el__finder-fav:focus-visible,
 .el__finder-reset:focus-visible,
@@ -288,6 +291,7 @@
   .el__finder-input { font-size: 16px; } /* Evita el zoom automático de iOS */
   /* Dos controles por fila: Categoría + Subcategoría, Orden + Favoritos */
   .el__finder-select { flex: 1 1 calc(50% - 4px); min-width: 0; height: 44px; }
+  .el__finder-filter { flex: 1 1 calc(50% - 4px); min-width: 0; }
   .el__finder-fav { flex: 1 1 calc(50% - 4px); justify-content: center; height: 44px; }
   .el__finder-reset { height: 36px; margin-left: auto; }
 }

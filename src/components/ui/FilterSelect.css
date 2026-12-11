@@ -1,0 +1,210 @@
+/* ─── Desplegable de filtro con buscador (FilterSelect) ───────── */
+.fsel {
+  position: relative;
+  min-width: 0;
+}
+
+.fsel__trigger {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.fsel__trigger:hover:not(:disabled) { border-color: var(--gray-400); }
+.fsel__trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fsel__trigger[aria-expanded="true"] { border-color: var(--accent); }
+.fsel__trigger:disabled { background: var(--gray-50); cursor: default; }
+
+.fsel__placeholder,
+.fsel__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fsel__placeholder { color: var(--gray-500); font-weight: 500; }
+.fsel__value { color: var(--accent-text); font-weight: 600; }
+
+/* Con un valor elegido, el botón se tiñe del azul suave de Julit. */
+.fsel--has-value .fsel__trigger {
+  background: var(--accent-soft);
+  border-color: #C7D2FE;
+}
+
+.fsel__chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--gray-500);
+  pointer-events: none;
+}
+
+.fsel__clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.fsel__clear:hover { background: #E0E7FF; }
+.fsel__clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Tamaño pequeño (panel del constructor) */
+.fsel--sm .fsel__trigger {
+  height: 32px;
+  padding: 0 24px 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+.fsel--sm .fsel__chevron { right: 7px; }
+.fsel--sm .fsel__clear { right: 4px; width: 18px; height: 18px; }
+
+/* ── Menú ── */
+.fsel__menu {
+  position: fixed;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px -6px rgba(17, 24, 39, 0.22), 0 4px 10px -4px rgba(17, 24, 39, 0.12);
+  overflow: hidden;
+  animation: fsel-in 0.12s ease-out;
+}
+
+@keyframes fsel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsel__menu { animation: none; }
+}
+
+.fsel__search {
+  position: relative;
+  flex-shrink: 0;
+  padding: 8px;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.fsel__search svg {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--gray-400);
+  pointer-events: none;
+}
+
+.fsel__search input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 32px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  background: var(--off-white);
+  font: inherit;
+  font-size: 14px;
+  color: var(--gray-900);
+}
+
+.fsel__search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--white);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.fsel__list {
+  list-style: none;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px 0;
+  overscroll-behavior: contain;
+}
+
+.fsel__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px 0 14px;
+  font-size: 14px;
+  color: var(--gray-700);
+  cursor: pointer;
+}
+
+.fsel__option--grouped { padding-left: 26px; }
+
+.fsel__option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fsel__option--active { background: var(--gray-50); }
+
+/* Opción elegida: fondo azul muy suave, negrita y barrita de 3 px en el
+   azul de Julit pegada al borde izquierdo. */
+.fsel__option--selected {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.fsel__option--selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
+}
+
+.fsel__option--selected.fsel__option--active { background: #E0E7FF; }
+
+.fsel__group {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 12px 2px 12px;
+  font-size: 13px;
+  cursor: default;
+}
+
+.fsel__group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--gray-100); padding-top: 8px; }
+
+.fsel__empty {
+  padding: 14px 12px;
+  font-size: 13px;
+  color: var(--gray-400);
+  text-align: center;
+}

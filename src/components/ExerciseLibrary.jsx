@@ -6,6 +6,8 @@ import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryN
 import ExerciseFormModal from './ExerciseFormModal';
 import { Tags, Plus, Search, Star, X, Play, Pencil, Trash2 } from 'lucide-react';
 import { categoryColor } from '../utils/categoryColors';
+import FilterSelect from './ui/FilterSelect';
+import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PageHeader from './ui/PageHeader';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
@@ -286,6 +288,12 @@ export default function ExerciseLibrary() {
     }
   };
 
+  // Opciones de los desplegables de Categoría y Subcategoría
+  const { categoryOptions, subcategoryFilter } = useMemo(
+    () => buildCategoryFilterOptions(categories, subcategories, selectedCatFilter === 'Todas' ? null : selectedCatFilter),
+    [categories, subcategories, selectedCatFilter]
+  );
+
   // Filtrado y Ordenación Relacional
   const filteredExercises = useMemo(() => {
     let result = exercises;
@@ -384,32 +392,26 @@ export default function ExerciseLibrary() {
           )}
         </div>
 
-        <select
-          className="el__finder-select"
-          value={selectedCatFilter}
-          onChange={e => { setSelectedCatFilter(e.target.value); setSelectedSubcatFilter('Todas'); }}
-          aria-label="Filtrar por categoría"
-        >
-          <option value="Todas">Categoría</option>
-          {categories.map(c => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
+        <FilterSelect
+          className="el__finder-filter"
+          placeholder="Categoría"
+          ariaLabel="Filtrar por categoría"
+          searchPlaceholder="Buscar categoría…"
+          value={selectedCatFilter === 'Todas' ? null : selectedCatFilter}
+          options={categoryOptions}
+          onChange={v => { setSelectedCatFilter(v == null ? 'Todas' : String(v)); setSelectedSubcatFilter('Todas'); }}
+        />
 
-        <select
-          className="el__finder-select"
-          value={selectedSubcatFilter}
-          onChange={(e) => setSelectedSubcatFilter(e.target.value)}
-          aria-label="Filtrar por subcategoría"
-        >
-          <option value="Todas">Subcategoría</option>
-          {subcategories
-            .filter(s => selectedCatFilter === 'Todas' || String(s.categoryId) === String(selectedCatFilter))
-            .map(s => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))
-          }
-        </select>
+        <FilterSelect
+          className="el__finder-filter"
+          placeholder="Subcategoría"
+          ariaLabel="Filtrar por subcategoría"
+          searchPlaceholder="Buscar subcategoría…"
+          value={selectedSubcatFilter === 'Todas' ? null : selectedSubcatFilter}
+          options={subcategoryFilter.options}
+          groups={subcategoryFilter.groups}
+          onChange={v => setSelectedSubcatFilter(v == null ? 'Todas' : String(v))}
+        />
 
         <select
           className="el__finder-select"

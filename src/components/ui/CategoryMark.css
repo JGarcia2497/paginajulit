@@ -1,0 +1,26 @@
+/* Categoría con barrita lateral de su color (CategoryMark) */
+.cmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--gray-800);
+}
+
+.cmark__bar {
+  flex-shrink: 0;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.cmark--sm { gap: 6px; }
+.cmark--sm .cmark__bar { width: 3px; height: 14px; }
+
+.cmark__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

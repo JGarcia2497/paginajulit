@@ -20,6 +20,8 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useStoredState } from '../hooks/useStoredState';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PanelResizer from './builder/PanelResizer';
+import FilterSelect from './ui/FilterSelect';
+import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import './builder/Builder.css';
 
 function stripAccents(str) {
@@ -649,10 +651,12 @@ export default function WorkoutBuilderView({
     return [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
   }, [exercises, catFilter, subcatFilter, search, onlyFavorites, isFavorite]);
 
-  // Subcategorías del desplegable: solo las de la categoría elegida.
-  const visibleSubcategories = useMemo(() => (
-    catFilter === 'all' ? subcategories : subcategories.filter(sc => String(sc.categoryId) === String(catFilter))
-  ), [subcategories, catFilter]);
+  // Opciones de los desplegables de Categoría y Subcategoría (con una
+  // categoría elegida, solo sus subcategorías; si no, todas agrupadas).
+  const filterOptions = useMemo(
+    () => buildCategoryFilterOptions(categories, subcategories, catFilter === 'all' ? null : catFilter),
+    [categories, subcategories, catFilter]
+  );
 
   const exerciseById = useMemo(() => new Map(exercises.map(e => [String(e.id), e])), [exercises]);
   const totalEjercicios = workoutForm.blocks.reduce((n, b) => n + b.exercises.length, 0);
@@ -716,25 +720,26 @@ export default function WorkoutBuilderView({
           </div>
 
           <div className="bld__lib-filters">
-            <select
-              className="bld__lib-select"
-              value={catFilter}
-              onChange={e => { setCatFilter(e.target.value); setSubcatFilter('all'); }}
-              aria-label="Filtrar por categoría"
-            >
-              <option value="all">Categoría</option>
-              {categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
-            </select>
-            <select
-              className="bld__lib-select"
-              value={subcatFilter}
-              onChange={e => setSubcatFilter(e.target.value)}
-              aria-label="Filtrar por subcategoría"
-              disabled={visibleSubcategories.length === 0}
-            >
-              <option value="all">Subcategoría</option>
-              {visibleSubcategories.map(sc => <option key={sc.id} value={String(sc.id)}>{sc.name}</option>)}
-            </select>
+            <FilterSelect
+              size="sm"
+              placeholder="Categoría"
+              ariaLabel="Filtrar por categoría"
+              searchPlaceholder="Buscar categoría…"
+              value={catFilter === 'all' ? null : catFilter}
+              options={filterOptions.categoryOptions}
+              onChange={v => { setCatFilter(v == null ? 'all' : String(v)); setSubcatFilter('all'); }}
+            />
+            <FilterSelect
+              size="sm"
+              placeholder="Subcategoría"
+              ariaLabel="Filtrar por subcategoría"
+              searchPlaceholder="Buscar subcategoría…"
+              value={subcatFilter === 'all' ? null : subcatFilter}
+              options={filterOptions.subcategoryFilter.options}
+              groups={filterOptions.subcategoryFilter.groups}
+              onChange={v => setSubcatFilter(v == null ? 'all' : String(v))}
+              disabled={filterOptions.subcategoryFilter.options.length === 0}
+            />
             <button
               type="button"
               className={`bld__lib-fav ${onlyFavorites ? 'bld__lib-fav--on' : ''}`}
