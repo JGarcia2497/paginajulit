@@ -3,7 +3,7 @@ import { storage } from '../services/storage';
 import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
-import { getBlockType, roundsText, formatIntensity } from '../utils/blockTypes';
+import { roundsText, formatIntensity, blockToneVars } from '../utils/blockTypes';
 import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
 
 // Objetivo de la serie con el mismo criterio que el PDF: si son reps
@@ -127,16 +127,12 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
             <p className="wpv__loading">Este entrenamiento todavía no tiene bloques.</p>
           ) : (
             blocks.map((block, bi) => {
-              const type = getBlockType(block.type);
+              // Solo el nombre del bloque, en el color de su tipo y con su
+              // fondo suave (el tipo no se muestra como etiqueta).
               return (
-                <div key={block.id || bi} className="wpv__block">
+                <div key={block.id || bi} className="wpv__block" style={blockToneVars(block.type)}>
                   <div className="wpv__block-head">
-                    <span className="wpv__block-name">
-                      {block.type && (
-                        <span className="wpv__block-type">{type.label}</span>
-                      )}
-                      {block.name || 'Bloque'}
-                    </span>
+                    <span className="wpv__block-name">{block.name || 'Bloque'}</span>
                     <span className="wpv__block-rounds">{roundsText(block)}</span>
                   </div>
                   {block.description && <p className="wpv__block-desc">{block.description}</p>}

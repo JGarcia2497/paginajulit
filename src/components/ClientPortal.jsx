@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { roundsText, formatIntensity } from '../utils/blockTypes';
+import { roundsText, formatIntensity, blockToneVars } from '../utils/blockTypes';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
@@ -399,9 +399,9 @@ function WorkoutLoggerModal({
             loggedBlocks.map((b, bIdx) => {
               const snapBlock = assignment.plannedSnapshot?.blocks?.find(bl => bl.id === b.blockId);
               return (
-                <div key={b.blockId} className="cp__logger-block-card">
+                <div key={b.blockId} className="cp__logger-block-card" style={blockToneVars(snapBlock?.type)}>
                   <div className="cp__logger-block-title">
-                    <span>Bloque {bIdx + 1}: {snapBlock?.name || 'Ejercicios'}</span>
+                    <span>{snapBlock?.name || `Bloque ${bIdx + 1}`}</span>
                     <span>{roundsText(snapBlock)}</span>
                   </div>
                   {snapBlock?.description && (

@@ -58,8 +58,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--type-bg, var(--accent-soft));
+  color: var(--type-fg, var(--accent-text));
+  border: 1px solid var(--type-border, transparent);
   border-radius: var(--radius-sm);
   padding: 8px 14px;
   font-size: 0.875rem;
@@ -69,7 +70,7 @@
 
 .wpv__block-rounds {
   background: var(--white);
-  color: var(--accent-text);
+  color: var(--type-fg, var(--accent-text));
   border-radius: 999px;
   padding: 2px 10px;
   font-size: 0.72rem;
@@ -201,20 +202,7 @@
 
 /* Tipo y descripción del bloque */
 .wpv__block-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wpv__block-type {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--gray-200);
-  border-radius: 6px;
-  background: var(--white);
-  color: var(--accent);
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
+
 .wpv__block-desc {
   margin: 0;
   padding: 8px 14px;

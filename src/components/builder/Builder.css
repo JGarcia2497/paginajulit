@@ -394,9 +394,9 @@
 .bld__blocks { display: flex; flex-direction: column; gap: 10px; }
 .bld__block {
   position: relative;
-  padding: 6px 10px 10px;
+  padding: 0 10px 10px;
   background: var(--white);
-  border: 1px solid var(--gray-200);
+  border: 1px solid var(--type-border, var(--gray-200));
   border-radius: 12px;
   box-shadow: var(--shadow-xs);
   transition: border-color var(--transition), box-shadow var(--transition);
@@ -404,7 +404,33 @@
 .bld__block--active { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
 .bld__block--drop { border-color: var(--accent); background: #FAFAFF; }
 .bld__block--dragging { opacity: 0.5; }
-.bld__block-top { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 6px; }
+.bld__block-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0 -10px 8px;
+  padding: 3px 10px;
+  /* Cabecera con el fondo suave del tipo del bloque (como al ver una sesión) */
+  background: var(--type-bg, var(--gray-50));
+  border-bottom: 1px solid var(--type-border, var(--gray-200));
+  border-radius: 11px 11px 0 0;
+}
+/* Selector pequeño para cambiar el tipo (el tipo no se muestra como etiqueta) */
+.bld__type-select {
+  flex-shrink: 0;
+  width: 148px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--type-border, var(--gray-200));
+  border-radius: 6px;
+  background: var(--white);
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--gray-600);
+  cursor: pointer;
+}
+.bld__type-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .bld__grip { display: inline-flex; color: var(--gray-400); cursor: grab; }
 .bld__type {
   display: inline-flex;
@@ -454,9 +480,9 @@
   font-size: 0.95rem;
   font-weight: 800;
   text-overflow: ellipsis;
-  color: var(--gray-900);
+  color: var(--type-fg, var(--gray-900));
 }
-.bld__block-name:hover { border-color: var(--gray-200); }
+.bld__block-name:hover { border-color: var(--type-border, var(--gray-200)); background: rgba(255, 255, 255, 0.6); }
 .bld__rounds { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.04em; }
 .bld__rounds input {
   width: 52px;
@@ -606,7 +632,8 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
   transform: rotate(-1deg);
 }
 .bld__overlay strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bld__overlay--block { padding: 12px 14px; flex-wrap: wrap; }
+.bld__overlay--block { padding: 12px 14px; flex-wrap: wrap; background: var(--type-bg, var(--white)); border: 1px solid var(--type-border, var(--gray-200)); }
+.bld__overlay-name { color: var(--type-fg, var(--gray-900)); font-weight: 800; }
 .bld__overlay-meta { margin-left: auto; font-size: 0.75rem; color: var(--gray-500); white-space: nowrap; }
 
 /* ── Móvil / tablet: una sola columna, biblioteca arriba con altura fija ── */

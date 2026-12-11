@@ -12,7 +12,7 @@ import ExerciseFormModal from './ExerciseFormModal';
 import GlobalCatalogModal from './GlobalCatalogModal';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
-import { getBlockType, formatIntensity } from '../utils/blockTypes';
+import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber } from '../utils/blockTypes';
 import TagSelector from './builder/TagSelector';
 import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
@@ -90,11 +90,12 @@ function normalizarBloque(b) {
   };
 }
 
-function bloqueNuevo(type) {
+function bloqueNuevo(type, blocks = []) {
   return {
     id: generateUUID(),
     type: type.id,
-    name: type.defaultName,
+    // Nombre automático: "Prep 1", "Bloque 2"... (el siguiente libre)
+    name: nextBlockName(blocks, type.id),
     description: '',
     order: 1,
     rounds: type.defaultRounds,
@@ -111,9 +112,8 @@ function DragPreview({ info, blocks, exerciseById }) {
     if (!block) return null;
     const type = getBlockType(block.type);
     return (
-      <div className="bld__overlay bld__overlay--block" style={{ '--type-fg': type.tone.fg, '--type-bg': type.tone.bg, '--type-border': type.tone.border }}>
-        <span className="bld__type">{type.label}</span>
-        <strong>{block.name || type.label}</strong>
+      <div className="bld__overlay bld__overlay--block" style={blockToneVars(block.type)}>
+        <strong className="bld__overlay-name">{block.name || type.label}</strong>
         <span className="bld__overlay-meta">{block.exercises.length} ejercicio{block.exercises.length === 1 ? '' : 's'}</span>
       </div>
     );
@@ -264,15 +264,29 @@ export default function WorkoutBuilderView({
 
   // --- Bloques ---
   const handleAddBlock = (type) => {
-    const nuevo = bloqueNuevo(type);
+    const nuevo = bloqueNuevo(type, workoutForm.blocks);
     setWorkoutForm(prev => {
       const idx = prev.blocks.findIndex(b => b.id === activeBlockId);
       const blocks = [...prev.blocks];
-      blocks.splice(idx >= 0 ? idx + 1 : blocks.length, 0, nuevo);
+      blocks.splice(idx >= 0 ? idx + 1 : blocks.length, 0, { ...nuevo, name: nextBlockName(prev.blocks, type.id) });
       return { ...prev, blocks: renumerar(blocks) };
     });
     setActiveBlockId(nuevo.id);
     pendingFocus.current = nuevo.id;
+  };
+
+  // Cambiar el tipo de un bloque. Si conservaba su nombre automático
+  // ("Prep 1"), pasa al siguiente libre del tipo nuevo ("Bloque 3"); si el
+  // entrenador lo había renombrado, se respeta.
+  const handleChangeBlockType = (blockId, typeId) => {
+    setWorkoutForm(prev => ({
+      ...prev,
+      blocks: prev.blocks.map(b => {
+        if (b.id !== blockId || b.type === typeId) return b;
+        const keepName = autoNameNumber(b.name, b.type) === null;
+        return { ...b, type: typeId, name: keepName ? b.name : nextBlockName(prev.blocks, typeId, b.id) };
+      })
+    }));
   };
 
   const handleUpdateBlockField = (blockId, field, value) => {
@@ -291,7 +305,10 @@ export default function WorkoutBuilderView({
     const copia = {
       ...JSON.parse(JSON.stringify(block)),
       id: generateUUID(),
-      name: `${block.name} (copia)`,
+      // Copia de un bloque con nombre automático: el siguiente número libre.
+      name: autoNameNumber(block.name, block.type) !== null
+        ? nextBlockName(workoutForm.blocks, block.type)
+        : `${block.name} (copia)`,
       exercises: block.exercises.map((ex, idx) => ({ ...ex, id: generateUUID(), order: idx + 1 }))
     };
     setWorkoutForm(prev => {
@@ -807,7 +824,7 @@ export default function WorkoutBuilderView({
                     (isActive ? ' bld__block--active' : '') +
                     (isDragging ? ' bld__block--ghost' : '')
                   }
-                  style={{ ...style, '--type-fg': type.tone.fg, '--type-bg': type.tone.bg, '--type-border': type.tone.border }}
+                  style={{ ...style, ...blockToneVars(block.type) }}
                   aria-label={`Bloque ${bIdx + 1}: ${block.name || type.label}`}
                   onPointerDown={() => setActiveBlockId(block.id)}
                   onFocusCapture={() => setActiveBlockId(block.id)}
@@ -816,7 +833,6 @@ export default function WorkoutBuilderView({
                     <span className="bld__grip" title="Arrastra la tarjeta para moverla" aria-hidden="true">
                       <GripVertical size={16} strokeWidth={2} />
                     </span>
-                    <span className="bld__type" title={`Bloque ${bIdx + 1}`}>{type.label}</span>
                     <input
                       type="text"
                       className="bld__block-name"
@@ -835,6 +851,17 @@ export default function WorkoutBuilderView({
                       placeholder="Descripción (opcional): la ve el deportista y sale en el PDF"
                       aria-label="Descripción del bloque"
                     />
+                    {/* El tipo no se enseña como etiqueta: el color del nombre
+                        lo indica. Aquí se puede cambiar si hace falta. */}
+                    <select
+                      className="bld__type-select"
+                      value={type.id}
+                      onChange={e => handleChangeBlockType(block.id, e.target.value)}
+                      aria-label={`Tipo del bloque ${block.name || bIdx + 1}`}
+                      title="Tipo de bloque"
+                    >
+                      {BLOCK_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
                     <label className="bld__rounds">
                       <span>{type.roundsLabel}</span>
                       <input

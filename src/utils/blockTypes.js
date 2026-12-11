@@ -3,13 +3,20 @@
    añadirlo a esta lista: el menú "+ Añadir bloque debajo", la etiqueta de
    color del bloque, el portal y el PDF lo leen de aquí.
    - roundsLabel: cómo se llaman las repeticiones del bloque entero.
-   - tone: colores de la etiqueta (texto/fondo con contraste AA). */
+   - tone: colores del bloque: el nombre va en `fg` sobre el fondo suave
+     `bg` (contraste AA) y el borde en `border`. Así se distingue el tipo
+     sin mostrar su etiqueta: el tipo solo se ve al elegirlo.
+   - nameBase + numbering: nombre automático del bloque nuevo ("Prep 1",
+     "Bloque 2"...). Los tipos con el mismo `numbering` comparten la
+     numeración (los dos de fuerza cuentan juntos como "Bloque N"). */
 export const BLOCK_TYPES = [
   {
     id: 'preparation',
     label: 'Preparación',
     description: 'Movilidad y activación',
     defaultName: 'Preparación',
+    nameBase: 'Prep',
+    numbering: 'prep',
     defaultRounds: 1,
     roundsLabel: 'Vueltas',
     tone: { fg: '#065F46', bg: '#ECFDF5', border: '#A7F3D0' },
@@ -19,6 +26,8 @@ export const BLOCK_TYPES = [
     label: 'Fuerza · circuito',
     description: '2-3 ejercicios con vueltas',
     defaultName: 'Circuito de fuerza',
+    nameBase: 'Bloque',
+    numbering: 'fuerza',
     defaultRounds: 3,
     roundsLabel: 'Vueltas',
     tone: { fg: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE' },
@@ -28,6 +37,8 @@ export const BLOCK_TYPES = [
     label: 'Fuerza · ejercicio único',
     description: 'Series × reps × carga',
     defaultName: 'Fuerza',
+    nameBase: 'Bloque',
+    numbering: 'fuerza',
     defaultRounds: 4,
     roundsLabel: 'Series',
     tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA' },
@@ -37,6 +48,8 @@ export const BLOCK_TYPES = [
     label: 'Bloque libre',
     description: 'Sin formato fijo',
     defaultName: 'Bloque',
+    nameBase: 'Libre',
+    numbering: 'libre',
     defaultRounds: 1,
     roundsLabel: 'Series',
     tone: { fg: '#374151', bg: '#F3F4F6', border: '#E5E7EB' },
@@ -65,4 +78,38 @@ export function roundsText(block) {
   const plural = getBlockType(block?.type).roundsLabel.toLowerCase(); // "series" | "vueltas"
   const singular = plural === 'vueltas' ? 'vuelta' : 'serie';
   return `${n} ${n === 1 ? singular : plural}`;
+}
+
+/* Estilo de un bloque según su tipo, como variables CSS (--type-fg, --type-bg,
+   --type-border) para la cabecera y el borde del bloque. */
+export function blockToneVars(typeId) {
+  const { tone } = getBlockType(typeId);
+  return { '--type-fg': tone.fg, '--type-bg': tone.bg, '--type-border': tone.border };
+}
+
+const escapeRe = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/* Si `name` es un nombre automático ("Prep 3", "Bloque 2"), su número; si no, null. */
+export function autoNameNumber(name, typeId) {
+  const base = getBlockType(typeId).nameBase;
+  const m = String(name || '').trim().match(new RegExp(`^${escapeRe(base)} (\\d+)$`, 'i'));
+  return m ? Number(m[1]) : null;
+}
+
+/* Siguiente nombre automático libre para un bloque de `typeId` dentro de la
+   sesión: el número más bajo que no use ya ningún bloque de su numeración
+   (si hay "Bloque 1" y "Bloque 2", el nuevo es "Bloque 3", se inserte donde
+   se inserte). `ignoreId`: bloque que no cuenta (el que se está cambiando). */
+export function nextBlockName(blocks, typeId, ignoreId = null) {
+  const type = getBlockType(typeId);
+  const used = new Set();
+  (blocks || []).forEach(b => {
+    if (ignoreId && b.id === ignoreId) return;
+    if (getBlockType(b.type).numbering !== type.numbering) return;
+    const n = autoNameNumber(b.name, b.type);
+    if (n) used.add(n);
+  });
+  let n = 1;
+  while (used.has(n)) n += 1;
+  return `${type.nameBase} ${n}`;
 }

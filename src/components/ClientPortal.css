@@ -322,18 +322,19 @@
 
 /* Ficha de ejercicios en Ejecución */
 .cp__logger-block-card {
-  border: 1px solid var(--gray-200);
+  border: 1px solid var(--type-border, var(--gray-200));
   border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .cp__logger-block-title {
-  background: var(--off-white);
+  /* Nombre del bloque en el color de su tipo, con su fondo suave */
+  background: var(--type-bg, var(--off-white));
   padding: 10px 16px;
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--gray-700);
-  border-bottom: 1px solid var(--gray-200);
+  color: var(--type-fg, var(--gray-700));
+  border-bottom: 1px solid var(--type-border, var(--gray-200));
   display: flex;
   justify-content: space-between;
 }
