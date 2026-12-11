@@ -571,11 +571,12 @@
   white-space: nowrap;
 }
 
-.el__card-cat-dot {
+/* Barrita de 3×14 px en el color de la categoría (antes un punto). */
+.el__card-cat-bar {
   flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
 }
 
 .el__card-cat {
@@ -759,27 +760,23 @@
 }
 
 .el__detail-cat-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 700;
   font-size: 0.9rem;
-  color: var(--gray-800);
 }
 
 .el__detail-subs {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  padding-left: 15px;
+  gap: 4px;
+  padding-left: 12px; /* debajo del nombre, tras la barrita */
 }
 
 .el__detail-sub {
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: var(--gray-50);
   border: 1px solid var(--gray-200);
   font-size: 0.75rem;
+  font-weight: 400;
   color: var(--gray-600);
 }
 

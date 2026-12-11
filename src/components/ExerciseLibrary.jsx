@@ -7,6 +7,7 @@ import ExerciseFormModal from './ExerciseFormModal';
 import { Tags, Plus, Search, Star, X, Play, Pencil, Trash2 } from 'lucide-react';
 import { categoryColor } from '../utils/categoryColors';
 import FilterSelect from './ui/FilterSelect';
+import CategoryMark from './ui/CategoryMark';
 import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PageHeader from './ui/PageHeader';
@@ -145,10 +146,7 @@ function ExerciseDetailModal({ exercise, categories, subcategories, favorite, on
                     const subs = exSubs.filter(sc => String(sc.categoryId) === String(cat.id));
                     return (
                       <li key={cat.id} className="el__detail-cat">
-                        <span className="el__detail-cat-name">
-                          <span className="el__card-cat-dot" style={{ background: categoryColor(cat.id, categories) }} aria-hidden="true" />
-                          {cat.name}
-                        </span>
+                        <CategoryMark className="el__detail-cat-name" color={categoryColor(cat.id, categories)}>{cat.name}</CategoryMark>
                         {subs.length > 0 && (
                           <span className="el__detail-subs">
                             {subs.map(sc => <span key={sc.id} className="el__detail-sub">{sc.name}</span>)}
@@ -516,7 +514,7 @@ export default function ExerciseLibrary() {
                   </h3>
 
                   <p className="el__card-cats" title={[...catNames, ...subNames].join(' · ')}>
-                    <span className="el__card-cat-dot" style={{ background: categoryColor(exCats[0]?.id, categories) }} aria-hidden="true" />
+                    <span className="el__card-cat-bar" style={{ background: categoryColor(exCats[0]?.id, categories) }} aria-hidden="true" />
                     <strong className="el__card-cat">{catName}</strong>
                     {shownSubs.length > 0 && (
                       <span className="el__card-subs">

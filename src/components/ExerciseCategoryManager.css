@@ -245,7 +245,9 @@
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--cat-color, var(--accent)) 14%, white);
-  color: var(--cat-color, var(--accent));
+  /* La letra, algo más oscura que el color de la categoría: con los tonos
+     claros (ámbar, lima...) el color tal cual no se leería bien. */
+  color: color-mix(in srgb, var(--cat-color, var(--accent)) 65%, black);
   font-weight: 800;
   font-size: 1rem;
 }
@@ -256,12 +258,18 @@
   flex-direction: column;
 }
 
+/* Nombre de la categoría (CategoryMark): gris oscuro, seminegrita, con la
+   barrita de su color a la izquierda. */
 .ecm__card-name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.9rem;
   line-height: 1.25;
-  color: var(--gray-900);
-  /* Dos líneas como máximo; si no cabe, "…" (el nombre entero en el title). */
+  color: var(--gray-800);
+}
+
+/* Dos líneas como máximo; si no cabe, "…" (el nombre entero en el title). */
+.ecm__card-name .cmark__text {
+  white-space: normal;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -271,6 +279,7 @@
 }
 
 .ecm__card-meta {
+  padding-left: 12px; /* alineado con el nombre, tras la barrita */
   white-space: nowrap;
   font-size: 0.75rem;
   color: var(--gray-500);
@@ -318,8 +327,10 @@
 .ecm__icon-btn--sm { width: 26px; height: 26px; }
 
 /* ── Subcategorías desplegadas ── */
+/* Subcategorías: debajo, sangradas (alineadas con el nombre de la
+   categoría), en gris medio, peso normal y algo más pequeñas. */
 .ecm__subs {
-  padding: 2px 10px 10px;
+  padding: 2px 10px 10px 62px;
   border-top: 1px solid var(--gray-100);
 }
 
@@ -334,8 +345,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 0 0 0 8px;
+  min-height: 28px;
+  padding: 0 0 0 6px;
   border-radius: 6px;
 }
 
@@ -344,20 +355,10 @@
 .ecm__sub-name {
   flex: 1;
   min-width: 0;
-  font-size: 0.8125rem;
-  color: var(--gray-700);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--gray-600);
   overflow-wrap: anywhere;
-}
-
-.ecm__sub-name::before {
-  content: '';
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--cat-color, var(--gray-400));
-  vertical-align: 2px;
 }
 
 .ecm__sub-actions {
@@ -375,7 +376,7 @@
 }
 
 .ecm__subs-empty {
-  margin: 8px 0 2px 8px;
+  margin: 8px 0 2px 6px;
   font-size: 0.8rem;
   color: var(--gray-400);
 }

@@ -160,7 +160,13 @@
   cursor: pointer;
 }
 
-.fsel__option--grouped { padding-left: 26px; }
+/* Subcategorías bajo su categoría: sangradas, gris medio y algo más
+   pequeñas (la categoría de cabecera va con su barrita, CategoryMark). */
+.fsel__option--grouped {
+  padding-left: 26px;
+  font-size: 13px;
+  color: var(--gray-600);
+}
 
 .fsel__option-label {
   min-width: 0;

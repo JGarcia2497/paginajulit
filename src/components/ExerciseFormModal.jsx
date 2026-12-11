@@ -9,6 +9,7 @@ import { extractYouTubeId, getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeSho
 import PanelResizer from './builder/PanelResizer';
 import { useStoredState } from '../hooks/useStoredState';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import CategoryMark from './ui/CategoryMark';
 import './ExerciseFormModal.css';
 
 // Columna izquierda (vídeo, descripción, foto): entre 320 px y el 60 % del
@@ -420,8 +421,8 @@ export default function ExerciseFormModal({
                   return (
                     <div key={cat.id} className={`exf__group ${on ? 'exf__group--on' : ''}`} style={{ '--cat-color': categoryColor(cat.id, categories) }}>
                       <button type="button" className={`exf__pill exf__pill--cat ${on ? 'exf__pill--on' : ''}`} aria-pressed={on} onClick={() => toggleCategory(id)}>
-                        <span className="exf__dot" aria-hidden="true" />
-                        {cat.name}
+                        <CategoryMark color={categoryColor(cat.id, categories)}>{cat.name}</CategoryMark>
+                        {on && <Check className="exf__cat-check" size={14} strokeWidth={3} aria-hidden="true" />}
                       </button>
                       {subs.length > 0 && (
                         <div className="exf__subs">

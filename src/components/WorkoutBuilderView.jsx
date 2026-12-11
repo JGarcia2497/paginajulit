@@ -7,7 +7,7 @@ import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
-import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
+import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -21,6 +21,7 @@ import { useStoredState } from '../hooks/useStoredState';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PanelResizer from './builder/PanelResizer';
 import FilterSelect from './ui/FilterSelect';
+import { categoryColor } from '../utils/categoryColors';
 import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import './builder/Builder.css';
 
@@ -32,6 +33,25 @@ function stripAccents(str) {
 // Miniatura del ejercicio (en su fila del bloque y en la biblioteca): con
 // solo texto, distinguir ejercicios parecidos (p. ej. "Sentadilla" y
 // "Sentadilla Goblet") obligaba a leer el nombre entero.
+// Línea bajo el nombre en el panel de ejercicios: barrita del color de la
+// categoría principal, la categoría en negrita y las subcategorías en gris.
+function LibCategoryLine({ ex, categories, subcategories }) {
+  const cats = getExerciseCategoryIds(ex)
+    .map(id => categories.find(c => String(c.id) === id))
+    .filter(Boolean);
+  const subs = getExerciseSubcategoryNames(ex, subcategories);
+  if (cats.length === 0 && subs.length === 0) {
+    return <span className="bld__lib-detail">Sin categoría</span>;
+  }
+  return (
+    <span className="bld__lib-detail" title={[...cats.map(c => c.name), ...subs].join(' · ')}>
+      {cats[0] && <span className="bld__lib-cat-bar" style={{ background: categoryColor(cats[0].id, categories) }} aria-hidden="true" />}
+      {cats.length > 0 && <strong className="bld__lib-cat">{cats.map(c => c.name).join(' · ')}</strong>}
+      {subs.length > 0 && <span className="bld__lib-subs">{(cats.length ? ' · ' : '') + subs.join(' · ')}</span>}
+    </span>
+  );
+}
+
 function ExerciseThumb({ image, videoUrl, className = 'bld__thumb' }) {
   const [imgError, setImgError] = useState(false);
   const src = (!imgError && image) ? image : (!imgError ? getYouTubeThumbnail(videoUrl) : null);
@@ -773,7 +793,7 @@ export default function WorkoutBuilderView({
                         {isFavorite(ex.id) && <Star className="bld__lib-star" size={12} strokeWidth={2.25} fill="currentColor" aria-label="Favorito" />}
                         {ex.name}
                       </span>
-                      <span className="bld__lib-detail">{[...getExerciseCategoryNames(ex, categories), ...getExerciseSubcategoryNames(ex, subcategories)].join(' · ') || 'Sin categoría'}</span>
+                      <LibCategoryLine ex={ex} categories={categories} subcategories={subcategories} />
                     </button>
                     <button type="button" className="bld__add" onClick={() => anadirEjercicio(ex)} aria-label={`Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`} title="Añadir al bloque seleccionado">
                       <Plus size={16} strokeWidth={2.5} aria-hidden="true" />

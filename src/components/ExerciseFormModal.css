@@ -330,27 +330,27 @@ textarea.exf__input { min-height: 0; }
   border: 1px solid var(--gray-100);
 }
 
-/* Cada categoría ocupa una franja: su píldora y, a continuación en la
-   misma línea, sus subcategorías (envuelven si no caben). Muy compacto
-   para ver muchas a la vez. */
+/* Cada categoría ocupa una franja: su nombre (con la barrita de su color)
+   y, debajo y sangradas, sus subcategorías en píldoras pequeñas. */
 .exf__group {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 8px;
-  border-left: 3px solid transparent;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 7px 8px 8px;
 }
 
 .exf__group + .exf__group { border-top: 1px solid var(--gray-100); }
 
 .exf__group--on {
-  border-left-color: var(--cat-color);
   background: color-mix(in srgb, var(--cat-color) 4%, white);
 }
 
 .exf__subs {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 14px;
 }
 
 .exf__pill {
@@ -372,27 +372,32 @@ textarea.exf__input { min-height: 0; }
 .exf__pill:hover { border-color: var(--gray-400); }
 .exf__pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* La categoría: botón sin borde con CategoryMark (gris oscuro,
+   seminegrita); elegida, fondo tintado y ✓. El texto nunca va en el color
+   de la categoría (con los tonos claros no se leería bien). */
 .exf__pill--cat {
-  margin-right: 4px;
-  font-weight: 700;
-  font-size: 0.85rem;
-  color: var(--gray-800);
+  padding: 0 8px 0 6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 0.875rem;
 }
 
-.exf__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--cat-color);
-}
+.exf__pill--cat:hover { border-color: var(--gray-200); background: var(--white); }
 
 .exf__pill--cat.exf__pill--on {
-  background: var(--cat-color);
-  border-color: var(--cat-color);
-  color: var(--white);
+  background: color-mix(in srgb, var(--cat-color) 12%, white);
+  border-color: color-mix(in srgb, var(--cat-color) 50%, white);
 }
 
-.exf__pill--cat.exf__pill--on .exf__dot { background: var(--white); }
+.exf__cat-check { color: var(--gray-700); }
+
+/* Subcategorías: gris medio, peso normal y algo más pequeñas. */
+.exf__pill--sub {
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: 0.75rem;
+  color: var(--gray-600);
+}
 
 .exf__pill--sub.exf__pill--on {
   background: color-mix(in srgb, var(--cat-color) 12%, white);
@@ -401,7 +406,7 @@ textarea.exf__input { min-height: 0; }
   font-weight: 600;
 }
 
-.exf__pill--sub.exf__pill--on svg { color: var(--cat-color); }
+.exf__pill--sub.exf__pill--on svg { color: var(--gray-700); }
 
 .exf__actions {
   padding: 12px 22px;

@@ -5,6 +5,7 @@ import { toast } from '../utils/toast';
 import { sortByName, getExerciseCategoryIds, getExerciseSubcategoryIds } from '../utils/exerciseCatalog';
 import { categoryColor } from '../utils/categoryColors';
 import { overlayCloseProps } from '../utils/overlayClose';
+import CategoryMark from './ui/CategoryMark';
 import './ExerciseCategoryManager.css';
 
 /* ─── Gestión de categorías y subcategorías de ejercicios ────────
@@ -312,7 +313,7 @@ export default function ExerciseCategoryManager({ inline = false, onClose, onRef
             >
               <span className="ecm__initial" aria-hidden="true">{(cat.name || '?').charAt(0).toUpperCase()}</span>
               <span className="ecm__card-text">
-                <span className="ecm__card-name" title={cat.name}>{cat.name}</span>
+                <CategoryMark className="ecm__card-name" color={color} title={cat.name}>{cat.name}</CategoryMark>
                 <span className="ecm__card-meta">
                   {allSubsCount} subcategoría{allSubsCount === 1 ? '' : 's'}
                 </span>
