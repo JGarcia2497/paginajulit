@@ -1,0 +1,29 @@
+/* Tirador vertical entre dos paneles (PanelResizer): la línea gris es su
+   centro y se vuelve azul al pasar el ratón, al arrastrar o con el foco. */
+.panel-resizer {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  outline: none;
+}
+.panel-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--gray-200);
+  transition: background var(--transition), width var(--transition);
+}
+.panel-resizer:hover::before,
+.panel-resizer:focus-visible::before,
+body.is-resizing .panel-resizer::before { width: 3px; background: var(--accent); }
+.panel-resizer:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+body.is-resizing { cursor: col-resize; user-select: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-resizer::before { transition: none; }
+}

@@ -1,10 +1,13 @@
 import { useRef } from 'react';
+import './PanelResizer.css';
 
 /* Tirador vertical entre dos paneles. Se arrastra con el ratón (o el dedo)
    y, con el foco puesto, se mueve con las flechas (Mayús = pasos largos,
    Inicio/Fin = mínimo/máximo). `value` es el ancho en px del panel izquierdo,
-   medido desde el borde izquierdo de `containerRef`. */
-export default function PanelResizer({ value, min, max, onChange, containerRef, label }) {
+   medido desde el borde izquierdo de `containerRef`.
+   Componente común: lo usan el constructor de sesiones y la ventana de
+   Añadir/editar ejercicio (cada uno guarda su ancho con su propia clave). */
+export default function PanelResizer({ value, min, max, onChange, containerRef, label, className = '' }) {
   const dragging = useRef(false);
   const clamp = (n) => Math.round(Math.min(max, Math.max(min, n)));
 
@@ -45,7 +48,7 @@ export default function PanelResizer({ value, min, max, onChange, containerRef, 
 
   return (
     <div
-      className="bld__resizer"
+      className={`panel-resizer bld__resizer ${className}`}
       role="separator"
       aria-orientation="vertical"
       aria-label={label}

@@ -6,7 +6,16 @@ import { getExerciseCategoryIds, getExerciseSubcategoryIds, sortByName } from '.
 import { overlayCloseProps } from '../utils/overlayClose';
 import { categoryColor } from '../utils/categoryColors';
 import { extractYouTubeId, getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
+import PanelResizer from './builder/PanelResizer';
+import { useStoredState } from '../hooks/useStoredState';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import './ExerciseFormModal.css';
+
+// Columna izquierda (vídeo, descripción, foto): entre 320 px y el 60 % del
+// ancho, recordado en este navegador (clave distinta a la del constructor).
+const LEFT_MIN = 320;
+const LEFT_DEFAULT = 500;
+const LEFT_STORAGE_KEY = 'julit.ejercicio.anchoColumnaIzquierda';
 
 function formFromExercise(ex) {
   return {
@@ -37,6 +46,22 @@ export default function ExerciseFormModal({
   const [initialForm] = useState(() => formFromExercise(editingEx));
 
   const [formError, setFormError] = useState('');
+
+  // Ancho ajustable de las columnas (en el móvil, una sola columna sin tirador)
+  const isNarrow = useMediaQuery('(max-width: 860px)');
+  const bodyRef = useRef(null);
+  const leftRef = useRef(null);
+  const [bodyWidth, setBodyWidth] = useState(0);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([entry]) => setBodyWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const leftMax = Math.max(LEFT_MIN, Math.round((bodyWidth || 1100) * 0.6));
+  const [storedLeft, setLeftWidth] = useStoredState(LEFT_STORAGE_KEY, LEFT_DEFAULT);
+  const leftWidth = Math.min(leftMax, Math.max(LEFT_MIN, Number(storedLeft) || LEFT_DEFAULT));
 
   // Cargar catálogos
   useEffect(() => {
@@ -259,9 +284,9 @@ export default function ExerciseFormModal({
             </button>
           </div>
 
-          <div className="exf__body">
+          <div className="exf__body" ref={bodyRef} style={isNarrow ? undefined : { '--exf-left': `${leftWidth}px` }}>
             {/* Izquierda: vídeo con vista previa, descripción y foto */}
-            <div className="exf__col">
+            <div className="exf__col" ref={leftRef}>
               <div className="el__field">
                 <label htmlFor="ex-video" className="el__label">Vídeo de YouTube</label>
                 <input
@@ -343,6 +368,19 @@ export default function ExerciseFormModal({
                 </div>
               </div>
             </div>
+
+            {/* Tirador para repartir el ancho entre las dos columnas */}
+            {!isNarrow && (
+              <PanelResizer
+                className="exf__resizer"
+                value={leftWidth}
+                min={LEFT_MIN}
+                max={leftMax}
+                onChange={setLeftWidth}
+                containerRef={leftRef}
+                label="Ancho de la columna del vídeo y la descripción"
+              />
+            )}
 
             {/* Derecha: tarjeta alta con todas las categorías y subcategorías */}
             <section className={`exf__cats ${catError ? 'exf__cats--error' : ''}`} aria-labelledby="exf-cats-title">

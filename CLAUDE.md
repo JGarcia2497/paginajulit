@@ -76,6 +76,9 @@ seguridad va en `firestore.rules`:
   `src/utils/categoryColors.js`.
 - Ventanas anchas (hasta 1160 px, pantalla completa en el móvil): clase
   `modal--wide` junto a `el__modal` o `gc__modal`.
+- Filtros de Categoría/Subcategoría: `ui/FilterSelect.jsx` (desplegable con
+  buscador) con las opciones de `utils/categoryFilterOptions.js`. Categoría
+  con su subcategorías debajo: `ui/CategoryMark.jsx` (barrita del color).
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`
@@ -122,6 +125,9 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
 - Constructor de sesiones: `WorkoutBuilderView` + `components/builder/`.
   El ancho del panel de ejercicios se cambia con el tirador
   (`builder/PanelResizer.jsx`, 260–520 px) y se recuerda en el navegador.
+  `PanelResizer` es común (estilos en `builder/PanelResizer.css`): también
+  lo usa Añadir/editar ejercicio (columna izquierda 320 px–60 %, clave
+  `julit.ejercicio.anchoColumnaIzquierda`).
   Los tipos de bloque (Preparación, Fuerza · circuito...) están en
   `src/utils/blockTypes.js`; para añadir uno, se añade ahí (con su `tone`,
   `nameBase` y `numbering` para el nombre automático "Prep 1", "Bloque 2"...).
