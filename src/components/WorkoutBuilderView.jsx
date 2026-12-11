@@ -746,7 +746,7 @@ export default function WorkoutBuilderView({
               <LibraryDraggable key={ex.id} id={`lib:${ex.id}`} data={{ type: 'library', exerciseId: ex.id }}>
                 {({ setNodeRef, listeners, isDragging }) => (
                   <li ref={setNodeRef} {...listeners} className={`bld__lib-card ${isDragging ? 'bld__lib-card--dragging' : ''}`}>
-                    <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} />
+                    <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} className="bld__thumb bld__thumb--lib" />
                     <button type="button" className="bld__lib-info" onClick={() => setPreviewEx(ex)} title="Ver el ejercicio">
                       <span className="bld__lib-name">{ex.name}</span>
                       <span className="bld__lib-detail">{[...getExerciseCategoryNames(ex, categories), ...getExerciseSubcategoryNames(ex, subcategories)].join(' · ') || 'Sin categoría'}</span>

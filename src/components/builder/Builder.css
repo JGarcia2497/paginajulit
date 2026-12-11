@@ -128,9 +128,12 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .bld__lib-card {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 4px 6px 4px 4px;
+  /* Sin flex-shrink: 0 la lista aplastaba las tarjetas con nombres largos y
+     los textos de un ejercicio se montaban sobre el siguiente. */
+  flex-shrink: 0;
+  gap: 10px;
+  min-height: 56px;
+  padding: 5px 6px 5px 5px;
   border: 1px solid var(--gray-100);
   border-radius: 8px;
   background: var(--white);
@@ -155,8 +158,8 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 }
 /* El nombre se ve entero (en varias líneas si hace falta); lo que se
    recorta, si no cabe, es la categoría de debajo. */
-.bld__lib-name { max-width: 100%; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--gray-900); white-space: normal; overflow-wrap: anywhere; }
-.bld__lib-detail { max-width: 100%; font-size: 11.5px; line-height: 15px; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bld__lib-name { max-width: 100%; font-size: 12.5px; line-height: 16px; font-weight: 600; color: var(--gray-900); white-space: normal; overflow-wrap: anywhere; }
+.bld__lib-detail { max-width: 100%; margin-top: 1px; font-size: 11px; line-height: 14px; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bld__add {
   flex-shrink: 0;
   display: inline-flex;
@@ -181,6 +184,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   object-fit: cover;
   background: var(--gray-50);
 }
+.bld__thumb--lib { width: 46px; height: 46px; border-radius: 7px; }
 .bld__thumb--empty { display: inline-flex; align-items: center; justify-content: center; color: var(--gray-400); }
 
 /* ── Columna derecha ── */

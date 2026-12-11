@@ -48,6 +48,9 @@
 }
 
 .wpv__block {
+  /* Sin esto, con muchos bloques la ventana los aplastaba y solo se veía la
+     cabecera (los ejercicios quedaban ocultos). */
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   background: var(--white);
