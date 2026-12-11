@@ -9,7 +9,7 @@ import { storage, KEYS, generateUUID } from '../services/storage';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
-import GlobalCatalogModal from './GlobalCatalogModal';
+import ExerciseCategoryManager from './ExerciseCategoryManager';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
 import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber } from '../utils/blockTypes';
@@ -1110,10 +1110,7 @@ export default function WorkoutBuilderView({
       )}
 
       {showCatalogModal && (
-        <GlobalCatalogModal
-          contextKeys={[KEYS.EX_CATEGORIES, KEYS.EX_SUBCATEGORIES]}
-          initialActiveKey={KEYS.EX_CATEGORIES}
-          title="Administración de categorías"
+        <ExerciseCategoryManager
           onClose={() => setShowCatalogModal(false)}
           onRefresh={loadLibraryData}
         />

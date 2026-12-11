@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { KEYS } from '../../services/storage';
 import GlobalCatalogModal from '../GlobalCatalogModal';
+import ExerciseCategoryManager from '../ExerciseCategoryManager';
 import { CATALOG_SECTIONS } from '../../utils/catalogLinks';
 
 // Qué catálogos se gestionan en cada apartado. Las "etiquetas" de los
@@ -40,6 +41,10 @@ export default function CatalogSettings() {
       </div>
       <p className="settings__panel-help">{SECTION_HELP[section]}</p>
 
+      {section === 'ejercicios' ? (
+        // La misma ventana de Categorías que se abre desde Ejercicios.
+        <ExerciseCategoryManager inline />
+      ) : (
       <GlobalCatalogModal
         key={section}
         inline
@@ -47,6 +52,7 @@ export default function CatalogSettings() {
         initialActiveKey={SECTION_KEYS[section][0]}
         title={CATALOG_SECTIONS[section]}
       />
+      )}
     </div>
   );
 }

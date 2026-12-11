@@ -4,12 +4,11 @@ import { toast } from '../utils/toast';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
-import { useNavigate } from 'react-router-dom';
 import { Tags, Plus, Search, Star, X, Play, Pencil, Trash2 } from 'lucide-react';
 import { categoryColor } from '../utils/categoryColors';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PageHeader from './ui/PageHeader';
-import { catalogPath } from '../utils/catalogLinks';
+import ExerciseCategoryManager from './ExerciseCategoryManager';
 import './ExerciseLibrary.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -211,7 +210,7 @@ export default function ExerciseLibrary() {
   // Modales
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingEx, setEditingEx] = useState(null);
-  const navigate = useNavigate();
+  const [showCategories, setShowCategories] = useState(false);
 
   // Cargar datos
   const [errorMsg, setErrorMsg] = useState(null);
@@ -352,7 +351,7 @@ export default function ExerciseLibrary() {
         subtitle="Crea, edita y gestiona el catálogo de ejercicios de fuerza, cardio y movilidad."
         actions={
           <>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('ejercicios'))} title="Gestionar categorías y subcategorías en Ajustes → Catálogos">
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setShowCategories(true)} title="Crear, renombrar y borrar categorías y subcategorías">
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
               Categorías
             </button>
@@ -579,7 +578,13 @@ export default function ExerciseLibrary() {
         />
       )}
 
-      {/* ══ MODAL GLOBAL DE CATÁLOGOS CONTEXTUAL ══════════════ */}
+      {/* ══ VENTANA DE CATEGORÍAS (la misma gestión que en Ajustes) ══ */}
+      {showCategories && (
+        <ExerciseCategoryManager
+          onClose={() => setShowCategories(false)}
+          onRefresh={loadLibraryData}
+        />
+      )}
 
     </section>
   );

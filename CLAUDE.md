@@ -67,7 +67,15 @@ seguridad va en `firestore.rules`:
   Cada pantalla se carga con `React.lazy`, dentro de un `ErrorBoundary`.
 - Catálogos (categorías de ejercicios, tests, grupos/etiquetas): se
   gestionan en Ajustes → Catálogos; el resto de pantallas enlaza allí con
-  `catalogPath()` de `src/utils/catalogLinks.js`.
+  `catalogPath()` de `src/utils/catalogLinks.js`. Excepción: las categorías
+  de ejercicios se gestionan con `ExerciseCategoryManager` (rejilla de
+  tarjetas desplegables), que Ejercicios y el constructor abren como ventana
+  y Ajustes → Catálogos muestra dentro de la página (mismo componente).
+- Favoritos de ejercicios: de cada entrenador, en `users/{uid}.favoriteExerciseIds`
+  (hook `useExerciseFavorites`). Color de cada categoría: `categoryColor()` de
+  `src/utils/categoryColors.js`.
+- Ventanas anchas (hasta 1160 px, pantalla completa en el móvil): clase
+  `modal--wide` junto a `el__modal` o `gc__modal`.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`

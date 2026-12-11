@@ -1,0 +1,432 @@
+/* ─── Categorías de ejercicios (ExerciseCategoryManager) ───────
+   Ventana ancha (modal--wide) o bloque dentro de Ajustes → Catálogos.
+   Rejilla de 4 tarjetas por fila; cada tarjeta se despliega en su sitio. */
+.ecm {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* En la ventana emergente ocupa todo el alto disponible para que la rejilla
+   tenga el máximo sitio. */
+.el__modal.ecm {
+  height: min(100%, 860px);
+}
+
+.ecm--inline {
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.ecm__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 0 22px;
+  flex-shrink: 0;
+}
+
+.ecm--inline .ecm__head { padding-top: 12px; }
+
+.ecm__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--gray-900);
+}
+
+.ecm__title svg { color: var(--accent); }
+
+.ecm__count {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+}
+
+.ecm__close {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+.ecm__close:hover { background: var(--gray-100); color: var(--gray-800); }
+
+.ecm__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.ecm__search {
+  position: relative;
+  flex: 1 1 260px;
+}
+
+.ecm__search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.ecm__search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 36px;
+  border: 1.5px solid #C7D2FE;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--gray-900);
+}
+
+.ecm__search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--white);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+}
+
+.ecm__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ecm__btn--ghost {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  color: var(--gray-700);
+}
+.ecm__btn--ghost:hover:not(:disabled) { border-color: var(--gray-400); }
+.ecm__btn--ghost:disabled { opacity: 0.5; cursor: default; }
+
+.ecm__btn--primary {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--white);
+}
+.ecm__btn--primary:hover { background: var(--accent-dark); }
+
+.ecm__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 22px 22px;
+  background: var(--off-white);
+}
+
+.ecm--inline .ecm__body {
+  max-height: none;
+}
+
+.ecm__grid {
+  list-style: none;
+  display: grid;
+  /* 4 columnas en la ventana de 1160 px; menos donde no caben (Ajustes,
+     tablet, móvil), según el ancho real disponible y no el de la pantalla. */
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+@media (max-width: 520px) {
+  .ecm__grid { grid-template-columns: 1fr; }
+  .ecm__toolbar, .ecm__body { padding-left: 14px; padding-right: 14px; }
+  .ecm__head { padding-left: 16px; }
+  .ecm__btn { flex: 1 1 auto; justify-content: center; }
+  .ecm__search input { font-size: 16px; }
+}
+
+/* ── Tarjeta de categoría ── */
+.ecm__card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.ecm__card:hover { border-color: var(--gray-300); }
+
+.ecm__card--open {
+  border-color: color-mix(in srgb, var(--cat-color, var(--accent)) 45%, var(--gray-200));
+  box-shadow: var(--shadow-xs);
+}
+
+.ecm__card--new {
+  padding: 10px;
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.ecm__card-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  min-height: 56px;
+}
+
+.ecm__card-head--editing {
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.ecm__card-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px 9px 10px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ecm__card-toggle:focus-visible,
+.ecm__icon-btn:focus-visible,
+.ecm__add-sub:focus-visible,
+.ecm__btn:focus-visible,
+.ecm__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+
+.ecm__initial {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--cat-color, var(--accent)) 14%, white);
+  color: var(--cat-color, var(--accent));
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.ecm__card-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ecm__card-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  color: var(--gray-900);
+  overflow-wrap: anywhere;
+}
+
+.ecm__card-meta {
+  font-size: 0.75rem;
+  color: var(--gray-500);
+}
+
+.ecm__chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--gray-400);
+  transition: transform var(--transition);
+}
+
+.ecm__card--open .ecm__chevron { transform: rotate(180deg); }
+
+.ecm__card-actions {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Los botones de editar/borrar de la tarjeta se atenúan hasta pasar por
+   encima (siguen visibles y accesibles con teclado). */
+.ecm__card-actions .ecm__icon-btn { opacity: 0.55; }
+.ecm__card:hover .ecm__card-actions .ecm__icon-btn,
+.ecm__card-actions .ecm__icon-btn:focus-visible { opacity: 1; }
+
+.ecm__icon-btn {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+
+.ecm__icon-btn:hover:not(:disabled) { background: var(--gray-100); color: var(--gray-800); }
+.ecm__icon-btn--danger:hover:not(:disabled) { background: var(--red-soft); color: var(--red); }
+.ecm__icon-btn--ok { color: var(--green); }
+.ecm__icon-btn--ok:hover:not(:disabled) { background: var(--green-soft); color: var(--green-text); }
+.ecm__icon-btn:disabled { opacity: 0.4; cursor: default; }
+.ecm__icon-btn--sm { width: 26px; height: 26px; }
+
+/* ── Subcategorías desplegadas ── */
+.ecm__subs {
+  padding: 2px 10px 10px;
+  border-top: 1px solid var(--gray-100);
+}
+
+.ecm__sub-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.ecm__sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 0 0 8px;
+  border-radius: 6px;
+}
+
+.ecm__sub:hover { background: var(--gray-50); }
+
+.ecm__sub-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--gray-700);
+  overflow-wrap: anywhere;
+}
+
+.ecm__sub-name::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--cat-color, var(--gray-400));
+  vertical-align: 2px;
+}
+
+.ecm__sub-actions {
+  display: flex;
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.ecm__sub:hover .ecm__sub-actions,
+.ecm__sub:focus-within .ecm__sub-actions { opacity: 1; }
+
+/* En pantallas táctiles no hay "hover": los botones siempre a la vista. */
+@media (hover: none) {
+  .ecm__sub-actions, .ecm__card-actions .ecm__icon-btn { opacity: 1; }
+}
+
+.ecm__subs-empty {
+  margin: 8px 0 2px 8px;
+  font-size: 0.8rem;
+  color: var(--gray-400);
+}
+
+.ecm__add-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px dashed var(--gray-300);
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  width: 100%;
+  justify-content: center;
+}
+
+.ecm__add-sub:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ── Campo de nombre en línea ── */
+.ecm__inline-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.ecm__card-head .ecm__inline-form,
+.ecm__sub .ecm__inline-form,
+.ecm__card--new .ecm__inline-form { margin-top: 0; }
+
+.ecm__inline-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--gray-900);
+  background: var(--white);
+}
+
+.ecm__inline-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
+
+.ecm__state {
+  grid-column: 1 / -1;
+  padding: 24px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--gray-500);
+  list-style: none;
+}
+
+.ecm__state--error { color: var(--red); }
+
+.ecm__link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
