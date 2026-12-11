@@ -112,6 +112,8 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   pantalla completa. Las subpestañas de Entrenamientos (`TrainingTabs`) van
   dentro.
 - Constructor de sesiones: `WorkoutBuilderView` + `components/builder/`.
+  El ancho del panel de ejercicios se cambia con el tirador
+  (`builder/PanelResizer.jsx`, 260–520 px) y se recuerda en el navegador.
   Los tipos de bloque (Preparación, Fuerza · circuito...) están en
   `src/utils/blockTypes.js`; para añadir uno, se añade ahí (con su `tone`,
   `nameBase` y `numbering` para el nombre automático "Prep 1", "Bloque 2"...).

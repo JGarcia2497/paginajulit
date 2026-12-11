@@ -52,12 +52,15 @@ export default function AddBlockMenu({ onAdd, targetName, className = '' }) {
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen(o => !o)}
+        title={targetName ? `Se añadirá debajo de ${targetName}` : 'Se añadirá al final'}
       >
         <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
         Añadir bloque debajo
       </button>
-      <span className="abm__hint">
-        {targetName ? <>Se añadirá debajo de <strong>{targetName}</strong></> : 'Se añadirá al final'}
+      {/* Dónde caerá el bloque: solo para lectores de pantalla y al pasar el
+          ratón (title), para no ocupar sitio. */}
+      <span className="sr-only">
+        {targetName ? `Se añadirá debajo de ${targetName}` : 'Se añadirá al final'}
       </span>
       {open && (
         <div id={menuId} className="abm__menu" role="menu" aria-label="Tipo de bloque" onKeyDown={onMenuKey}>

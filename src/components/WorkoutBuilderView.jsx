@@ -17,6 +17,8 @@ import TagSelector from './builder/TagSelector';
 import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useStoredState } from '../hooks/useStoredState';
+import PanelResizer from './builder/PanelResizer';
 import './builder/Builder.css';
 
 function stripAccents(str) {
@@ -103,6 +105,10 @@ function bloqueNuevo(type, blocks = []) {
   };
 }
 
+// Límites del ancho del panel de ejercicios (px)
+const LIB_MIN = 260;
+const LIB_MAX = 520;
+
 const renumerar = (blocks) => blocks.map((b, i) => ({ ...b, order: i + 1 }));
 
 /* Tarjeta compacta que sigue al puntero mientras se arrastra. */
@@ -151,6 +157,11 @@ export default function WorkoutBuilderView({
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
   const [subcatFilter, setSubcatFilter] = useState('all');
+
+  // Ancho del panel de ejercicios: ajustable con el tirador y recordado.
+  const gridRef = useRef(null);
+  const [libWidthStored, setLibWidth] = useStoredState('julit.constructor.anchoEjercicios', 300);
+  const libWidth = Math.min(LIB_MAX, Math.max(LIB_MIN, Number(libWidthStored) || 300));
 
   // Modales embebidos
   const [showFormModal, setShowFormModal] = useState(false);
@@ -671,7 +682,7 @@ export default function WorkoutBuilderView({
         onDragCancel={handleDragCancel}
         accessibility={{ screenReaderInstructions: { draggable: 'Para reordenar con teclado usa los botones Subir y Bajar.' } }}
       >
-      <div className="bld__grid">
+      <div className="bld__grid" ref={gridRef} style={{ '--lib-w': `${libWidth}px` }}>
         {/* ══ IZQUIERDA: EJERCICIOS ══ */}
         <aside className="bld__lib" aria-labelledby="bld-lib-title">
           <div className="bld__lib-head">
@@ -720,11 +731,6 @@ export default function WorkoutBuilderView({
             </select>
           </div>
 
-          <p className="bld__lib-hint">
-            Arrastra un ejercicio a un bloque, o pulsa <strong>+</strong> para añadirlo
-            {activeBlock ? <> a <strong>{activeBlock.name || 'el bloque seleccionado'}</strong></> : ' al último bloque'}.
-          </p>
-
           <ul className="bld__lib-list" aria-label="Ejercicios disponibles">
             {libraryState === 'loading' && <li className="bld__lib-state">Cargando ejercicios…</li>}
             {libraryState === 'error' && (
@@ -754,6 +760,15 @@ export default function WorkoutBuilderView({
             ))}
           </ul>
         </aside>
+
+        <PanelResizer
+          value={libWidth}
+          min={LIB_MIN}
+          max={LIB_MAX}
+          onChange={setLibWidth}
+          containerRef={gridRef}
+          label="Ancho del panel de ejercicios"
+        />
 
         {/* ══ DERECHA: DATOS Y BLOQUES ══ */}
         <DropList id="column" data={{ type: 'column' }}>
@@ -891,7 +906,8 @@ export default function WorkoutBuilderView({
                     aria-label={`Ejercicios de ${block.name || 'este bloque'}`}
                   >
                     {block.exercises.length === 0 && (
-                      <li className="bld__drop-hint">Arrastra aquí un ejercicio de la izquierda, o pulsa su <strong>+</strong>.</li>
+                      // Hueco vacío donde soltar (sin texto de ayuda)
+                      <li className="bld__drop-hint"><span className="sr-only">Bloque sin ejercicios</span></li>
                     )}
                     {block.exercises.map((ex, exIdx) => {
                       // Si el ejercicio se borró del catálogo se enseña marcado

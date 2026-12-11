@@ -1,7 +1,7 @@
 /* ── Constructor de sesiones (WorkoutBuilderView) ────────────────────
-   Pantalla completa (.wb__container): barra azul arriba, biblioteca fija a
-   la izquierda (~300 px) y datos + bloques a la derecha, cada columna con su
-   propio scroll. */
+   Pantalla completa (.wb__container): barra azul arriba, biblioteca a la
+   izquierda (ancho ajustable con el tirador, --lib-w, 260-520 px) y datos +
+   bloques a la derecha, cada columna con su propio scroll. */
 
 .bld { background: var(--bg-color); }
 
@@ -9,8 +9,32 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: var(--lib-w, 300px) 7px minmax(0, 1fr);
 }
+
+/* Tirador entre la biblioteca y los bloques: la línea gris es su centro */
+.bld__resizer {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  outline: none;
+}
+.bld__resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: var(--gray-200);
+  transition: background var(--transition), width var(--transition), left var(--transition);
+}
+.bld__resizer:hover::before,
+.bld__resizer:focus-visible::before,
+body.is-resizing .bld__resizer::before { left: 2px; width: 3px; background: var(--accent); }
+.bld__resizer:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+body.is-resizing { cursor: col-resize; user-select: none; }
 
 /* ── Biblioteca (izquierda) ── */
 .bld__lib {
@@ -20,7 +44,6 @@
   gap: 8px;
   padding: 12px 12px 0;
   background: var(--white);
-  border-right: 1px solid var(--gray-100);
 }
 .bld__lib-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bld__lib-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--gray-900); }
@@ -89,7 +112,6 @@
 }
 .bld__pill:hover { border-color: var(--gray-300); color: var(--gray-900); }
 .bld__pill--on, .bld__pill--on:hover { background: var(--accent); border-color: var(--accent); color: var(--white); }
-.bld__lib-hint { margin: 0; font-size: 0.75rem; color: var(--gray-500); line-height: 1.4; }
 .bld__lib-list {
   list-style: none;
   margin: 0 -12px;
@@ -107,7 +129,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 46px;
+  min-height: 46px;
   padding: 4px 6px 4px 4px;
   border: 1px solid var(--gray-100);
   border-radius: 8px;
@@ -131,7 +153,9 @@
   text-align: left;
   cursor: inherit;
 }
-.bld__lib-name { max-width: 100%; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El nombre se ve entero (en varias líneas si hace falta); lo que se
+   recorta, si no cabe, es la categoría de debajo. */
+.bld__lib-name { max-width: 100%; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--gray-900); white-space: normal; overflow-wrap: anywhere; }
 .bld__lib-detail { max-width: 100%; font-size: 11.5px; line-height: 15px; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bld__add {
   flex-shrink: 0;
@@ -354,7 +378,6 @@
   cursor: pointer;
 }
 .abm__btn:hover { background: var(--accent-soft); }
-.abm__hint { font-size: 0.75rem; color: var(--gray-500); }
 .abm__menu {
   position: absolute;
   z-index: 40;
@@ -530,13 +553,10 @@
 /* Ejercicios del bloque */
 .bld__exercises { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .bld__drop-hint {
-  padding: 12px;
-  border: 1px dashed var(--gray-300);
-  border-radius: 10px;
+  height: 34px;
+  border: 1px dashed var(--gray-200);
+  border-radius: 8px;
   background: var(--off-white);
-  text-align: center;
-  font-size: 0.8125rem;
-  color: var(--gray-500);
 }
 .bld__ex {
   padding: 5px 6px 5px 6px;
@@ -649,7 +669,8 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 }
 @media (max-width: 900px) {
   .bld__grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
-  .bld__lib { max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--gray-100); }
+  .bld__resizer { display: none; }
+  .bld__lib { max-height: 42vh; border-bottom: 1px solid var(--gray-100); }
   .bld__main { overflow: visible; padding: 16px 14px 48px; }
 }
 @media (max-width: 640px) {
@@ -660,6 +681,6 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bld__block, .bld__lib-card { transition: none; }
+  .bld__block, .bld__lib-card, .bld__resizer::before { transition: none; }
   .bld__overlay { transform: none; }
 }
