@@ -368,7 +368,7 @@ export default function ExerciseLibrary() {
           en varias líneas dentro de la misma tarjeta. */}
       <div className="el__finder" role="search">
         <div className="el__finder-search">
-          <Search className="el__finder-icon" size={20} strokeWidth={2.25} aria-hidden="true" />
+          <Search className="el__finder-icon" size={18} strokeWidth={2.25} aria-hidden="true" />
           <input
             type="text"
             className="el__finder-input"
