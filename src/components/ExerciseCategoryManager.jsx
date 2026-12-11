@@ -141,6 +141,29 @@ export default function ExerciseCategoryManager({ inline = false, onClose, onRef
     return matching.length > 0 ? { cat, subs: matching, matchedSubs: true } : null;
   }).filter(Boolean), [categories, subsByCat, query]);
 
+  // Número de columnas según el ancho real disponible (no el de la
+  // pantalla): 4 en la ventana grande, 2 en anchos medianos y 1 en el móvil.
+  const bodyRef = useRef(null);
+  const [columnCount, setColumnCount] = useState(4);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      setColumnCount(w >= 860 ? 4 : w >= 440 ? 2 : 1);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Reparto por filas en orden alfabético: 1.ª, 5.ª, 9.ª… en la columna 1;
+  // 2.ª, 6.ª… en la 2, etc.
+  const columns = useMemo(() => {
+    const cols = Array.from({ length: columnCount }, () => []);
+    visible.forEach((item, i) => cols[i % columnCount].push(item));
+    return cols;
+  }, [visible, columnCount]);
+
   const allExpanded = visible.length > 0 && visible.every(v => expanded.has(String(v.cat.id)));
 
   const toggle = (id) => {
@@ -259,6 +282,106 @@ export default function ExerciseCategoryManager({ inline = false, onClose, onRef
 
   const totalSubs = subcategories.length;
 
+  const renderCard = ({ cat, subs, matchedSubs }) => {
+    const key = String(cat.id);
+    const open = expanded.has(key) || matchedSubs;
+    const color = categoryColor(cat.id, categories);
+    const allSubsCount = (subsByCat.get(key) || []).length;
+
+    return (
+      <li key={cat.id} className={`ecm__card ${open ? 'ecm__card--open' : ''}`} style={{ '--cat-color': color }}>
+        {isEditing('cat', cat.id) ? (
+          <div className="ecm__card-head ecm__card-head--editing">
+            <span className="ecm__initial" aria-hidden="true">{(cat.name || '?').charAt(0).toUpperCase()}</span>
+            <InlineNameForm
+              initial={cat.name}
+              placeholder="Nombre de la categoría"
+              submitLabel="Guardar nombre"
+              onSubmit={(name) => renameCategory(cat, name)}
+              onCancel={() => setEditing(null)}
+            />
+          </div>
+        ) : (
+          <div className="ecm__card-head">
+            <button
+              type="button"
+              className="ecm__card-toggle"
+              onClick={() => toggle(cat.id)}
+              aria-expanded={open}
+              aria-controls={`ecm-subs-${key}`}
+            >
+              <span className="ecm__initial" aria-hidden="true">{(cat.name || '?').charAt(0).toUpperCase()}</span>
+              <span className="ecm__card-text">
+                <span className="ecm__card-name" title={cat.name}>{cat.name}</span>
+                <span className="ecm__card-meta">
+                  {allSubsCount} subcategoría{allSubsCount === 1 ? '' : 's'}
+                </span>
+              </span>
+              <ChevronDown className="ecm__chevron" size={16} strokeWidth={2.25} aria-hidden="true" />
+            </button>
+            <div className="ecm__card-actions">
+              <button type="button" className="ecm__icon-btn" onClick={() => setEditing({ type: 'cat', id: cat.id })} aria-label={`Renombrar ${cat.name}`} title="Renombrar">
+                <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button type="button" className="ecm__icon-btn ecm__icon-btn--danger" onClick={() => deleteCategory(cat)} aria-label={`Borrar ${cat.name}`} title="Borrar">
+                <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {open && (
+          <div id={`ecm-subs-${key}`} className="ecm__subs">
+            {subs.length === 0 && !isEditing('newSub', cat.id) && (
+              <p className="ecm__subs-empty">Sin subcategorías.</p>
+            )}
+            <ul className="ecm__sub-list" role="list">
+              {subs.map(sc => (
+                <li key={sc.id} className="ecm__sub">
+                  {isEditing('sub', sc.id) ? (
+                    <InlineNameForm
+                      initial={sc.name}
+                      placeholder="Nombre de la subcategoría"
+                      submitLabel="Guardar nombre"
+                      onSubmit={(name) => renameSubcategory(sc, name)}
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : (
+                    <>
+                      <span className="ecm__sub-name">{sc.name}</span>
+                      <span className="ecm__sub-actions">
+                        <button type="button" className="ecm__icon-btn ecm__icon-btn--sm" onClick={() => setEditing({ type: 'sub', id: sc.id })} aria-label={`Renombrar ${sc.name}`} title="Renombrar">
+                          <Pencil size={13} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                        <button type="button" className="ecm__icon-btn ecm__icon-btn--sm ecm__icon-btn--danger" onClick={() => deleteSubcategory(sc)} aria-label={`Borrar ${sc.name}`} title="Borrar">
+                          <Trash2 size={13} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {isEditing('newSub', cat.id) ? (
+              <InlineNameForm
+                placeholder="Nueva subcategoría"
+                submitLabel="Añadir subcategoría"
+                onSubmit={(name) => createSubcategory(cat, name)}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <button type="button" className="ecm__add-sub" onClick={() => setEditing({ type: 'newSub', id: cat.id })}>
+                <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+                Añadir subcategoría
+              </button>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+
   const content = (
     <>
       <div className="ecm__head">
@@ -302,7 +425,7 @@ export default function ExerciseCategoryManager({ inline = false, onClose, onRef
         </button>
       </div>
 
-      <div className="ecm__body">
+      <div className="ecm__body" ref={bodyRef}>
         {loading && <p className="ecm__state">Cargando categorías…</p>}
         {loadError && (
           <p className="ecm__state ecm__state--error">
@@ -311,123 +434,36 @@ export default function ExerciseCategoryManager({ inline = false, onClose, onRef
         )}
 
         {!loading && !loadError && (
-          <ul className="ecm__grid" role="list">
-            {editing?.type === 'newCat' && (
-              <li className="ecm__card ecm__card--new">
-                <InlineNameForm
-                  placeholder="Nombre de la categoría"
-                  submitLabel="Crear categoría"
-                  onSubmit={createCategory}
-                  onCancel={() => setEditing(null)}
-                />
+          <>
+          {editing?.type === 'newCat' && (
+            <div className="ecm__card ecm__card--new">
+              <InlineNameForm
+                placeholder="Nombre de la categoría"
+                submitLabel="Crear categoría"
+                onSubmit={createCategory}
+                onCancel={() => setEditing(null)}
+              />
+            </div>
+          )}
+          {/* Columnas independientes: cada una apila sus tarjetas, así que al
+              desplegar una solo bajan las de debajo en su misma columna. */}
+          <ul className="ecm__cols" role="list" style={{ '--ecm-cols': columnCount }}>
+
+            {columns.map((col, ci) => (
+              <li key={ci} className="ecm__col">
+                <ul className="ecm__col-list" role="list">
+                  {col.map(renderCard)}
+                </ul>
               </li>
-            )}
+            ))}
 
-            {visible.map(({ cat, subs, matchedSubs }) => {
-              const key = String(cat.id);
-              const open = expanded.has(key) || matchedSubs;
-              const color = categoryColor(cat.id, categories);
-              const allSubsCount = (subsByCat.get(key) || []).length;
-
-              return (
-                <li key={cat.id} className={`ecm__card ${open ? 'ecm__card--open' : ''}`} style={{ '--cat-color': color }}>
-                  {isEditing('cat', cat.id) ? (
-                    <div className="ecm__card-head ecm__card-head--editing">
-                      <span className="ecm__initial" aria-hidden="true">{(cat.name || '?').charAt(0).toUpperCase()}</span>
-                      <InlineNameForm
-                        initial={cat.name}
-                        placeholder="Nombre de la categoría"
-                        submitLabel="Guardar nombre"
-                        onSubmit={(name) => renameCategory(cat, name)}
-                        onCancel={() => setEditing(null)}
-                      />
-                    </div>
-                  ) : (
-                    <div className="ecm__card-head">
-                      <button
-                        type="button"
-                        className="ecm__card-toggle"
-                        onClick={() => toggle(cat.id)}
-                        aria-expanded={open}
-                        aria-controls={`ecm-subs-${key}`}
-                      >
-                        <span className="ecm__initial" aria-hidden="true">{(cat.name || '?').charAt(0).toUpperCase()}</span>
-                        <span className="ecm__card-text">
-                          <span className="ecm__card-name">{cat.name}</span>
-                          <span className="ecm__card-meta">
-                            {allSubsCount} subcategoría{allSubsCount === 1 ? '' : 's'}
-                          </span>
-                        </span>
-                        <ChevronDown className="ecm__chevron" size={16} strokeWidth={2.25} aria-hidden="true" />
-                      </button>
-                      <div className="ecm__card-actions">
-                        <button type="button" className="ecm__icon-btn" onClick={() => setEditing({ type: 'cat', id: cat.id })} aria-label={`Renombrar ${cat.name}`} title="Renombrar">
-                          <Pencil size={14} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                        <button type="button" className="ecm__icon-btn ecm__icon-btn--danger" onClick={() => deleteCategory(cat)} aria-label={`Borrar ${cat.name}`} title="Borrar">
-                          <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {open && (
-                    <div id={`ecm-subs-${key}`} className="ecm__subs">
-                      {subs.length === 0 && !isEditing('newSub', cat.id) && (
-                        <p className="ecm__subs-empty">Sin subcategorías.</p>
-                      )}
-                      <ul className="ecm__sub-list" role="list">
-                        {subs.map(sc => (
-                          <li key={sc.id} className="ecm__sub">
-                            {isEditing('sub', sc.id) ? (
-                              <InlineNameForm
-                                initial={sc.name}
-                                placeholder="Nombre de la subcategoría"
-                                submitLabel="Guardar nombre"
-                                onSubmit={(name) => renameSubcategory(sc, name)}
-                                onCancel={() => setEditing(null)}
-                              />
-                            ) : (
-                              <>
-                                <span className="ecm__sub-name">{sc.name}</span>
-                                <span className="ecm__sub-actions">
-                                  <button type="button" className="ecm__icon-btn ecm__icon-btn--sm" onClick={() => setEditing({ type: 'sub', id: sc.id })} aria-label={`Renombrar ${sc.name}`} title="Renombrar">
-                                    <Pencil size={13} strokeWidth={2} aria-hidden="true" />
-                                  </button>
-                                  <button type="button" className="ecm__icon-btn ecm__icon-btn--sm ecm__icon-btn--danger" onClick={() => deleteSubcategory(sc)} aria-label={`Borrar ${sc.name}`} title="Borrar">
-                                    <Trash2 size={13} strokeWidth={2} aria-hidden="true" />
-                                  </button>
-                                </span>
-                              </>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      {isEditing('newSub', cat.id) ? (
-                        <InlineNameForm
-                          placeholder="Nueva subcategoría"
-                          submitLabel="Añadir subcategoría"
-                          onSubmit={(name) => createSubcategory(cat, name)}
-                          onCancel={() => setEditing(null)}
-                        />
-                      ) : (
-                        <button type="button" className="ecm__add-sub" onClick={() => setEditing({ type: 'newSub', id: cat.id })}>
-                          <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-                          Añadir subcategoría
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-
-            {visible.length === 0 && editing?.type !== 'newCat' && (
-              <li className="ecm__state">
-                {query ? `Nada coincide con "${search.trim()}".` : 'Aún no hay categorías. Crea la primera con "Nueva categoría".'}
-              </li>
-            )}
           </ul>
+          {visible.length === 0 && editing?.type !== 'newCat' && (
+            <p className="ecm__state">
+              {query ? `Nada coincide con "${search.trim()}".` : 'Aún no hay categorías. Crea la primera con "Nueva categoría".'}
+            </p>
+          )}
+          </>
         )}
       </div>
     </>

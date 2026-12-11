@@ -147,18 +147,26 @@
   max-height: none;
 }
 
-.ecm__grid {
+.ecm__cols {
   list-style: none;
   display: grid;
-  /* 4 columnas en la ventana de 1160 px; menos donde no caben (Ajustes,
-     tablet, móvil), según el ancho real disponible y no el de la pantalla. */
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  /* Columnas independientes (número calculado en el componente según el
+     ancho): todas del mismo ancho, y cada una apila sus tarjetas. */
+  grid-template-columns: repeat(var(--ecm-cols, 4), minmax(0, 1fr));
   gap: 10px;
   align-items: start;
 }
 
+.ecm__col { list-style: none; min-width: 0; }
+
+.ecm__col-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 @media (max-width: 520px) {
-  .ecm__grid { grid-template-columns: 1fr; }
   .ecm__toolbar, .ecm__body { padding-left: 14px; padding-right: 14px; }
   .ecm__head { padding-left: 16px; }
   .ecm__btn { flex: 1 1 auto; justify-content: center; }
@@ -182,6 +190,7 @@
 }
 
 .ecm__card--new {
+  margin-bottom: 10px;
   padding: 10px;
   border-style: dashed;
   border-color: var(--accent);
@@ -192,17 +201,20 @@
   align-items: center;
   gap: 2px;
   padding-right: 6px;
-  min-height: 56px;
+  /* Misma altura de cabecera en todas las tarjetas, sea cual sea el nombre
+     (hasta dos líneas). */
+  height: 64px;
 }
 
 .ecm__card-head--editing {
   gap: 8px;
-  padding: 8px 10px;
+  padding: 0 10px;
 }
 
 .ecm__card-toggle {
   flex: 1;
   min-width: 0;
+  height: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -249,10 +261,17 @@
   font-size: 0.9rem;
   line-height: 1.25;
   color: var(--gray-900);
+  /* Dos líneas como máximo; si no cabe, "…" (el nombre entero en el title). */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
 .ecm__card-meta {
+  white-space: nowrap;
   font-size: 0.75rem;
   color: var(--gray-500);
 }
