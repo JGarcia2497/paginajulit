@@ -113,6 +113,7 @@ function DragPreview({ info, blocks, exerciseById }) {
     const type = getBlockType(block.type);
     return (
       <div className="bld__overlay bld__overlay--block" style={blockToneVars(block.type)}>
+        <span className="block-bar" aria-hidden="true" />
         <strong className="bld__overlay-name">{block.name || type.label}</strong>
         <span className="bld__overlay-meta">{block.exercises.length} ejercicio{block.exercises.length === 1 ? '' : 's'}</span>
       </div>
@@ -833,6 +834,7 @@ export default function WorkoutBuilderView({
                     <span className="bld__grip" title="Arrastra la tarjeta para moverla" aria-hidden="true">
                       <GripVertical size={16} strokeWidth={2} />
                     </span>
+                    <span className="block-bar" aria-hidden="true" />
                     <input
                       type="text"
                       className="bld__block-name"

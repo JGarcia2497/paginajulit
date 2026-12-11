@@ -115,8 +115,10 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   Los tipos de bloque (Preparación, Fuerza · circuito...) están en
   `src/utils/blockTypes.js`; para añadir uno, se añade ahí (con su `tone`,
   `nameBase` y `numbering` para el nombre automático "Prep 1", "Bloque 2"...).
-  El tipo no se muestra como etiqueta: el bloque se ve con su nombre en el
-  color del tipo (`blockToneVars`). Cada bloque
+  El tipo no se muestra como etiqueta: el bloque es una tarjeta blanca con
+  el nombre en gris oscuro y una barrita vertical del color del tipo
+  (`.block-bar` + `blockToneVars`, color `tone.bar`); el PDF hace lo mismo.
+  Las repeticiones de un bloque se llaman siempre "series". Cada bloque
   guarda `type` y `description`, que se copian al `plannedSnapshot` de la
   asignación (portal y PDF los leen de ahí).
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,

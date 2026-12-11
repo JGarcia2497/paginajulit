@@ -1061,3 +1061,15 @@ textarea.el__input {
   white-space: nowrap;
   border: 0;
 }
+
+/* Barrita vertical de 4×18 px con el color del tipo de bloque, junto a su
+   nombre (constructor, vista previa y portal). El color llega en --type-bar
+   (blockToneVars de src/utils/blockTypes.js). */
+.block-bar {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--type-bar, var(--gray-400));
+}

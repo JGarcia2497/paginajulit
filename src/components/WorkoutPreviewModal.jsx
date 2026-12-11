@@ -131,11 +131,14 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
               // fondo suave (el tipo no se muestra como etiqueta).
               return (
                 <div key={block.id || bi} className="wpv__block" style={blockToneVars(block.type)}>
+                  {/* Barrita del color del tipo · nombre en gris oscuro · "· 3 series"
+                      y la descripción a la derecha, en gris claro. */}
                   <div className="wpv__block-head">
+                    <span className="block-bar" aria-hidden="true" />
                     <span className="wpv__block-name">{block.name || 'Bloque'}</span>
-                    <span className="wpv__block-rounds">{roundsText(block)}</span>
+                    <span className="wpv__block-rounds">· {roundsText(block)}</span>
+                    {block.description && <span className="wpv__block-desc">{block.description}</span>}
                   </div>
-                  {block.description && <p className="wpv__block-desc">{block.description}</p>}
                   {(block.exercises || []).map((ex, ei) => {
                     const exUid = ex.id || `${block.id}-${ei}`;
                     exerciseCounter += 1;

@@ -20,6 +20,7 @@ const GRAY_300 = hex('#D1D5DB');
 const GRAY_400 = hex('#9CA3AF');
 const GRAY_500 = hex('#6B7280');
 const GRAY_600 = hex('#4B5563');
+const GRAY_800 = hex('#1F2937');
 const GRAY_900 = hex('#111827');
 const WHITE = [255, 255, 255];
 const NOTES_TEXT = hex('#92400E'); // ámbar oscuro: las notas del entrenador
@@ -27,7 +28,7 @@ const NOTES_TEXT = hex('#92400E'); // ámbar oscuro: las notas del entrenador
 const MX = 12;              // margen lateral
 const TOP = 10;             // margen superior
 const FOOTER_H = 14;        // reservado para el pie
-const BLOCK_GAP = 4;        // separación entre bloques
+const BLOCK_GAP = 6;        // separación entre bloques (sin contorno)
 const HEAD_H = 7.5;         // cabecera de cada bloque
 const COLS_H = 5;           // fila con los nombres de columna
 const THUMB_W = 11.6;       // miniatura ~44×28 px
@@ -198,62 +199,58 @@ function drawPlay(doc, cx, cy, url) {
   doc.link(cx - 1.8, cy - 1.8, 3.6, 3.6, { url });
 }
 
-/* Cabecera del bloque (nombre en el color de su tipo, descripción y píldora
-   de series) + fila de columnas. Devuelve la y siguiente. */
+/* Cabecera del bloque, discreta: barrita vertical del color del tipo,
+   nombre en gris oscuro, "· 3 series" en gris y la descripción a la derecha
+   en gris claro; debajo una línea gris fina. Luego, la fila de columnas.
+   Devuelve la y siguiente. */
 function drawBlockHead(doc, x, y, w, block, tone, cols, continued) {
-  const fg = hex(tone.fg), bg = hex(tone.bg), border = hex(tone.border);
-  // Fondo suave del tono: esquinas de arriba redondeadas como la tarjeta
-  doc.setFillColor(...bg);
-  doc.roundedRect(x, y, w, HEAD_H, 2, 2, 'F');
-  doc.rect(x, y + 2, w, HEAD_H - 2, 'F');
-  doc.setDrawColor(...border);
-  doc.setLineWidth(0.25);
-  doc.line(x, y + HEAD_H, x + w, y + HEAD_H);
+  // Barrita de 4×18 px (≈1,1×4,8 mm)
+  doc.setFillColor(...hex(tone.bar || tone.fg));
+  doc.roundedRect(x + 1, y + 1.35, 1.1, 4.8, 0.5, 0.5, 'F');
 
-  // Píldora "3 series"
-  const pill = roundsText(block);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.3);
-  const pillW = doc.getTextWidth(pill) + 5;
-  const px = x + w - pillW - 3;
-  doc.setFillColor(...WHITE);
-  doc.setDrawColor(...border);
-  doc.roundedRect(px, y + 1.6, pillW, 4.4, 2.2, 2.2, 'FD');
-  doc.setTextColor(...fg);
-  doc.text(pill, px + pillW / 2, y + 4.65, { align: 'center' });
-
-  // Nombre + descripción en una línea
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.3);
-  doc.setTextColor(...fg);
+  doc.setTextColor(...GRAY_800);
   const name = (block.name || 'Bloque') + (continued ? ' (continuación)' : '');
-  const nameTxt = fitText(doc, name, w * 0.45);
-  doc.text(nameTxt, x + 3, y + 5.1);
+  const nameTxt = fitText(doc, name, w * 0.4);
+  const nx = x + 4;
+  doc.text(nameTxt, nx, y + 5.1);
+  let cx = nx + doc.getTextWidth(nameTxt);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.3);
+  doc.setTextColor(...GRAY_500);
+  const rounds = ` · ${roundsText(block)}`;
+  doc.text(rounds, cx, y + 5.1);
+  cx += doc.getTextWidth(rounds);
+
   const desc = (block.description || '').replace(/\s+/g, ' ').trim();
   if (desc && !continued) {
-    const dx = x + 3 + doc.getTextWidth(nameTxt) + 3;
-    doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
-    doc.setTextColor(...GRAY_600);
-    doc.text(fitText(doc, desc, px - dx - 3), dx, y + 5.05);
+    doc.setTextColor(...GRAY_400);
+    doc.text(fitText(doc, desc, x + w - cx - 6), x + w - 1, y + 5.05, { align: 'right' });
   }
+
+  doc.setDrawColor(...GRAY_200);
+  doc.setLineWidth(0.2);
+  doc.line(x, y + HEAD_H, x + w, y + HEAD_H);
 
   // Columnas
   y += HEAD_H;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6);
   doc.setTextColor(...GRAY_500);
-  let cx = x + 1;
+  cx = x - 1;
   [['EJERCICIO', cols.exercise], ['REPS', cols.reps], ['INTENSIDAD', cols.intensity], ['DESCANSO', cols.rest], ['NOTAS', cols.notes]]
     .forEach(([label, cw]) => { doc.text(label, cx + 2, y + 3.4); cx += cw; });
   doc.setDrawColor(...GRAY_200);
   doc.setLineWidth(0.15);
-  doc.line(x + 2, y + COLS_H, x + w - 2, y + COLS_H);
+  doc.line(x, y + COLS_H, x + w, y + COLS_H);
   return y + COLS_H;
 }
 
 function drawRow(doc, x, y, w, { ex, info, m }, cols, isLast) {
-  let cx = x + 1;
+  let cx = x - 1;
   const top = y + ROW_PAD;
   const textY = top + 2.6;
 
@@ -311,16 +308,9 @@ function drawRow(doc, x, y, w, { ex, info, m }, cols, isLast) {
   if (!isLast) {
     doc.setDrawColor(...GRAY_100);
     doc.setLineWidth(0.15);
-    doc.line(x + 2, y, x + w - 2, y);
+    doc.line(x, y, x + w, y);
   }
   return y;
-}
-
-// Borde redondeado de la tarjeta del bloque (se dibuja al final, encima)
-function drawCardBorder(doc, x, y, w, h, tone) {
-  doc.setDrawColor(...hex(tone.border));
-  doc.setLineWidth(0.35);
-  doc.roundedRect(x, y, w, h, 2, 2, 'S');
 }
 
 /* Bloque completo. Si no cabe en lo que queda de página pero sí en una
@@ -339,7 +329,6 @@ function drawBlock(doc, y, block, exercisesById) {
     y = TOP;
   }
 
-  let cardTop = y;
   y = drawBlockHead(doc, x, y, w, block, tone, cols, false);
 
   if (rows.length === 0) {
@@ -352,17 +341,14 @@ function drawBlock(doc, y, block, exercisesById) {
 
   rows.forEach((row, i) => {
     if (y + row.m.height + 1.5 > bottom) {
-      drawCardBorder(doc, x, cardTop, w, y - cardTop + 1.5, tone);
       doc.addPage();
-      cardTop = TOP;
       y = drawBlockHead(doc, x, TOP, w, block, tone, cols, true);
     }
     y = drawRow(doc, x, y, w, row, cols, i === rows.length - 1);
   });
 
-  y += 1.5;
-  drawCardBorder(doc, x, cardTop, w, y - cardTop, tone);
-  return y + BLOCK_GAP;
+  // Sin contorno: los bloques se separan por espacio
+  return y + 1.5 + BLOCK_GAP;
 }
 
 /* Pie de página: entrenador · fecha de generación · número de página */

@@ -69,7 +69,7 @@ export default function AddBlockMenu({ onAdd, targetName, className = '' }) {
               className="abm__item"
               onClick={() => choose(t)}
             >
-              <span className="abm__swatch" style={{ background: t.tone.bg, borderColor: t.tone.border }} aria-hidden="true" />
+              <span className="abm__swatch" style={{ background: t.tone.bar }} aria-hidden="true" />
               <span className="abm__text">
                 <span className="abm__label">{t.label}</span>
                 <span className="abm__desc">{t.description}</span>

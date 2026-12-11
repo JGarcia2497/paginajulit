@@ -400,13 +400,16 @@ function WorkoutLoggerModal({
               const snapBlock = assignment.plannedSnapshot?.blocks?.find(bl => bl.id === b.blockId);
               return (
                 <div key={b.blockId} className="cp__logger-block-card" style={blockToneVars(snapBlock?.type)}>
+                  {/* Barrita del color del tipo · nombre · "· 3 series" y la
+                      descripción a la derecha (debajo si no cabe). */}
                   <div className="cp__logger-block-title">
-                    <span>{snapBlock?.name || `Bloque ${bIdx + 1}`}</span>
-                    <span>{roundsText(snapBlock)}</span>
+                    <span className="block-bar" aria-hidden="true" />
+                    <span className="cp__logger-block-name">{snapBlock?.name || `Bloque ${bIdx + 1}`}</span>
+                    <span className="cp__logger-block-rounds">· {roundsText(snapBlock)}</span>
+                    {snapBlock?.description && (
+                      <span className="cp__logger-block-desc">{snapBlock.description}</span>
+                    )}
                   </div>
-                  {snapBlock?.description && (
-                    <p className="cp__logger-block-desc">{snapBlock.description}</p>
-                  )}
 
                   {b.exercises.map((ex, exIdx) => {
                     const exUid = ex.id || `${b.blockId}-${exIdx}`;

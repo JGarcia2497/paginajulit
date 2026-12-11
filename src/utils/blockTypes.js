@@ -4,9 +4,11 @@
    color del bloque, el portal y el PDF lo leen de aquí.
    - roundsLabel: cómo se llaman las repeticiones del bloque entero
      (siempre "Series", sea del tipo que sea).
-   - tone: colores del bloque: el nombre va en `fg` sobre el fondo suave
-     `bg` (contraste AA) y el borde en `border`. Así se distingue el tipo
-     sin mostrar su etiqueta: el tipo solo se ve al elegirlo.
+   - tone: colores del tipo. Al ver un bloque (constructor, vista previa,
+     portal y PDF) solo se usa `bar`: la barrita vertical de color junto al
+     nombre, que va en gris oscuro sobre tarjeta blanca. `fg`/`bg`/`border`
+     se usan en el menú de añadir bloque. El tipo como texto solo se ve al
+     elegirlo.
    - nameBase + numbering: nombre automático del bloque nuevo ("Prep 1",
      "Bloque 2"...). Los tipos con el mismo `numbering` comparten la
      numeración (los dos de fuerza cuentan juntos como "Bloque N"). */
@@ -20,7 +22,7 @@ export const BLOCK_TYPES = [
     numbering: 'prep',
     defaultRounds: 1,
     roundsLabel: 'Series',
-    tone: { fg: '#065F46', bg: '#ECFDF5', border: '#A7F3D0' },
+    tone: { fg: '#065F46', bg: '#ECFDF5', border: '#A7F3D0', bar: '#10B981' },
   },
   {
     id: 'strength_circuit',
@@ -31,7 +33,7 @@ export const BLOCK_TYPES = [
     numbering: 'fuerza',
     defaultRounds: 3,
     roundsLabel: 'Series',
-    tone: { fg: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE' },
+    tone: { fg: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE', bar: '#6366F1' },
   },
   {
     id: 'strength_single',
@@ -42,7 +44,7 @@ export const BLOCK_TYPES = [
     numbering: 'fuerza',
     defaultRounds: 4,
     roundsLabel: 'Series',
-    tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA' },
+    tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA', bar: '#F97316' },
   },
   {
     id: 'free',
@@ -53,7 +55,7 @@ export const BLOCK_TYPES = [
     numbering: 'libre',
     defaultRounds: 1,
     roundsLabel: 'Series',
-    tone: { fg: '#374151', bg: '#F3F4F6', border: '#E5E7EB' },
+    tone: { fg: '#374151', bg: '#F3F4F6', border: '#E5E7EB', bar: '#9CA3AF' },
   },
 ];
 
@@ -80,11 +82,11 @@ export function roundsText(block) {
   return `${n} ${n === 1 ? 'serie' : 'series'}`;
 }
 
-/* Estilo de un bloque según su tipo, como variables CSS (--type-fg, --type-bg,
-   --type-border) para la cabecera y el borde del bloque. */
+/* Colores del tipo de un bloque como variables CSS (--type-bar para la
+   barrita junto al nombre; --type-fg/bg/border por si hacen falta). */
 export function blockToneVars(typeId) {
   const { tone } = getBlockType(typeId);
-  return { '--type-fg': tone.fg, '--type-bg': tone.bg, '--type-border': tone.border };
+  return { '--type-fg': tone.fg, '--type-bg': tone.bg, '--type-border': tone.border, '--type-bar': tone.bar };
 }
 
 const escapeRe = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

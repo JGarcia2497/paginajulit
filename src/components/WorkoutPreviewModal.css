@@ -50,30 +50,32 @@
 .wpv__block {
   display: flex;
   flex-direction: column;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
-/* Barra del bloque, como separador claro entre bloques: índigo claro de
-   la web (el mismo de la opción activa del menú). */
+/* Cabecera discreta: barrita del color del tipo, nombre en gris oscuro,
+   "· 3 series" en gris y la descripción a la derecha en gris claro. */
 .wpv__block-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  background: var(--type-bg, var(--accent-soft));
-  color: var(--type-fg, var(--accent-text));
-  border: 1px solid var(--type-border, transparent);
-  border-radius: var(--radius-sm);
-  padding: 8px 14px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  margin-bottom: 2px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--gray-100);
 }
-
-.wpv__block-rounds {
-  background: var(--white);
-  color: var(--type-fg, var(--accent-text));
-  border-radius: 999px;
-  padding: 2px 10px;
-  font-size: 0.72rem;
+.wpv__block-name { font-size: 0.875rem; font-weight: 700; color: var(--gray-800); }
+.wpv__block-rounds { font-size: 0.8125rem; font-weight: 500; color: var(--gray-600); white-space: nowrap; }
+.wpv__block-desc {
+  flex: 1 1 200px;
+  min-width: 0;
+  text-align: right;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--gray-500); /* gris claro con contraste AA */
+  white-space: pre-line;
 }
 
 .wpv__exercise {
@@ -200,17 +202,8 @@
   }
 }
 
-/* Tipo y descripción del bloque */
-.wpv__block-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-.wpv__block-desc {
-  margin: 0;
-  padding: 8px 14px;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  color: var(--gray-600);
-  white-space: pre-line;
-}
-
 .wpv__modal .el__modal-actions .el__btn { display: inline-flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .wpv__chevron { transition: none; } }
+@media (max-width: 480px) {
+  .wpv__block-desc { flex-basis: 100%; text-align: left; }
+}
