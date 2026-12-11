@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { X, Play, Check, Search, Upload, Image as ImageIcon } from 'lucide-react';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, sortByName } from '../utils/exerciseCatalog';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { categoryColor } from '../utils/categoryColors';
+import { extractYouTubeId, getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
+import './ExerciseFormModal.css';
 
 function formFromExercise(ex) {
   return {
@@ -62,15 +66,6 @@ export default function ExerciseFormModal({
         : [...f.categoryIds, id]
     }));
     setFormError('');
-  };
-
-  const toggleSubcategory = (id) => {
-    setForm(f => ({
-      ...f,
-      subcategoryIds: f.subcategoryIds.includes(id)
-        ? f.subcategoryIds.filter(s => s !== id)
-        : [...f.subcategoryIds, id]
-    }));
   };
 
   // Subcategorías de cualquiera de las categorías marcadas
@@ -191,144 +186,231 @@ export default function ExerciseFormModal({
     }
   };
 
+  // ── Selección de categorías y subcategorías ──
+  // Marcar una subcategoría marca también su categoría.
+  const toggleSubcategoryPill = (sc) => {
+    const id = String(sc.id);
+    const catId = String(sc.categoryId);
+    setForm(f => {
+      const selected = f.subcategoryIds.includes(id);
+      return {
+        ...f,
+        subcategoryIds: selected ? f.subcategoryIds.filter(x => x !== id) : [...f.subcategoryIds, id],
+        categoryIds: !selected && catId && !f.categoryIds.includes(catId) ? [...f.categoryIds, catId] : f.categoryIds
+      };
+    });
+    setFormError('');
+  };
+
+  const [catSearch, setCatSearch] = useState('');
+  const q = catSearch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const matches = (name) => (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q);
+  const catalogGroups = categories.map(cat => {
+    const subs = subcategories.filter(sc => String(sc.categoryId) === String(cat.id));
+    if (!q || matches(cat.name)) return { cat, subs };
+    const hits = subs.filter(sc => matches(sc.name));
+    return hits.length ? { cat, subs: hits } : null;
+  }).filter(Boolean);
+
+  const nCats = form.categoryIds.length;
+  const nSubs = form.subcategoryIds.length;
+  const videoId = extractYouTubeId(form.videoUrl.trim());
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  useEffect(() => { setPreviewPlaying(false); }, [videoId]);
+
+  // Escape cierra (con el mismo aviso de cambios sin guardar).
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') handleCloseRef.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const nameError = formError && !form.name.trim() ? formError : '';
+  const catError = formError && form.name.trim() ? formError : '';
+
   return (
-    <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(handleClose)}>
-      <div className="el__modal modal--wide" onClick={e => e.stopPropagation()}>
-        <div className="el__modal-header">
-          <h2 className="el__modal-title">{editingEx ? 'Editar Ejercicio' : 'Registrar Nuevo Ejercicio'}</h2>
-          <button className="el__modal-close" onClick={handleClose} aria-label="Cerrar modal">✕</button>
-        </div>
-
-        <form className="el__modal-form" onSubmit={handleSubmit} noValidate>
-          {/* Nombre */}
-          <div className="el__field">
-            <label htmlFor="ex-name" className="el__label">Nombre del Ejercicio *</label>
-            <input
-              id="ex-name"
-              type="text"
-              className={`el__input ${formError ? 'el__input--error' : ''}`}
-              placeholder="ej. Press Militar Mancuernas"
-              value={form.name}
-              onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFormError(''); }}
-              required
-              autoFocus
-            />
-            {formError && <p className="el__field-error">{formError}</p>}
+    <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-labelledby="exf-kicker" {...overlayCloseProps(handleClose)}>
+      <div className="el__modal modal--wide exf" onClick={e => e.stopPropagation()}>
+        <form className="exf__form" onSubmit={handleSubmit} noValidate>
+          {/* Cabecera compacta: "Nuevo ejercicio" pequeño y el nombre en la
+              misma franja. */}
+          <div className="exf__head">
+            <div className="exf__head-main">
+              <span id="exf-kicker" className="exf__kicker">{editingEx ? 'Editar ejercicio' : 'Nuevo ejercicio'}</span>
+              <input
+                id="ex-name"
+                type="text"
+                className={`exf__name ${nameError ? 'exf__name--error' : ''}`}
+                placeholder="Nombre del ejercicio, p. ej. Press militar con mancuernas"
+                aria-label="Nombre del ejercicio"
+                aria-invalid={!!nameError}
+                aria-describedby={nameError ? 'exf-name-error' : undefined}
+                value={form.name}
+                onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFormError(''); }}
+                required
+                autoFocus
+              />
+              {nameError && <p id="exf-name-error" className="exf__error">{nameError}</p>}
+            </div>
+            <button type="button" className="el__modal-close" onClick={handleClose} aria-label="Cerrar">
+              <X size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
 
-          {/* Categoría y Subcategoría: varias de cada, marcando casillas en
-              vez de un desplegable de un solo valor. */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div className="el__field">
-              <label className="el__label">Categorías *</label>
-              <div className="el__checkbox-list">
-                {categories.length === 0 && (
-                  <p className="el__checkbox-list-empty">No hay categorías creadas.</p>
+          <div className="exf__body">
+            {/* Izquierda: vídeo con vista previa, descripción y foto */}
+            <div className="exf__col">
+              <div className="el__field">
+                <label htmlFor="ex-video" className="el__label">Vídeo de YouTube</label>
+                <input
+                  id="ex-video"
+                  type="url"
+                  className="el__input exf__input"
+                  placeholder="https://www.youtube.com/watch?v=…"
+                  value={form.videoUrl}
+                  onChange={e => setForm(f => ({ ...f, videoUrl: e.target.value }))}
+                />
+                {form.videoUrl.trim() && !videoId && (
+                  <p className="exf__hint exf__hint--warn">No parece un enlace de YouTube: no se podrá ver el vídeo.</p>
                 )}
-                {categories.map(c => (
-                  <label key={c.id} className="el__checkbox-item">
-                    <input
-                      type="checkbox"
-                      checked={form.categoryIds.includes(String(c.id))}
-                      onChange={() => toggleCategory(String(c.id))}
-                    />
-                    {c.name}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div className="el__field">
-              <label className="el__label">Subcategorías</label>
-              <div className="el__checkbox-list">
-                {form.categoryIds.length === 0 ? (
-                  <p className="el__checkbox-list-empty">Elige antes una categoría.</p>
-                ) : filteredSubcategories.length === 0 ? (
-                  <p className="el__checkbox-list-empty">Sin subcategorías para lo elegido.</p>
-                ) : (
-                  filteredSubcategories.map(s => (
-                    <label key={s.id} className="el__checkbox-item">
-                      <input
-                        type="checkbox"
-                        checked={form.subcategoryIds.includes(String(s.id))}
-                        onChange={() => toggleSubcategory(String(s.id))}
+                {videoId && (
+                  <div className={`exf__video ${isYouTubeShorts(form.videoUrl) ? 'exf__video--vertical' : ''}`}>
+                    {previewPlaying ? (
+                      <iframe
+                        src={getYouTubeEmbedUrl(form.videoUrl.trim(), { autoplay: true })}
+                        title="Vista previa del vídeo"
+                        frameBorder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
                       />
-                      {s.name}
-                    </label>
-                  ))
+                    ) : (
+                      <button type="button" className="exf__video-thumb" onClick={() => setPreviewPlaying(true)} aria-label="Ver la vista previa del vídeo">
+                        <img src={getYouTubeThumbnail(form.videoUrl.trim())} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+                        <span className="exf__video-play" aria-hidden="true"><Play size={20} strokeWidth={2.5} fill="currentColor" /></span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-            </div>
-          </div>
 
-          {/* Descripción */}
-          <div className="el__field">
-            <label htmlFor="ex-desc" className="el__label">Descripción</label>
-            <textarea
-              id="ex-desc"
-              className="el__input el__input--textarea"
-              placeholder="Escribe una breve descripción del ejercicio y su enfoque principal..."
-              rows="3"
-              value={form.description}
-              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-            />
-          </div>
-
-          {/* Instrucciones Técnicas */}
-          <div className="el__field">
-            <label htmlFor="ex-tech" className="el__label">Instrucciones Técnicas / Ejecución</label>
-            <textarea
-              id="ex-tech"
-              className="el__input el__input--textarea"
-              placeholder="Indica el agarre, postura de columna, rango de movimiento y tempo sugerido..."
-              rows="3"
-              value={form.technicalInstructions}
-              onChange={e => setForm(f => ({ ...f, technicalInstructions: e.target.value }))}
-            />
-          </div>
-
-          {/* Enlace Video YouTube */}
-          <div className="el__field">
-            <label htmlFor="ex-video" className="el__label">URL de Vídeo (YouTube)</label>
-            <input
-              id="ex-video"
-              type="url"
-              className="el__input"
-              placeholder="https://www.youtube.com/watch?v=..."
-              value={form.videoUrl}
-              onChange={e => setForm(f => ({ ...f, videoUrl: e.target.value }))}
-            />
-          </div>
-
-          {/* Foto de Ejercicio */}
-          <div className="el__field">
-            <label htmlFor="ex-photo" className="el__label">Foto del Ejercicio</label>
-            <input
-              id="ex-photo"
-              type="file"
-              accept="image/*"
-              className="el__input el__input--file"
-              onChange={handleImageChange}
-            />
-            {form.image && (
-              <div className="el__img-preview-wrap">
-                <img src={form.image} className="el__img-preview" alt="Vista previa de ejercicio" />
-                <button
-                  type="button"
-                  className="el__img-preview-remove"
-                  onClick={() => setForm(f => ({ ...f, image: '' }))}
-                >
-                  Eliminar foto
-                </button>
+              <div className="el__field">
+                <label htmlFor="ex-desc" className="el__label">Descripción</label>
+                <textarea
+                  id="ex-desc"
+                  className="el__input exf__input"
+                  placeholder="Breve descripción del ejercicio y su objetivo…"
+                  rows="3"
+                  value={form.description}
+                  onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                />
               </div>
-            )}
+
+              <div className="el__field">
+                <label htmlFor="ex-tech" className="el__label">Instrucciones técnicas</label>
+                <textarea
+                  id="ex-tech"
+                  className="el__input exf__input"
+                  placeholder="Agarre, postura, rango de movimiento, tempo…"
+                  rows="2"
+                  value={form.technicalInstructions}
+                  onChange={e => setForm(f => ({ ...f, technicalInstructions: e.target.value }))}
+                />
+              </div>
+
+              <div className="el__field">
+                <span className="el__label">Foto</span>
+                <div className="exf__photo">
+                  {form.image ? (
+                    <img src={form.image} className="exf__photo-img" alt="Vista previa de la foto del ejercicio" />
+                  ) : (
+                    <span className="exf__photo-empty" aria-hidden="true"><ImageIcon size={22} strokeWidth={1.75} /></span>
+                  )}
+                  <div className="exf__photo-actions">
+                    <label className="exf__photo-btn">
+                      <Upload size={15} strokeWidth={2} aria-hidden="true" />
+                      {form.image ? 'Cambiar foto' : 'Subir foto'}
+                      <input id="ex-photo" type="file" accept="image/*" className="exf__file" onChange={handleImageChange} />
+                    </label>
+                    {form.image && (
+                      <button type="button" className="exf__photo-remove" onClick={() => setForm(f => ({ ...f, image: '' }))}>
+                        Quitar
+                      </button>
+                    )}
+                    <span className="exf__hint">JPG o PNG, hasta 4 MB.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Derecha: tarjeta alta con todas las categorías y subcategorías */}
+            <section className={`exf__cats ${catError ? 'exf__cats--error' : ''}`} aria-labelledby="exf-cats-title">
+              <div className="exf__cats-head">
+                <h3 id="exf-cats-title" className="exf__cats-title">Categorías *</h3>
+                <span className={`exf__counter ${nCats + nSubs > 0 ? 'exf__counter--on' : ''}`} aria-live="polite">
+                  {nCats + nSubs === 0
+                    ? 'Ninguna elegida'
+                    : `${nCats} categoría${nCats === 1 ? '' : 's'} · ${nSubs} subcategoría${nSubs === 1 ? '' : 's'}`}
+                </span>
+              </div>
+              {categories.length > 8 && (
+                <div className="exf__cats-search">
+                  <Search size={15} strokeWidth={2.25} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={catSearch}
+                    onChange={e => setCatSearch(e.target.value)}
+                    placeholder="Filtrar categorías…"
+                    aria-label="Filtrar categorías y subcategorías"
+                  />
+                </div>
+              )}
+              {catError && <p className="exf__error exf__error--cats">{catError}</p>}
+
+              <div className="exf__cats-list">
+                {!catalogsLoaded && <p className="exf__hint">Cargando categorías…</p>}
+                {catalogsLoaded && categories.length === 0 && (
+                  <p className="exf__hint">No hay categorías creadas. Créalas con el botón "Categorías" de Ejercicios.</p>
+                )}
+                {catalogsLoaded && categories.length > 0 && catalogGroups.length === 0 && (
+                  <p className="exf__hint">Nada coincide con "{catSearch.trim()}".</p>
+                )}
+                {catalogGroups.map(({ cat, subs }) => {
+                  const id = String(cat.id);
+                  const on = form.categoryIds.includes(id);
+                  return (
+                    <div key={cat.id} className={`exf__group ${on ? 'exf__group--on' : ''}`} style={{ '--cat-color': categoryColor(cat.id, categories) }}>
+                      <button type="button" className={`exf__pill exf__pill--cat ${on ? 'exf__pill--on' : ''}`} aria-pressed={on} onClick={() => toggleCategory(id)}>
+                        <span className="exf__dot" aria-hidden="true" />
+                        {cat.name}
+                      </button>
+                      {subs.length > 0 && (
+                        <div className="exf__subs">
+                          {subs.map(sc => {
+                            const sOn = form.subcategoryIds.includes(String(sc.id));
+                            return (
+                              <button key={sc.id} type="button" className={`exf__pill exf__pill--sub ${sOn ? 'exf__pill--on' : ''}`} aria-pressed={sOn} onClick={() => toggleSubcategoryPill(sc)}>
+                                {sOn && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+                                {sc.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </div>
 
-          <div className="el__modal-actions">
+          <div className="el__modal-actions exf__actions">
             <button type="button" className="el__btn el__btn--ghost" onClick={handleClose}>
               Cancelar
             </button>
             <button type="submit" className="el__btn el__btn--primary">
-              {editingEx ? 'Guardar Cambios' : 'Registrar Ejercicio'}
+              {editingEx ? 'Guardar cambios' : 'Crear ejercicio'}
             </button>
           </div>
         </form>
