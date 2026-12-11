@@ -7,6 +7,9 @@ import { createFocusTrap } from '../utils/focusTrap';
 import { getStatusColor, getStatusIcon, getStatusLabel } from './CalendarGrid';
 import { formatDate } from '../utils/dateUtils';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { toast } from '../utils/toast';
+import { useAuth } from '../contexts/AuthProvider';
+import { FileDown } from 'lucide-react';
 
 export default function AssignmentDetailModal({
   event,
@@ -15,6 +18,24 @@ export default function AssignmentDetailModal({
   readOnly = false
 }) {
   const modalRef = useRef(null);
+  const { userProfile } = useAuth();
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  // PDF de la sesión asignada: con el deportista y la fecha rellenos.
+  const handleDownloadPdf = async () => {
+    setPdfBusy(true);
+    try {
+      const assignment = await firestoreService.getDocument('workout_assignments', String(event.assignmentId));
+      if (!assignment) throw new Error('No se encontró esta sesión.');
+      const { downloadWorkoutAssignmentPdf } = await import('../utils/workoutPdf');
+      await downloadWorkoutAssignmentPdf(assignment, { clientName: event.clientName, coachName: userProfile?.fullName });
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message || 'No se pudo generar el PDF.');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   // Resultado de la sesión (RPE, RIR, comentario, molestia, revisión), si
   // el deportista ya la ha empezado o terminado.
   const [result, setResult] = useState(null);
@@ -166,6 +187,12 @@ export default function AssignmentDetailModal({
         </div>
 
         <div className="el__modal-footer" style={{ padding: '16px 20px', borderTop: '1px solid var(--gray-200)', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+          {isWorkout && event.assignmentId && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={handleDownloadPdf} disabled={pdfBusy} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginRight: 'auto' }}>
+              <FileDown size={15} strokeWidth={2} aria-hidden="true" />
+              {pdfBusy ? 'Generando…' : 'Descargar PDF'}
+            </button>
+          )}
           <button className="el__btn el__btn--ghost" onClick={onClose}>
             Cerrar
           </button>

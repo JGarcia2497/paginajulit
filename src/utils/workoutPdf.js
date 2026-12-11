@@ -4,333 +4,383 @@ import { formatDate } from './dateUtils';
 import { extractYouTubeId } from './youtubeHelpers';
 import { getBlockType, roundsText, formatIntensity } from './blockTypes';
 
-// Paleta calcada de las variables de la app (--accent, grises, ámbar de las
-// notas) para que el PDF no desentone del resto de la interfaz.
-const ACCENT = [79, 70, 229];
-const ACCENT_LIGHT = [238, 242, 255];
-const ACCENT_DARK = [55, 48, 163];
-const GRAY_900 = [17, 24, 39];
-const GRAY_500 = [107, 114, 128];
-const GRAY_400 = [156, 163, 175];
-const GRAY_300 = [209, 213, 219];
-const BORDER = [229, 231, 235];
-const NOTES_BG = [255, 251, 235];
-const NOTES_BORDER = [245, 158, 11];
-const NOTES_TEXT = [75, 85, 99];
+/* PDF de una sesión: tabla compacta con miniaturas, con el mismo aspecto
+   que la web. Colores calcados de src/index.css (--accent, --accent-soft,
+   --accent-text, --gray-*) y de los tonos de cada tipo de bloque
+   (blockTypes.js). Unidades en mm, A4 vertical. */
+const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const ACCENT = hex('#4F46E5');
+const ACCENT_SOFT = hex('#EEF2FF');
+const ACCENT_BORDER = hex('#E0E7FF');
+const ACCENT_TEXT = hex('#3730A3');
+const GRAY_50 = hex('#F9FAFB');
+const GRAY_100 = hex('#F3F4F6');
+const GRAY_200 = hex('#DEE2E6');
+const GRAY_300 = hex('#D1D5DB');
+const GRAY_400 = hex('#9CA3AF');
+const GRAY_500 = hex('#6B7280');
+const GRAY_600 = hex('#4B5563');
+const GRAY_900 = hex('#111827');
+const WHITE = [255, 255, 255];
+const NOTES_TEXT = hex('#92400E'); // ámbar oscuro: las notas del entrenador
 
-const PAGE_MARGIN_X = 15;
-// Columnas al estilo Harbiz: imagen, nombre, repeticiones, descanso y notas.
-const COL_WIDTHS = { image: 26, exercise: 48, reps: 28, rest: 18 };
-const IMAGE_H = 17;
+const MX = 12;              // margen lateral
+const TOP = 10;             // margen superior
+const FOOTER_H = 14;        // reservado para el pie
+const BLOCK_GAP = 4;        // separación entre bloques
+const HEAD_H = 7.5;         // cabecera de cada bloque
+const COLS_H = 5;           // fila con los nombres de columna
+const THUMB_W = 11.6;       // miniatura ~44×28 px
+const THUMB_H = 7.4;
+const ROW_PAD = 1.6;
+const LINE = 3.3;           // alto de línea del texto de la tabla
 
-function formatObjetivo(ex) {
+function pageW(doc) { return doc.internal.pageSize.getWidth(); }
+function pageH(doc) { return doc.internal.pageSize.getHeight(); }
+function usableW(doc) { return pageW(doc) - MX * 2; }
+
+// Anchos de columna: Ejercicio · Reps · Intensidad · Descanso · Notas
+function columns(doc) {
+  const w = usableW(doc) - 2; // 1 mm de aire a cada lado dentro de la tarjeta
+  const exercise = 66, reps = 26, intensity = 20, rest = 17;
+  return { exercise, reps, intensity, rest, notes: w - exercise - reps - intensity - rest };
+}
+
+function formatReps(ex) {
   const reps = (ex.plannedReps ?? '').toString().trim();
   const repsPart = /^\d+$/.test(reps) ? `${reps} reps` : (reps || '—');
   const hasLoad = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '';
   return hasLoad ? `${repsPart} @ ${ex.loadValue} kg` : repsPart;
 }
 
-function formatDescanso(ex) {
+function formatRest(ex) {
   return ex.restSeconds ? `${ex.restSeconds} s` : '—';
 }
 
-// Encabezado + franja de marca. Se repite igual en cada PDF generado.
-function drawBrandHeader(doc, { coachName }) {
-  const pageWidth = doc.internal.pageSize.getWidth();
-  let y = 16;
+// Texto recortado con "…" para que quepa en una línea de `maxW` mm.
+function fitText(doc, text, maxW) {
+  const str = String(text || '');
+  if (doc.getTextWidth(str) <= maxW) return str;
+  let lo = 0, hi = str.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (doc.getTextWidth(str.slice(0, mid).trimEnd() + '…') <= maxW) lo = mid; else hi = mid - 1;
+  }
+  return str.slice(0, lo).trimEnd() + '…';
+}
 
-  doc.setFillColor(...ACCENT);
-  doc.roundedRect(PAGE_MARGIN_X, y - 5.5, 8, 8, 2, 2, 'F');
+/* ── Cabecera: tarjeta azul suave con logo, título, descripción y a la
+   derecha Deportista · Fecha · Duración ── */
+function drawHeader(doc, snap, { clientName, scheduledAt }) {
+  const x = MX, y = TOP, w = usableW(doc);
+  const rightW = 56;
+  const leftW = w - rightW - 12;
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text('J', PAGE_MARGIN_X + 4, y - 1.1, { align: 'center' });
-
-  doc.setFontSize(11.5);
-  doc.setTextColor(...ACCENT);
-  doc.text('Julit', PAGE_MARGIN_X + 11, y - 1.1);
-
+  doc.setFontSize(15);
+  const titleLines = doc.splitTextToSize(snap.name || 'Entrenamiento', leftW).slice(0, 2);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(...GRAY_400);
-  const genLine = `Generado el ${formatDate(new Date())}`;
-  if (coachName) {
-    doc.text(genLine, pageWidth - PAGE_MARGIN_X, y - 3, { align: 'right' });
-    doc.text(`Entrenador: ${coachName}`, pageWidth - PAGE_MARGIN_X, y + 1, { align: 'right' });
-  } else {
-    doc.text(genLine, pageWidth - PAGE_MARGIN_X, y - 1, { align: 'right' });
+  doc.setFontSize(8.5);
+  const desc = (snap.description || '').trim();
+  const descLines = desc ? doc.splitTextToSize(desc, leftW).slice(0, 3) : [];
+
+  const leftH = 9 + titleLines.length * 6 + (descLines.length ? descLines.length * 3.6 + 1 : 0) + 3;
+  const h = Math.max(leftH, 26);
+
+  doc.setFillColor(...ACCENT_SOFT);
+  doc.setDrawColor(...ACCENT_BORDER);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x, y, w, h, 3, 3, 'FD');
+
+  // Logo
+  doc.setFillColor(...ACCENT);
+  doc.roundedRect(x + 5, y + 4, 5.5, 5.5, 1.4, 1.4, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...WHITE);
+  doc.text('J', x + 7.75, y + 7.7, { align: 'center' });
+  doc.setFontSize(9);
+  doc.setTextColor(...ACCENT);
+  doc.text('Julit', x + 12.5, y + 7.9);
+
+  // Título y descripción
+  let ty = y + 15.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.setTextColor(...ACCENT_TEXT);
+  titleLines.forEach((line, i) => doc.text(line, x + 5, ty + i * 6));
+  ty += (titleLines.length - 1) * 6 + 5;
+  if (descLines.length) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...GRAY_600);
+    descLines.forEach((line, i) => doc.text(line, x + 5, ty + i * 3.6));
   }
 
-  y += 7;
-  doc.setDrawColor(...ACCENT);
-  doc.setLineWidth(0.7);
-  doc.line(PAGE_MARGIN_X, y, pageWidth - PAGE_MARGIN_X, y);
-  return y + 8;
-}
-
-function drawMetaRow(doc, y, cards) {
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const usable = pageWidth - PAGE_MARGIN_X * 2;
-  const gap = 4;
-  const cardW = (usable - gap * (cards.length - 1)) / cards.length;
-  const cardH = 13;
-
-  cards.forEach((card, i) => {
-    const x = PAGE_MARGIN_X + i * (cardW + gap);
-    doc.setFillColor(249, 250, 251);
-    doc.setDrawColor(...BORDER);
-    doc.setLineWidth(0.2);
-    doc.roundedRect(x, y, cardW, cardH, 1.5, 1.5, 'FD');
-
+  // Datos a la derecha
+  const items = [
+    ['Deportista', clientName || '—'],
+    ['Fecha', scheduledAt ? formatDate(scheduledAt) : '—'],
+    ['Duración', `${snap.estimatedDurationMinutes || 60} min`],
+  ];
+  const rx = x + w - 5;
+  const lx = x + w - rightW;
+  doc.setDrawColor(...ACCENT_BORDER);
+  doc.line(lx - 3, y + 4, lx - 3, y + h - 4);
+  const rowH = 6;
+  let ry = y + (h - items.length * rowH) / 2 + 4;
+  items.forEach(([label, value]) => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.3);
-    doc.setTextColor(...GRAY_400);
-    doc.text(card.label.toUpperCase(), x + 3, y + 4.5);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.8);
+    doc.setTextColor(...GRAY_500);
+    doc.text(label.toUpperCase(), lx, ry);
+    doc.setFontSize(8.5);
     doc.setTextColor(...GRAY_900);
-    const valueLines = doc.splitTextToSize(card.value, cardW - 6);
-    doc.text(valueLines.slice(0, 2), x + 3, y + 9);
+    doc.text(fitText(doc, value, rightW - 22), rx, ry, { align: 'right' });
+    ry += rowH;
   });
 
-  return y + cardH + 9;
+  return y + h + 5;
 }
 
-// Devuelve las líneas ya envueltas para el nombre del ejercicio y para las
-// notas, y con ellas la altura real que necesita la fila (como mínimo la de
-// la imagen).
-function measureRow(doc, ex, info) {
+/* ── Medidas de un ejercicio (para saber la altura de cada fila) ── */
+function measureRow(doc, ex, info, cols) {
+  const name = ex.exerciseName || info?.name || 'Ejercicio';
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  const iconSpace = info?.videoUrl ? 5 : 0;
-  const exName = ex.exerciseName || info?.name || 'Ejercicio';
-  const nameLines = doc.splitTextToSize(exName, COL_WIDTHS.exercise - 4 - iconSpace);
+  doc.setFontSize(8.3);
+  const nameW = cols.exercise - THUMB_W - 5 - (info?.videoUrl ? 4 : 0);
+  const nameLines = doc.splitTextToSize(name, nameW).slice(0, 2);
 
-  const hasNotes = !!(ex.instructions && ex.instructions.trim());
+  const notes = (ex.instructions || '').trim();
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  const notesWidth = notesColWidth(doc) - 6;
-  const notesLines = hasNotes
-    ? doc.splitTextToSize(ex.instructions.trim(), notesWidth)
-    : [];
+  doc.setFontSize(7.6);
+  const notesLines = notes ? doc.splitTextToSize(notes, cols.notes - 4) : [];
 
-  const exerciseHeight = 4 + nameLines.length * 3.6 + 2.5;
-  const notesHeight = hasNotes
-    ? 4 + notesLines.length * 3.4 + 2.5
-    : 9;
+  doc.setFontSize(7.8);
+  const repsLines = doc.splitTextToSize(formatReps(ex), cols.reps - 3).slice(0, 2);
 
-  return {
-    nameLines,
-    notesLines,
-    hasNotes,
-    height: Math.max(exerciseHeight, notesHeight, IMAGE_H + 3)
-  };
+  const textLines = Math.max(nameLines.length, notesLines.length, repsLines.length, 1);
+  const height = Math.max(THUMB_H, textLines * LINE + 0.6) + ROW_PAD * 2;
+  return { name, nameLines, notesLines, repsLines, height };
 }
 
-function notesColWidth(doc) {
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const usable = pageWidth - PAGE_MARGIN_X * 2;
-  return usable - COL_WIDTHS.image - COL_WIDTHS.exercise - COL_WIDTHS.reps - COL_WIDTHS.rest;
+function measureBlock(doc, block, exercisesById, cols) {
+  const rows = (block.exercises || []).map(ex => {
+    const info = exercisesById.get(String(ex.exerciseId));
+    return { ex, info, m: measureRow(doc, ex, info, cols) };
+  });
+  const rowsH = rows.reduce((n, r) => n + r.m.height, 0);
+  const emptyH = rows.length === 0 ? 7 : 0;
+  return { rows, height: HEAD_H + COLS_H + rowsH + emptyH + 1.5 };
 }
 
-// Imagen del ejercicio encajada (sin deformar) en su hueco, sobre un fondo
-// gris claro. Si no hay imagen o no se puede dibujar, queda el hueco vacío.
-function drawExerciseImage(doc, x, y, imageData) {
-  const w = COL_WIDTHS.image - 3;
-  const h = IMAGE_H;
-  doc.setFillColor(243, 244, 246);
-  doc.roundedRect(x, y, w, h, 1.2, 1.2, 'F');
+function drawImage(doc, x, y, imageData) {
+  doc.setFillColor(...GRAY_100);
+  doc.roundedRect(x, y, THUMB_W, THUMB_H, 0.8, 0.8, 'F');
   if (!imageData) return;
   try {
     const props = doc.getImageProperties(imageData);
-    const scale = Math.min(w / props.width, h / props.height);
+    const scale = Math.min(THUMB_W / props.width, THUMB_H / props.height);
     const iw = props.width * scale;
     const ih = props.height * scale;
-    doc.addImage(imageData, props.fileType || 'JPEG', x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+    doc.addImage(imageData, props.fileType || 'JPEG', x + (THUMB_W - iw) / 2, y + (THUMB_H - ih) / 2, iw, ih);
   } catch (err) {
     console.warn('No se pudo dibujar la imagen del ejercicio en el PDF:', err);
   }
 }
 
-function drawBlock(doc, y, block, exercisesById) {
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const usable = pageWidth - PAGE_MARGIN_X * 2;
-
-  // Cabecera del bloque no cabe suelta al final de una página: si hay menos
-  // de ~30mm libres antes del pie, se pasa a la siguiente.
-  if (y > pageHeight - 40) {
-    doc.addPage();
-    y = 16;
-  }
-
-  doc.setFillColor(...ACCENT_LIGHT);
-  doc.rect(PAGE_MARGIN_X, y, usable, 8, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(...ACCENT_DARK);
-  doc.text(block.name || 'Ejercicios', PAGE_MARGIN_X + 3, y + 5.3);
-
-  const roundsLabel = roundsText(block);
-  doc.setFontSize(8);
-  const roundsW = doc.getTextWidth(roundsLabel) + 6;
-  doc.setFillColor(255, 255, 255);
-  doc.roundedRect(pageWidth - PAGE_MARGIN_X - roundsW - 2, y + 1.6, roundsW, 4.8, 2.4, 2.4, 'F');
-  doc.setTextColor(...ACCENT);
-  doc.text(roundsLabel, pageWidth - PAGE_MARGIN_X - roundsW / 2 - 2, y + 4.9, { align: 'center' });
-
-  y += 8;
-
-  // Tipo y descripción del bloque (la que también ve el deportista)
-  const typeLabel = block.type ? getBlockType(block.type).label.toUpperCase() : '';
-  const desc = (block.description || '').trim();
-  if (typeLabel || desc) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    doc.setTextColor(...GRAY_400);
-    let dy = y + 4;
-    if (typeLabel) {
-      doc.text(typeLabel, PAGE_MARGIN_X + 3, dy);
-      dy += 3.6;
-    }
-    if (desc) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(...GRAY_500);
-      const lines = doc.splitTextToSize(desc, usable - 6);
-      doc.text(lines, PAGE_MARGIN_X + 3, dy + 0.6);
-      dy += lines.length * 3.7;
-    }
-    y = dy + 1.5;
-  }
-
-  const exercises = block.exercises || [];
-  const rows = exercises.map(ex => {
-    const info = exercisesById.get(String(ex.exerciseId));
-    return { ex, info, measure: measureRow(doc, ex, info) };
-  });
-
-  // Cabecera de columnas de la tabla de ejercicios
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...BORDER);
-  doc.setLineWidth(0.2);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
-  doc.setTextColor(...GRAY_400);
-  const headerH = 6;
-  let hx = PAGE_MARGIN_X;
-  const labels = [
-    ['', COL_WIDTHS.image],
-    ['EJERCICIO', COL_WIDTHS.exercise],
-    ['REPETICIONES', COL_WIDTHS.reps],
-    ['DESCANSO', COL_WIDTHS.rest],
-    ['NOTAS DEL ENTRENADOR', notesColWidth(doc)]
-  ];
-  labels.forEach(([label, w]) => {
-    if (label) doc.text(label, hx + 2, y + 4);
-    hx += w;
-  });
-  doc.line(PAGE_MARGIN_X, y + headerH, pageWidth - PAGE_MARGIN_X, y + headerH);
-  y += headerH + 2;
-
-  rows.forEach(({ ex, info, measure }) => {
-    if (y + measure.height > pageHeight - 22) {
-      doc.addPage();
-      y = 16;
-    }
-
-    let cx = PAGE_MARGIN_X;
-
-    // Imagen
-    drawExerciseImage(doc, cx, y, info?.imageData);
-    cx += COL_WIDTHS.image;
-
-    // Ejercicio: nombre en negrita + botón de vídeo (enlace)
-    const ey = y + 4;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(...GRAY_900);
-    measure.nameLines.forEach((line, i) => {
-      doc.text(line, cx + 2, ey + i * 3.6);
-    });
-    if (info?.videoUrl) {
-      const iconX = cx + 2 + doc.getTextWidth(measure.nameLines[0]) + 2;
-      const iconY = ey - 1.6;
-      doc.setFillColor(...ACCENT);
-      doc.circle(iconX + 1.4, iconY, 1.6, 'F');
-      doc.setFillColor(255, 255, 255);
-      doc.triangle(iconX + 0.7, iconY - 0.9, iconX + 0.7, iconY + 0.9, iconX + 2.1, iconY, 'F');
-      doc.link(iconX - 1, iconY - 1.6, 5.2, 3.2, { url: info.videoUrl });
-    }
-    cx += COL_WIDTHS.exercise;
-
-    // Repeticiones (con la carga detrás si la hay: "10 reps @ 20")
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(...GRAY_900);
-    doc.text(formatObjetivo(ex), cx + 2, y + 5.5);
-    // Intensidad objetivo (RPE / RIR) debajo, si la hay
-    const intensity = formatIntensity(ex);
-    if (intensity) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(...ACCENT_DARK);
-      doc.text(intensity, cx + 2, y + 9.6);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-    }
-    cx += COL_WIDTHS.reps;
-
-    // Descanso
-    doc.setTextColor(...GRAY_500);
-    doc.text(formatDescanso(ex), cx + 2, y + 5.5);
-    cx += COL_WIDTHS.rest;
-
-    // Notas del entrenador
-    const nw = notesColWidth(doc);
-    if (measure.hasNotes) {
-      const boxH = measure.height - 3;
-      doc.setFillColor(...NOTES_BG);
-      doc.rect(cx + 2, y, nw - 4, boxH, 'F');
-      doc.setFillColor(...NOTES_BORDER);
-      doc.rect(cx + 2, y, 0.8, boxH, 'F');
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(...NOTES_TEXT);
-      measure.notesLines.forEach((line, i) => {
-        doc.text(line, cx + 4.5, y + 4.2 + i * 3.4);
-      });
-    } else {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(...GRAY_300);
-      doc.text('Sin notas', cx + 2, y + 5.5);
-    }
-
-    y += measure.height;
-    doc.setDrawColor(243, 244, 246);
-    doc.setLineWidth(0.15);
-    doc.line(PAGE_MARGIN_X, y, pageWidth - PAGE_MARGIN_X, y);
-    y += 1.5;
-  });
-
-  return y + 6;
+// Botón ▶ (círculo índigo con triángulo blanco), enlazado al vídeo
+function drawPlay(doc, cx, cy, url) {
+  doc.setFillColor(...ACCENT);
+  doc.circle(cx, cy, 1.5, 'F');
+  doc.setFillColor(...WHITE);
+  doc.triangle(cx - 0.55, cy - 0.85, cx - 0.55, cy + 0.85, cx + 0.85, cy, 'F');
+  doc.link(cx - 1.8, cy - 1.8, 3.6, 3.6, { url });
 }
 
-function drawFooters(doc) {
-  const pageCount = doc.getNumberOfPages();
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.setDrawColor(...BORDER);
-    doc.setLineWidth(0.2);
-    doc.line(PAGE_MARGIN_X, pageHeight - 14, pageWidth - PAGE_MARGIN_X, pageHeight - 14);
+/* Cabecera del bloque (nombre en el color de su tipo, descripción y píldora
+   de vueltas/series) + fila de columnas. Devuelve la y siguiente. */
+function drawBlockHead(doc, x, y, w, block, tone, cols, continued) {
+  const fg = hex(tone.fg), bg = hex(tone.bg), border = hex(tone.border);
+  // Fondo suave del tono: esquinas de arriba redondeadas como la tarjeta
+  doc.setFillColor(...bg);
+  doc.roundedRect(x, y, w, HEAD_H, 2, 2, 'F');
+  doc.rect(x, y + 2, w, HEAD_H - 2, 'F');
+  doc.setDrawColor(...border);
+  doc.setLineWidth(0.25);
+  doc.line(x, y + HEAD_H, x + w, y + HEAD_H);
+
+  // Píldora "3 series"
+  const pill = roundsText(block);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.3);
+  const pillW = doc.getTextWidth(pill) + 5;
+  const px = x + w - pillW - 3;
+  doc.setFillColor(...WHITE);
+  doc.setDrawColor(...border);
+  doc.roundedRect(px, y + 1.6, pillW, 4.4, 2.2, 2.2, 'FD');
+  doc.setTextColor(...fg);
+  doc.text(pill, px + pillW / 2, y + 4.65, { align: 'center' });
+
+  // Nombre + descripción en una línea
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.3);
+  doc.setTextColor(...fg);
+  const name = (block.name || 'Bloque') + (continued ? ' (continuación)' : '');
+  const nameTxt = fitText(doc, name, w * 0.45);
+  doc.text(nameTxt, x + 3, y + 5.1);
+  const desc = (block.description || '').replace(/\s+/g, ' ').trim();
+  if (desc && !continued) {
+    const dx = x + 3 + doc.getTextWidth(nameTxt) + 3;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
+    doc.setTextColor(...GRAY_600);
+    doc.text(fitText(doc, desc, px - dx - 3), dx, y + 5.05);
+  }
+
+  // Columnas
+  y += HEAD_H;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6);
+  doc.setTextColor(...GRAY_500);
+  let cx = x + 1;
+  [['EJERCICIO', cols.exercise], ['REPS', cols.reps], ['INTENSIDAD', cols.intensity], ['DESCANSO', cols.rest], ['NOTAS', cols.notes]]
+    .forEach(([label, cw]) => { doc.text(label, cx + 2, y + 3.4); cx += cw; });
+  doc.setDrawColor(...GRAY_200);
+  doc.setLineWidth(0.15);
+  doc.line(x + 2, y + COLS_H, x + w - 2, y + COLS_H);
+  return y + COLS_H;
+}
+
+function drawRow(doc, x, y, w, { ex, info, m }, cols, isLast) {
+  let cx = x + 1;
+  const top = y + ROW_PAD;
+  const textY = top + 2.6;
+
+  // Ejercicio: miniatura, nombre (enlazado al vídeo) y ▶
+  drawImage(doc, cx + 2, top, info?.imageData);
+  const nx = cx + 2 + THUMB_W + 2.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.3);
+  doc.setTextColor(...GRAY_900);
+  m.nameLines.forEach((line, i) => doc.text(line, nx, textY + i * LINE));
+  if (info?.videoUrl) {
+    const lastW = doc.getTextWidth(m.nameLines[m.nameLines.length - 1] || '');
+    const longest = Math.max(...m.nameLines.map(l => doc.getTextWidth(l)));
+    doc.link(nx, top, longest, m.nameLines.length * LINE + 1, { url: info.videoUrl });
+    drawPlay(doc, nx + lastW + 2.6, textY + (m.nameLines.length - 1) * LINE - 1.1, info.videoUrl);
+  }
+  cx += cols.exercise;
+
+  // Reps (con la carga)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  doc.setTextColor(...GRAY_900);
+  m.repsLines.forEach((line, i) => doc.text(line, cx + 2, textY + i * LINE));
+  cx += cols.reps;
+
+  // Intensidad (RPE / RIR)
+  const intensity = formatIntensity(ex);
+  if (intensity) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...ACCENT_TEXT);
+    doc.text(intensity, cx + 2, textY);
+  } else {
+    doc.setTextColor(...GRAY_300);
+    doc.text('—', cx + 2, textY);
+  }
+  cx += cols.intensity;
+
+  // Descanso
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(...GRAY_600);
+  doc.text(formatRest(ex), cx + 2, textY);
+  cx += cols.rest;
+
+  // Notas (ámbar oscuro) o "—"
+  doc.setFontSize(7.6);
+  if (m.notesLines.length) {
+    doc.setTextColor(...NOTES_TEXT);
+    m.notesLines.forEach((line, i) => doc.text(line, cx + 2, textY + i * LINE));
+  } else {
+    doc.setTextColor(...GRAY_300);
+    doc.text('—', cx + 2, textY);
+  }
+
+  y += m.height;
+  if (!isLast) {
+    doc.setDrawColor(...GRAY_100);
+    doc.setLineWidth(0.15);
+    doc.line(x + 2, y, x + w - 2, y);
+  }
+  return y;
+}
+
+// Borde redondeado de la tarjeta del bloque (se dibuja al final, encima)
+function drawCardBorder(doc, x, y, w, h, tone) {
+  doc.setDrawColor(...hex(tone.border));
+  doc.setLineWidth(0.35);
+  doc.roundedRect(x, y, w, h, 2, 2, 'S');
+}
+
+/* Bloque completo. Si no cabe en lo que queda de página pero sí en una
+   página nueva, empieza en la siguiente (nunca se parte un bloque que quepa
+   entero). Si ni así cabe, se parte entre filas y sigue con su cabecera. */
+function drawBlock(doc, y, block, exercisesById) {
+  const x = MX, w = usableW(doc);
+  const cols = columns(doc);
+  const tone = getBlockType(block.type).tone;
+  const { rows, height } = measureBlock(doc, block, exercisesById, cols);
+  const bottom = pageH(doc) - FOOTER_H;
+  const fresh = bottom - TOP;
+
+  if (y + height > bottom && height <= fresh) {
+    doc.addPage();
+    y = TOP;
+  }
+
+  let cardTop = y;
+  y = drawBlockHead(doc, x, y, w, block, tone, cols, false);
+
+  if (rows.length === 0) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.6);
     doc.setTextColor(...GRAY_400);
-    doc.text(String(i), pageWidth / 2, pageHeight - 9.5, { align: 'center' });
+    doc.text('Sin ejercicios', x + 3, y + 4.5);
+    y += 7;
+  }
+
+  rows.forEach((row, i) => {
+    if (y + row.m.height + 1.5 > bottom) {
+      drawCardBorder(doc, x, cardTop, w, y - cardTop + 1.5, tone);
+      doc.addPage();
+      cardTop = TOP;
+      y = drawBlockHead(doc, x, TOP, w, block, tone, cols, true);
+    }
+    y = drawRow(doc, x, y, w, row, cols, i === rows.length - 1);
+  });
+
+  y += 1.5;
+  drawCardBorder(doc, x, cardTop, w, y - cardTop, tone);
+  return y + BLOCK_GAP;
+}
+
+/* Pie de página: entrenador · fecha de generación · número de página */
+function drawFooters(doc, coachName) {
+  const n = doc.getNumberOfPages();
+  const generated = `Generado el ${formatDate(new Date())}`;
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    const fy = pageH(doc) - 7;
+    doc.setDrawColor(...GRAY_200);
+    doc.setLineWidth(0.2);
+    doc.line(MX, fy - 4, pageW(doc) - MX, fy - 4);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.3);
+    doc.setTextColor(...GRAY_500);
+    doc.text(coachName ? `Entrenador: ${coachName}` : 'Julit', MX, fy);
+    doc.text(generated, pageW(doc) / 2, fy, { align: 'center' });
+    doc.text(`Página ${i} de ${n}`, pageW(doc) - MX, fy, { align: 'right' });
   }
 }
 
@@ -342,47 +392,17 @@ function slugify(name) {
 
 /**
  * Construye el documento PDF en memoria (sin tocar red ni disco) a partir
- * del plannedSnapshot de una asignación ya resuelto con el catálogo de
- * ejercicios. Separado de downloadWorkoutAssignmentPdf para poder probar el
- * dibujado con datos de ejemplo sin necesidad de sesión ni Firestore.
+ * del plannedSnapshot de una asignación (o de una plantilla) ya resuelto con
+ * el catálogo de ejercicios. Separado de las funciones de descarga para
+ * poder probar el dibujado con datos de ejemplo.
  */
 export function buildWorkoutPdfDoc(snap, { clientName, coachName, scheduledAt } = {}, exercisesById = new Map()) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-
-  let y = drawBrandHeader(doc, { coachName });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17);
-  doc.setTextColor(...GRAY_900);
-  const titleLines = doc.splitTextToSize(snap.name || 'Entrenamiento', doc.internal.pageSize.getWidth() - PAGE_MARGIN_X * 2);
-  doc.text(titleLines, PAGE_MARGIN_X, y);
-  y += titleLines.length * 6.5;
-
-  if (snap.description && snap.description.trim()) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...GRAY_500);
-    const descLines = doc.splitTextToSize(snap.description.trim(), doc.internal.pageSize.getWidth() - PAGE_MARGIN_X * 2 - 40);
-    doc.text(descLines, PAGE_MARGIN_X, y);
-    y += descLines.length * 4.2 + 4;
-  } else {
-    y += 3;
-  }
-
-  const blockCount = (snap.blocks || []).length;
-  const totalExercises = (snap.blocks || []).reduce((n, b) => n + (b.exercises?.length || 0), 0);
-  y = drawMetaRow(doc, y, [
-    { label: 'Deportista', value: clientName || '—' },
-    { label: 'Fecha programada', value: scheduledAt ? formatDate(scheduledAt) : '—' },
-    { label: 'Duración estimada', value: `${snap.estimatedDurationMinutes || 60} minutos` },
-    { label: 'Bloques', value: `${blockCount} bloque${blockCount === 1 ? '' : 's'} · ${totalExercises} ejercicio${totalExercises === 1 ? '' : 's'}` }
-  ]);
-
+  let y = drawHeader(doc, snap, { clientName, scheduledAt });
   (snap.blocks || []).forEach(block => {
     y = drawBlock(doc, y, block, exercisesById);
   });
-
-  drawFooters(doc);
+  drawFooters(doc, coachName);
   return doc;
 }
 
