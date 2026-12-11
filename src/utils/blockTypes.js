@@ -2,7 +2,8 @@
    Para añadir uno nuevo (p. ej. los de cardio de la fase 8) basta con
    añadirlo a esta lista: el menú "+ Añadir bloque debajo", la etiqueta de
    color del bloque, el portal y el PDF lo leen de aquí.
-   - roundsLabel: cómo se llaman las repeticiones del bloque entero.
+   - roundsLabel: cómo se llaman las repeticiones del bloque entero
+     (siempre "Series", sea del tipo que sea).
    - tone: colores del bloque: el nombre va en `fg` sobre el fondo suave
      `bg` (contraste AA) y el borde en `border`. Así se distingue el tipo
      sin mostrar su etiqueta: el tipo solo se ve al elegirlo.
@@ -18,18 +19,18 @@ export const BLOCK_TYPES = [
     nameBase: 'Prep',
     numbering: 'prep',
     defaultRounds: 1,
-    roundsLabel: 'Vueltas',
+    roundsLabel: 'Series',
     tone: { fg: '#065F46', bg: '#ECFDF5', border: '#A7F3D0' },
   },
   {
     id: 'strength_circuit',
     label: 'Fuerza · circuito',
-    description: '2-3 ejercicios con vueltas',
+    description: '2-3 ejercicios encadenados, por series',
     defaultName: 'Circuito de fuerza',
     nameBase: 'Bloque',
     numbering: 'fuerza',
     defaultRounds: 3,
-    roundsLabel: 'Vueltas',
+    roundsLabel: 'Series',
     tone: { fg: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE' },
   },
   {
@@ -72,12 +73,11 @@ export function formatIntensity(ex) {
   return `${type === 'rir' ? 'RIR' : 'RPE'} ${String(value).replace('.', ',')}`;
 }
 
-/* "3 series", "1 vuelta"... según el tipo de bloque. */
+/* "3 series", "1 serie": las repeticiones del bloque entero se llaman
+   siempre series, sea del tipo que sea. */
 export function roundsText(block) {
   const n = Number(block?.rounds) || 1;
-  const plural = getBlockType(block?.type).roundsLabel.toLowerCase(); // "series" | "vueltas"
-  const singular = plural === 'vueltas' ? 'vuelta' : 'serie';
-  return `${n} ${n === 1 ? singular : plural}`;
+  return `${n} ${n === 1 ? 'serie' : 'series'}`;
 }
 
 /* Estilo de un bloque según su tipo, como variables CSS (--type-fg, --type-bg,

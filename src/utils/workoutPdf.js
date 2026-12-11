@@ -199,7 +199,7 @@ function drawPlay(doc, cx, cy, url) {
 }
 
 /* Cabecera del bloque (nombre en el color de su tipo, descripción y píldora
-   de vueltas/series) + fila de columnas. Devuelve la y siguiente. */
+   de series) + fila de columnas. Devuelve la y siguiente. */
 function drawBlockHead(doc, x, y, w, block, tone, cols, continued) {
   const fg = hex(tone.fg), bg = hex(tone.bg), border = hex(tone.border);
   // Fondo suave del tono: esquinas de arriba redondeadas como la tarjeta
