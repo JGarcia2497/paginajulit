@@ -11,7 +11,6 @@ function formFromExercise(ex) {
     subcategoryIds: ex ? getExerciseSubcategoryIds(ex) : [],
     description: ex?.description || '',
     technicalInstructions: ex?.technicalInstructions || '',
-    favorite: !!ex?.favorite,
     image: ex?.image || '',
     videoUrl: ex?.videoUrl || ''
   };
@@ -168,13 +167,15 @@ export default function ExerciseFormModal({
       subcategoryIds: form.subcategoryIds,
       description: form.description.trim(),
       technicalInstructions: form.technicalInstructions.trim(),
-      favorite: !!form.favorite,
       image: form.image,
       videoUrl: form.videoUrl.trim()
     };
 
     if (editingEx) {
       exerciseData.id = editingEx.id;
+      // La estrella antigua (compartida) se conserva tal cual: sirve de punto
+      // de partida a quien aún no tiene sus propios favoritos.
+      if (editingEx.favorite) exerciseData.favorite = true;
       exerciseData.status = editingEx.status || 'active';
       exerciseData.createdAt = editingEx.createdAt;
     }
@@ -320,18 +321,6 @@ export default function ExerciseFormModal({
                 </button>
               </div>
             )}
-          </div>
-
-          {/* Favorito */}
-          <div className="el__field" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-            <input
-              id="ex-fav"
-              type="checkbox"
-              style={{ width: '16px', height: '16px', margin: 0 }}
-              checked={form.favorite}
-              onChange={e => setForm(f => ({ ...f, favorite: e.target.checked }))}
-            />
-            <label htmlFor="ex-fav" className="el__label" style={{ margin: 0, cursor: 'pointer' }}>Marcar como favorito</label>
           </div>
 
           <div className="el__modal-actions">

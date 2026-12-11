@@ -245,6 +245,39 @@ describe('Firestore Security Rules', () => {
       }
     });
   });
+  // ── Ejercicios favoritos: cada entrenador en su propio perfil ──
+  describe('Ejercicios favoritos', () => {
+    it('Un entrenador guarda y quita sus favoritos en su perfil', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(db.collection('users').doc('coachA').set({ favoriteExerciseIds: ['ex1', 'ex2'] }, { merge: true }));
+      await assertSucceeds(db.collection('users').doc('coachA').update({ favoriteExerciseIds: ['ex2'] }));
+      await assertSucceeds(db.collection('users').doc('coachA').get());
+    });
+
+    it('El owner también guarda los suyos', async () => {
+      await assertSucceeds(getDb('ownerA').collection('users').doc('ownerA').set({ favoriteExerciseIds: ['ex1'] }, { merge: true }));
+    });
+
+    it('Nadie toca los favoritos de otro entrenador', async () => {
+      await assertFails(getDb('coachA2').collection('users').doc('coachA').set({ favoriteExerciseIds: ['ex9'] }, { merge: true }));
+      await assertFails(getDb('clientA').collection('users').doc('coachA').set({ favoriteExerciseIds: ['ex9'] }, { merge: true }));
+      await assertFails(getUnauthDb().collection('users').doc('coachA').set({ favoriteExerciseIds: ['ex9'] }, { merge: true }));
+    });
+
+    it('Guardar favoritos no sirve para cambiarse el rol ni la organización', async () => {
+      const db = getDb('coachA');
+      await assertFails(db.collection('users').doc('coachA').set({ favoriteExerciseIds: ['ex1'], role: 'owner' }, { merge: true }));
+      await assertFails(db.collection('users').doc('coachA').set({ favoriteExerciseIds: ['ex1'], organizationId: 'orgB' }, { merge: true }));
+    });
+
+    it('Los favoritos tienen que ser una lista de tamaño razonable', async () => {
+      const db = getDb('coachA');
+      await assertFails(db.collection('users').doc('coachA').set({ favoriteExerciseIds: 'ex1' }, { merge: true }));
+      const tooMany = Array.from({ length: 2001 }, (_, i) => `ex${i}`);
+      await assertFails(db.collection('users').doc('coachA').set({ favoriteExerciseIds: tooMany }, { merge: true }));
+    });
+  });
+
   // ── C2: el owner inicial es el mismo email que OWNER_EMAILS (roles.js) ──
   describe('Owner inicial (C2)', () => {
     const ownerProfile = (uid, email) => ({ uid, email, role: 'owner', status: 'active', organizationId: 'julit', clientId: null });

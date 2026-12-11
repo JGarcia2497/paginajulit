@@ -5,7 +5,8 @@ import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../uti
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
 import { useNavigate } from 'react-router-dom';
-import { Tags, Plus } from 'lucide-react';
+import { Tags, Plus, Search, Star, X } from 'lucide-react';
+import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import './ExerciseLibrary.css';
@@ -73,7 +74,7 @@ function VideoThumbnail({ videoUrl, name, image, big = false }) {
    siempre visibles en la tarjeta, ahora solo aparecen aquí. Si hay vídeo,
    se reproduce dentro del propio modal al pulsar sobre la miniatura, en vez
    de saltar a un modal aparte. */
-function ExerciseDetailModal({ exercise, categories, subcategories, onClose }) {
+function ExerciseDetailModal({ exercise, categories, subcategories, favorite, onToggleFavorite, onClose }) {
   const [playing, setPlaying] = useState(false);
   const catNames = getExerciseCategoryNames(exercise, categories);
   const subNames = getExerciseSubcategoryNames(exercise, subcategories);
@@ -83,6 +84,15 @@ function ExerciseDetailModal({ exercise, categories, subcategories, onClose }) {
     <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
       <div className="el__modal el__modal--exercise-detail" onClick={e => e.stopPropagation()}>
         <div className="el__modal-header" style={{ padding: '12px' }}>
+          <button
+            type="button"
+            className={`el__detail-fav ${favorite ? 'el__detail-fav--on' : ''}`}
+            onClick={onToggleFavorite}
+            aria-pressed={favorite}
+          >
+            <Star size={16} strokeWidth={2.25} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+            {favorite ? 'En favoritos' : 'Añadir a favoritos'}
+          </button>
           <button className="el__modal-close" onClick={onClose} aria-label="Cerrar detalle">✕</button>
         </div>
 
@@ -146,7 +156,6 @@ export default function ExerciseLibrary() {
 
   // Estados visuales
   const [loading, setLoading] = useState(true);
-  const [showFilters, setShowFilters] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [detailExercise, setDetailExercise] = useState(null);
 
@@ -191,24 +200,24 @@ export default function ExerciseLibrary() {
     loadLibraryData();
   }, []);
 
+  // Favoritos: de cada entrenador, en su perfil (ver useExerciseFavorites).
+  const { isFavorite, toggleFavorite } = useExerciseFavorites(exercises);
+
+  const hasActiveFilters = search.trim() !== '' || selectedCatFilter !== 'Todas'
+    || selectedSubcatFilter !== 'Todas' || sortOrder !== 'recent' || onlyFavorites;
+
   // Limpiar filtros
   const handleClearFilters = () => {
     setSearch('');
     setSelectedCatFilter('Todas');
     setSelectedSubcatFilter('Todas');
     setSortOrder('recent');
+    setOnlyFavorites(false);
   };
 
-  // --- Toggle Favoritos Instantáneo ---
-  const handleToggleFavorite = async (e, ex) => {
+  const handleToggleFavorite = (e, ex) => {
     e.stopPropagation(); // Evitar abrir el modal de detalle
-    const updated = {
-      ...ex,
-      favorite: !ex.favorite
-    };
-    // Guardar en persistencia asíncrona
-    await storage.saveExercise(updated);
-    setExercises(prev => prev.map(item => item.id === ex.id ? updated : item));
+    toggleFavorite(ex.id);
   };
 
   // --- CRUD Ejercicio ---
@@ -241,7 +250,7 @@ export default function ExerciseLibrary() {
 
     // 1. Favoritos
     if (onlyFavorites) {
-      result = result.filter(ex => !!ex.favorite);
+      result = result.filter(ex => isFavorite(ex.id));
     }
 
     // 2. Filtro Categoría: el ejercicio puede tener varias, basta con que
@@ -276,13 +285,13 @@ export default function ExerciseLibrary() {
     } else if (sortOrder === 'name-desc') {
       sorted.sort((a, b) => b.name.localeCompare(a.name));
     } else if (sortOrder === 'favorites') {
-      sorted.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+      sorted.sort((a, b) => (isFavorite(b.id) ? 1 : 0) - (isFavorite(a.id) ? 1 : 0));
     } else if (sortOrder === 'recent') {
       sorted.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     }
 
     return sorted;
-  }, [exercises, onlyFavorites, selectedCatFilter, selectedSubcatFilter, search, sortOrder, categories, subcategories]);
+  }, [exercises, onlyFavorites, isFavorite, selectedCatFilter, selectedSubcatFilter, search, sortOrder, categories, subcategories]);
 
   if (loading) {
     return <div className="el__placeholder"><p>Cargando biblioteca de ejercicios...</p></div>;
@@ -312,96 +321,81 @@ export default function ExerciseLibrary() {
         }
       />
 
-      {/* Barra de Filtros */}
-      <div className="el__toolbar-container">
-        <div className="el__toolbar-main">
-          
-          {/* Buscador */}
-          <div className="el__search-wrap">
-            <svg className="el__search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <input
-              type="text"
-              className="el__search-input"
-              placeholder="Buscar por nombre, categoría o músculos..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar ejercicios"
-            />
-            {search && (
-              <button className="el__search-clear" onClick={() => setSearch('')} aria-label="Limpiar búsqueda">
-                ✕
-              </button>
-            )}
-          </div>
-
-          <button
-            className={`el__btn el__btn--ghost el__btn-filter ${showFilters ? 'el__btn-filter--active' : ''}`}
-            onClick={() => setShowFilters(!showFilters)}
-            aria-expanded={showFilters}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-            </svg>
-            {showFilters ? 'Ocultar Filtros' : 'Filtros avanzados'}
-          </button>
-
-          <button
-            className={`el__btn el__btn--ghost ${onlyFavorites ? 'el__btn--fav-active' : ''}`}
-            onClick={() => setOnlyFavorites(!onlyFavorites)}
-            title="Mostrar solo marcados como favoritos"
-          >
-            ★ Favoritos
-          </button>
-
-          <div className="el__select-wrap">
-            <select
-              className="el__select"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-              aria-label="Ordenar listado"
-            >
-              <option value="recent">Añadidos recientemente</option>
-              <option value="name-asc">Nombre (A-Z)</option>
-              <option value="name-desc">Nombre (Z-A)</option>
-              <option value="favorites">Favoritos Primero</option>
-            </select>
-          </div>
+      {/* Buscador y filtros: todo en una fila y siempre visible (sin
+          "filtros avanzados" plegables). En pantallas estrechas se reparte
+          en varias líneas dentro de la misma tarjeta. */}
+      <div className="el__finder" role="search">
+        <div className="el__finder-search">
+          <Search className="el__finder-icon" size={20} strokeWidth={2.25} aria-hidden="true" />
+          <input
+            type="text"
+            className="el__finder-input"
+            placeholder="Buscar por nombre, categoría o subcategoría…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Buscar ejercicios"
+          />
+          {search && (
+            <button type="button" className="el__finder-clear-search" onClick={() => setSearch('')} aria-label="Borrar búsqueda">
+              <X size={16} strokeWidth={2.25} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        {/* Filtros Plegables */}
-        {showFilters && (
-          <div className="el__toolbar-filters">
-            {/* Categoría */}
-            <div className="el__select-wrap">
-              <select className="el__select" value={selectedCatFilter} onChange={e => { setSelectedCatFilter(e.target.value); setSelectedSubcatFilter('Todas'); }}>
-                <option value="Todas">Categoría: Todas</option>
-                {categories.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
+        <select
+          className="el__finder-select"
+          value={selectedCatFilter}
+          onChange={e => { setSelectedCatFilter(e.target.value); setSelectedSubcatFilter('Todas'); }}
+          aria-label="Filtrar por categoría"
+        >
+          <option value="Todas">Categoría</option>
+          {categories.map(c => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
 
-            {/* Subcategoría */}
-            <div className="el__select-wrap">
-              <select className="el__select" value={selectedSubcatFilter} onChange={(e) => setSelectedSubcatFilter(e.target.value)}>
-                <option value="Todas">Subcategoría: Todas</option>
-                {subcategories
-                  .filter(s => selectedCatFilter === 'Todas' || String(s.categoryId) === String(selectedCatFilter))
-                  .map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))
-                }
-              </select>
-            </div>
+        <select
+          className="el__finder-select"
+          value={selectedSubcatFilter}
+          onChange={(e) => setSelectedSubcatFilter(e.target.value)}
+          aria-label="Filtrar por subcategoría"
+        >
+          <option value="Todas">Subcategoría</option>
+          {subcategories
+            .filter(s => selectedCatFilter === 'Todas' || String(s.categoryId) === String(selectedCatFilter))
+            .map(s => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))
+          }
+        </select>
 
-            {(selectedCatFilter !== 'Todas' || selectedSubcatFilter !== 'Todas') && (
-              <button className="el__btn-clear-filters" onClick={handleClearFilters}>
-                Limpiar
-              </button>
-            )}
-          </div>
+        <select
+          className="el__finder-select"
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value)}
+          aria-label="Ordenar"
+        >
+          <option value="recent">Recientes</option>
+          <option value="name-asc">Nombre (A-Z)</option>
+          <option value="name-desc">Nombre (Z-A)</option>
+          <option value="favorites">Favoritos primero</option>
+        </select>
+
+        <button
+          type="button"
+          className={`el__finder-fav ${onlyFavorites ? 'el__finder-fav--on' : ''}`}
+          onClick={() => setOnlyFavorites(v => !v)}
+          aria-pressed={onlyFavorites}
+          title="Mostrar solo tus ejercicios favoritos"
+        >
+          <Star size={16} strokeWidth={2.25} fill={onlyFavorites ? 'currentColor' : 'none'} aria-hidden="true" />
+          Favoritos
+        </button>
+
+        {hasActiveFilters && (
+          <button type="button" className="el__finder-reset" onClick={handleClearFilters}>
+            Limpiar
+          </button>
         )}
       </div>
 
@@ -446,11 +440,13 @@ export default function ExerciseLibrary() {
               >
                 {/* Estrella de favorito */}
                 <button
-                  className={`el__card-fav-star ${ex.favorite ? 'el__card-fav-star--active' : ''}`}
+                  type="button"
+                  className={`el__card-fav-star ${isFavorite(ex.id) ? 'el__card-fav-star--active' : ''}`}
                   onClick={(e) => handleToggleFavorite(e, ex)}
-                  aria-label={ex.favorite ? "Quitar de favoritos" : "Marcar como favorito"}
+                  aria-label={isFavorite(ex.id) ? `Quitar ${ex.name} de favoritos` : `Marcar ${ex.name} como favorito`}
+                  aria-pressed={isFavorite(ex.id)}
                 >
-                  ★
+                  <Star size={17} strokeWidth={2.25} fill={isFavorite(ex.id) ? 'currentColor' : 'none'} aria-hidden="true" />
                 </button>
 
                 {/* Imagen/Miniatura */}
@@ -506,6 +502,8 @@ export default function ExerciseLibrary() {
           exercise={detailExercise}
           categories={categories}
           subcategories={subcategories}
+          favorite={isFavorite(detailExercise.id)}
+          onToggleFavorite={() => toggleFavorite(detailExercise.id)}
           onClose={() => setDetailExercise(null)}
         />
       )}

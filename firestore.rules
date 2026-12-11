@@ -97,6 +97,13 @@ service cloud.firestore {
         && getAfter(invitationPath(inviteId)).data.acceptedBy == request.auth.uid;
     }
 
+    // Ejercicios favoritos de cada entrenador: van en su propio perfil
+    // (users/{uid}.favoriteExerciseIds), una lista de ids de ejercicio.
+    function validFavoriteExercises(data) {
+      return !('favoriteExerciseIds' in data)
+        || (data.favoriteExerciseIds is list && data.favoriteExerciseIds.size() <= 2000);
+    }
+
     match /users/{userId} {
 
       // El usuario puede leer su propio documento aunque todavía
@@ -128,7 +135,8 @@ service cloud.firestore {
         && request.resource.data.role == resource.data.role
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.clientId == resource.data.clientId
-        && request.resource.data.status == resource.data.status;
+        && request.resource.data.status == resource.data.status
+        && validFavoriteExercises(request.resource.data);
 
       // 3. Aceptar una invitación: una cuenta de deportista (nunca coach ni
       // owner) pasa a estar activa en la organización y ficha de la invitación.

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { toast } from '../utils/toast';
-import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, Dumbbell, Plus, Search, Tags, GripVertical } from 'lucide-react';
+import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, Dumbbell, Plus, Search, Tags, GripVertical, Star } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
@@ -18,6 +18,7 @@ import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useStoredState } from '../hooks/useStoredState';
+import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PanelResizer from './builder/PanelResizer';
 import './builder/Builder.css';
 
@@ -157,6 +158,7 @@ export default function WorkoutBuilderView({
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
   const [subcatFilter, setSubcatFilter] = useState('all');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   // Ancho del panel de ejercicios: ajustable con el tirador y recordado.
   const gridRef = useRef(null);
@@ -628,8 +630,12 @@ export default function WorkoutBuilderView({
   }
 
   // --- Biblioteca ---
+  const { isFavorite } = useExerciseFavorites(exercises);
   const filteredLibrary = useMemo(() => {
     let result = exercises;
+    if (onlyFavorites) {
+      result = result.filter(ex => isFavorite(ex.id));
+    }
     if (catFilter !== 'all') {
       result = result.filter(ex => getExerciseCategoryIds(ex).includes(String(catFilter)));
     }
@@ -641,7 +647,7 @@ export default function WorkoutBuilderView({
       result = result.filter(ex => stripAccents(ex.name).includes(query));
     }
     return [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
-  }, [exercises, catFilter, subcatFilter, search]);
+  }, [exercises, catFilter, subcatFilter, search, onlyFavorites, isFavorite]);
 
   // Subcategorías del desplegable: solo las de la categoría elegida.
   const visibleSubcategories = useMemo(() => (
@@ -729,6 +735,16 @@ export default function WorkoutBuilderView({
               <option value="all">Subcategoría</option>
               {visibleSubcategories.map(sc => <option key={sc.id} value={String(sc.id)}>{sc.name}</option>)}
             </select>
+            <button
+              type="button"
+              className={`bld__lib-fav ${onlyFavorites ? 'bld__lib-fav--on' : ''}`}
+              onClick={() => setOnlyFavorites(v => !v)}
+              aria-pressed={onlyFavorites}
+              aria-label="Solo favoritos"
+              title="Mostrar solo tus ejercicios favoritos"
+            >
+              <Star size={15} strokeWidth={2.25} fill={onlyFavorites ? 'currentColor' : 'none'} aria-hidden="true" />
+            </button>
           </div>
 
           <ul className="bld__lib-list" aria-label="Ejercicios disponibles">
@@ -740,7 +756,7 @@ export default function WorkoutBuilderView({
               </li>
             )}
             {libraryState === 'ready' && filteredLibrary.length === 0 && (
-              <li className="bld__lib-state">{exercises.length === 0 ? 'Aún no hay ejercicios: crea el primero.' : 'Ningún ejercicio coincide con el filtro.'}</li>
+              <li className="bld__lib-state">{exercises.length === 0 ? 'Aún no hay ejercicios: crea el primero.' : onlyFavorites && !exercises.some(ex => isFavorite(ex.id)) ? 'Aún no tienes favoritos: márcalos con la estrella en Ejercicios.' : 'Ningún ejercicio coincide con el filtro.'}</li>
             )}
             {libraryState === 'ready' && filteredLibrary.map(ex => (
               <LibraryDraggable key={ex.id} id={`lib:${ex.id}`} data={{ type: 'library', exerciseId: ex.id }}>
@@ -748,7 +764,10 @@ export default function WorkoutBuilderView({
                   <li ref={setNodeRef} {...listeners} className={`bld__lib-card ${isDragging ? 'bld__lib-card--dragging' : ''}`}>
                     <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} className="bld__thumb bld__thumb--lib" />
                     <button type="button" className="bld__lib-info" onClick={() => setPreviewEx(ex)} title="Ver el ejercicio">
-                      <span className="bld__lib-name">{ex.name}</span>
+                      <span className="bld__lib-name">
+                        {isFavorite(ex.id) && <Star className="bld__lib-star" size={12} strokeWidth={2.25} fill="currentColor" aria-label="Favorito" />}
+                        {ex.name}
+                      </span>
                       <span className="bld__lib-detail">{[...getExerciseCategoryNames(ex, categories), ...getExerciseSubcategoryNames(ex, subcategories)].join(' · ') || 'Sin categoría'}</span>
                     </button>
                     <button type="button" className="bld__add" onClick={() => anadirEjercicio(ex)} aria-label={`Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`} title="Añadir al bloque seleccionado">
