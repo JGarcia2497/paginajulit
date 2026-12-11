@@ -550,7 +550,7 @@ export default function GlobalCatalogModal({
 
   return (
     <div className="gc__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
-      <div className="gc__modal" onClick={e => e.stopPropagation()}>
+      <div className="gc__modal modal--wide" onClick={e => e.stopPropagation()}>
         {content}
       </div>
     </div>

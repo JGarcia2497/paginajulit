@@ -193,7 +193,7 @@ export default function ExerciseFormModal({
 
   return (
     <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(handleClose)}>
-      <div className="el__modal" style={{ maxWidth: '720px' }} onClick={e => e.stopPropagation()}>
+      <div className="el__modal modal--wide" onClick={e => e.stopPropagation()}>
         <div className="el__modal-header">
           <h2 className="el__modal-title">{editingEx ? 'Editar Ejercicio' : 'Registrar Nuevo Ejercicio'}</h2>
           <button className="el__modal-close" onClick={handleClose} aria-label="Cerrar modal">✕</button>

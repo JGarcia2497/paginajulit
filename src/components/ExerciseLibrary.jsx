@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
@@ -18,15 +18,6 @@ import { overlayCloseProps } from '../utils/overlayClose';
 function stripAccents(str) {
   if (!str) return '';
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
-
-function getCategoryBadgeClass(categoryId) {
-  const map = {
-    1: 'badge--blue',  // Tren Superior
-    2: 'badge--green', // Tren Inferior
-    3: 'badge--amber'  // Core
-  };
-  return map[categoryId] || 'badge--default';
 }
 
 // En la tarjeta caben pocas subcategorías en una línea; el resto, "+N".
@@ -70,79 +61,122 @@ function VideoThumbnail({ videoUrl, name, image, big = false }) {
 }
 
 /* ─── Sub-componente: Modal de detalle de ejercicio ──────────
-   Al abrir solo se ve la foto/miniatura y las categorías (lo que ya se veía
-   en la tarjeta); la descripción y las instrucciones técnicas, antes
-   siempre visibles en la tarjeta, ahora solo aparecen aquí. Si hay vídeo,
-   se reproduce dentro del propio modal al pulsar sobre la miniatura, en vez
-   de saltar a un modal aparte. */
-function ExerciseDetailModal({ exercise, categories, subcategories, favorite, onToggleFavorite, onClose, autoPlay = false }) {
-  // Si se abrió pulsando la imagen o ▶ de la tarjeta, el vídeo arranca ya.
+   Ventana ancha (hasta 1160 px; pantalla completa en el móvil): a la
+   izquierda la foto o el vídeo, a la derecha categorías, descripción e
+   instrucciones, para verlo todo sin hacer scroll. Si se abrió desde la
+   imagen o ▶ de la tarjeta, el vídeo arranca solo. */
+function ExerciseDetailModal({ exercise, categories, subcategories, favorite, onToggleFavorite, onEdit, onClose, autoPlay = false }) {
   const [playing, setPlaying] = useState(autoPlay && !!exercise.videoUrl);
-  const catNames = getExerciseCategoryNames(exercise, categories);
-  const subNames = getExerciseSubcategoryNames(exercise, subcategories);
-  const exCategoryIds = getExerciseCategoryIds(exercise);
+  const exCats = getExerciseCategoryIds(exercise)
+    .map(id => categories.find(c => String(c.id) === id))
+    .filter(Boolean);
+  const exSubIds = new Set(getExerciseSubcategoryIds(exercise));
+  const exSubs = subcategories.filter(sc => exSubIds.has(String(sc.id)));
+  const catIds = new Set(exCats.map(c => String(c.id)));
+  const orphanSubs = exSubs.filter(sc => !catIds.has(String(sc.categoryId)));
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   return (
-    <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
-      <div className="el__modal el__modal--exercise-detail" onClick={e => e.stopPropagation()}>
-        <div className="el__modal-header" style={{ padding: '12px' }}>
-          <button
-            type="button"
-            className={`el__detail-fav ${favorite ? 'el__detail-fav--on' : ''}`}
-            onClick={onToggleFavorite}
-            aria-pressed={favorite}
-          >
-            <Star size={16} strokeWidth={2.25} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
-            {favorite ? 'En favoritos' : 'Añadir a favoritos'}
-          </button>
-          <button className="el__modal-close" onClick={onClose} aria-label="Cerrar detalle">✕</button>
+    <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ex-detail-title" {...overlayCloseProps(() => onClose())}>
+      <div className="el__modal el__modal--exercise-detail modal--wide" onClick={e => e.stopPropagation()}>
+        <div className="el__detail-head">
+          <h2 id="ex-detail-title" className="el__detail-title">{exercise.name}</h2>
+          <div className="el__detail-actions">
+            <button
+              type="button"
+              className={`el__detail-fav ${favorite ? 'el__detail-fav--on' : ''}`}
+              onClick={onToggleFavorite}
+              aria-pressed={favorite}
+            >
+              <Star size={16} strokeWidth={2.25} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+              {favorite ? 'En favoritos' : 'Favorito'}
+            </button>
+            {onEdit && (
+              <button type="button" className="el__detail-fav" onClick={onEdit}>
+                <Pencil size={15} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--gray-500)' }} />
+                Editar
+              </button>
+            )}
+            <button type="button" className="el__modal-close" onClick={onClose} aria-label="Cerrar detalle">
+              <X size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="el__modal-body" style={{ padding: 0 }}>
-          {playing && exercise.videoUrl ? (
-            <div className={`el__video-aspect ${isYouTubeShorts(exercise.videoUrl) ? 'el__video-aspect--vertical' : ''}`}>
-              <iframe
-                src={getYouTubeEmbedUrl(exercise.videoUrl, { autoplay: true })}
-                title={`Vídeo de ${exercise.name}`}
-                frameBorder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          ) : (
-            exercise.videoUrl ? (
+        <div className="el__detail-body">
+          <div className="el__detail-media">
+            {playing && exercise.videoUrl ? (
+              <div className={`el__video-aspect ${isYouTubeShorts(exercise.videoUrl) ? 'el__video-aspect--vertical' : ''}`}>
+                <iframe
+                  src={getYouTubeEmbedUrl(exercise.videoUrl, { autoplay: true })}
+                  title={`Vídeo de ${exercise.name}`}
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : exercise.videoUrl ? (
               <button type="button" className="el__media-btn" onClick={() => setPlaying(true)} aria-label={`Reproducir el vídeo de ${exercise.name}`}>
                 <VideoThumbnail videoUrl={exercise.videoUrl} name={exercise.name} image={exercise.image} big />
               </button>
             ) : (
               <VideoThumbnail videoUrl={exercise.videoUrl} name={exercise.name} image={exercise.image} big />
-            )
-          )}
+            )}
+            {/* Con vídeo en marcha, la foto (si la hay) se sigue viendo debajo. */}
+            {playing && exercise.image && (
+              <img src={exercise.image} alt={`Foto de ${exercise.name}`} className="el__detail-photo" />
+            )}
+          </div>
 
-          <div className="el__card-content">
-            {/* Aquí sí caben todas: a diferencia de la tarjeta de la
-                rejilla, este modal tiene sitio de sobra para envolver
-                varias categorías/subcategorías en más de una línea. */}
-            <div className="el__card-badges el__card-badges--wrap">
-              {catNames.length > 0 ? catNames.map((name, i) => (
-                <span key={`cat-${i}`} className={`badge badge--category ${getCategoryBadgeClass(exCategoryIds[i])}`}>{name}</span>
-              )) : (
-                <span className="badge badge--category badge--default">Sin categoría</span>
+          <div className="el__detail-info">
+            <section>
+              <h3 className="el__detail-label">Categorías</h3>
+              {exCats.length === 0 && orphanSubs.length === 0 ? (
+                <p className="el__detail-empty">Sin categoría.</p>
+              ) : (
+                <ul className="el__detail-cats">
+                  {exCats.map(cat => {
+                    const subs = exSubs.filter(sc => String(sc.categoryId) === String(cat.id));
+                    return (
+                      <li key={cat.id} className="el__detail-cat">
+                        <span className="el__detail-cat-name">
+                          <span className="el__card-cat-dot" style={{ background: categoryColor(cat.id, categories) }} aria-hidden="true" />
+                          {cat.name}
+                        </span>
+                        {subs.length > 0 && (
+                          <span className="el__detail-subs">
+                            {subs.map(sc => <span key={sc.id} className="el__detail-sub">{sc.name}</span>)}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                  {orphanSubs.length > 0 && (
+                    <li className="el__detail-cat">
+                      <span className="el__detail-subs">
+                        {orphanSubs.map(sc => <span key={sc.id} className="el__detail-sub">{sc.name}</span>)}
+                      </span>
+                    </li>
+                  )}
+                </ul>
               )}
-              {subNames.map((name, i) => (
-                <span key={`sub-${i}`} className="badge badge--subcategory">{name}</span>
-              ))}
-            </div>
+            </section>
 
-            <h3 className="el__card-title">{exercise.name}</h3>
-            <p className="el__card-desc" style={{ WebkitLineClamp: 'unset' }}>
-              {exercise.description || 'Sin descripción.'}
-            </p>
+            <section>
+              <h3 className="el__detail-label">Descripción</h3>
+              <p className="el__detail-text">{exercise.description || 'Sin descripción.'}</p>
+            </section>
 
             {exercise.technicalInstructions && (
-              <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: 'var(--gray-400)', borderLeft: '2px solid var(--gray-200)', paddingLeft: '8px' }}>
-                <strong>Instrucciones:</strong> {exercise.technicalInstructions}
-              </div>
+              <section>
+                <h3 className="el__detail-label">Instrucciones técnicas</h3>
+                <p className="el__detail-text">{exercise.technicalInstructions}</p>
+              </section>
             )}
           </div>
         </div>
@@ -162,6 +196,7 @@ export default function ExerciseLibrary() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [detailExercise, setDetailExercise] = useState(null);
   const [detailAutoPlay, setDetailAutoPlay] = useState(false);
+  const closeDetail = useCallback(() => setDetailExercise(null), []);
   const openDetail = (ex, autoPlay = false) => {
     setDetailAutoPlay(autoPlay && !!ex.videoUrl);
     setDetailExercise(ex);
@@ -527,7 +562,8 @@ export default function ExerciseLibrary() {
           favorite={isFavorite(detailExercise.id)}
           onToggleFavorite={() => toggleFavorite(detailExercise.id)}
           autoPlay={detailAutoPlay}
-          onClose={() => setDetailExercise(null)}
+          onEdit={() => { const ex = detailExercise; setDetailExercise(null); setEditingEx(ex); setShowFormModal(true); }}
+          onClose={closeDetail}
         />
       )}
 

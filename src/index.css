@@ -142,6 +142,39 @@ img, svg, video, canvas {
   border: 1px solid var(--border-color);
 }
 
+/* Ventanas anchas (detalle de ejercicio, añadir/editar ejercicio,
+   categorías): hasta 1160 px en escritorio para verlo todo sin scroll, y
+   pantalla completa en el móvil. Se añade "modal--wide" al contenedor. */
+.el__modal.modal--wide,
+.gc__modal.modal--wide {
+  width: 100%;
+  max-width: 1160px;
+  max-height: min(100%, 860px);
+}
+
+/* La de categorías no tiene margen en su fondo: se lo da ella misma. */
+.gc__modal.modal--wide {
+  width: calc(100% - 48px);
+  max-height: calc(100vh - 48px);
+}
+
+@media (max-width: 640px) {
+  .el__modal-overlay:has(> .modal--wide),
+  .gc__modal-overlay:has(> .modal--wide) {
+    padding: 0;
+    align-items: stretch;
+  }
+  .el__modal.modal--wide,
+  .gc__modal.modal--wide {
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+  }
+}
+
 /* Header */
 .el__modal-header {
   padding: 1.5rem;
