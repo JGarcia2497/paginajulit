@@ -5,7 +5,8 @@ import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../uti
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
 import { useNavigate } from 'react-router-dom';
-import { Tags, Plus, Search, Star, X } from 'lucide-react';
+import { Tags, Plus, Search, Star, X, Play, Pencil, Trash2 } from 'lucide-react';
+import { categoryColor } from '../utils/categoryColors';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
@@ -27,6 +28,9 @@ function getCategoryBadgeClass(categoryId) {
   };
   return map[categoryId] || 'badge--default';
 }
+
+// En la tarjeta caben pocas subcategorías en una línea; el resto, "+N".
+const MAX_CARD_SUBCATEGORIES = 2;
 
 /* ─── Sub-componente: Video / Imagen Preview ────────────── */
 function VideoThumbnail({ videoUrl, name, image, big = false }) {
@@ -55,14 +59,11 @@ function VideoThumbnail({ videoUrl, name, image, big = false }) {
         </div>
       )}
 
-      {videoUrl && showImg && (
-        <div className="el__card-play-overlay" aria-hidden="true">
-          <span className="el__card-play-btn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5v14l11-7z"/>
-            </svg>
-          </span>
-        </div>
+      {/* ▶ siempre visible si hay vídeo (antes solo al pasar el ratón). */}
+      {videoUrl && (
+        <span className="el__card-play" aria-hidden="true">
+          <Play size={big ? 22 : 16} strokeWidth={2.5} fill="currentColor" />
+        </span>
       )}
     </div>
   );
@@ -74,8 +75,9 @@ function VideoThumbnail({ videoUrl, name, image, big = false }) {
    siempre visibles en la tarjeta, ahora solo aparecen aquí. Si hay vídeo,
    se reproduce dentro del propio modal al pulsar sobre la miniatura, en vez
    de saltar a un modal aparte. */
-function ExerciseDetailModal({ exercise, categories, subcategories, favorite, onToggleFavorite, onClose }) {
-  const [playing, setPlaying] = useState(false);
+function ExerciseDetailModal({ exercise, categories, subcategories, favorite, onToggleFavorite, onClose, autoPlay = false }) {
+  // Si se abrió pulsando la imagen o ▶ de la tarjeta, el vídeo arranca ya.
+  const [playing, setPlaying] = useState(autoPlay && !!exercise.videoUrl);
   const catNames = getExerciseCategoryNames(exercise, categories);
   const subNames = getExerciseSubcategoryNames(exercise, subcategories);
   const exCategoryIds = getExerciseCategoryIds(exercise);
@@ -100,7 +102,7 @@ function ExerciseDetailModal({ exercise, categories, subcategories, favorite, on
           {playing && exercise.videoUrl ? (
             <div className={`el__video-aspect ${isYouTubeShorts(exercise.videoUrl) ? 'el__video-aspect--vertical' : ''}`}>
               <iframe
-                src={getYouTubeEmbedUrl(exercise.videoUrl)}
+                src={getYouTubeEmbedUrl(exercise.videoUrl, { autoplay: true })}
                 title={`Vídeo de ${exercise.name}`}
                 frameBorder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -108,12 +110,13 @@ function ExerciseDetailModal({ exercise, categories, subcategories, favorite, on
               />
             </div>
           ) : (
-            <div
-              onClick={() => exercise.videoUrl && setPlaying(true)}
-              style={{ cursor: exercise.videoUrl ? 'pointer' : 'default' }}
-            >
+            exercise.videoUrl ? (
+              <button type="button" className="el__media-btn" onClick={() => setPlaying(true)} aria-label={`Reproducir el vídeo de ${exercise.name}`}>
+                <VideoThumbnail videoUrl={exercise.videoUrl} name={exercise.name} image={exercise.image} big />
+              </button>
+            ) : (
               <VideoThumbnail videoUrl={exercise.videoUrl} name={exercise.name} image={exercise.image} big />
-            </div>
+            )
           )}
 
           <div className="el__card-content">
@@ -158,6 +161,11 @@ export default function ExerciseLibrary() {
   const [loading, setLoading] = useState(true);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [detailExercise, setDetailExercise] = useState(null);
+  const [detailAutoPlay, setDetailAutoPlay] = useState(false);
+  const openDetail = (ex, autoPlay = false) => {
+    setDetailAutoPlay(autoPlay && !!ex.videoUrl);
+    setDetailExercise(ex);
+  };
 
   // Filtros
   const [search, setSearch] = useState('');
@@ -416,77 +424,91 @@ export default function ExerciseLibrary() {
       ) : (
         <div className="el__grid" role="list">
           {filteredExercises.map(ex => {
-            // La tarjeta es estrecha (5 columnas) y no envuelve línea, así
-            // que si hay más de una categoría/subcategoría solo se enseña
-            // la primera + un "+N"; la lista completa está en el modal de
-            // detalle, que sí tiene sitio.
-            const exCatIds = getExerciseCategoryIds(ex);
-            const catNames = getExerciseCategoryNames(ex, categories);
+            // Debajo del nombre, una sola línea: punto del color de la
+            // categoría, la categoría en negrita y las subcategorías en gris
+            // separadas por "·". Si no caben todas, se cortan con "+N"; la
+            // lista completa está en el detalle.
+            // Categorías en el orden en que se eligieron (la primera manda:
+            // su color es el del punto).
+            const exCats = getExerciseCategoryIds(ex)
+              .map(id => categories.find(c => String(c.id) === id))
+              .filter(Boolean);
+            const catNames = exCats.map(c => c.name);
             const subNames = getExerciseSubcategoryNames(ex, subcategories);
             const catName = catNames.length > 0
               ? catNames[0] + (catNames.length > 1 ? ` +${catNames.length - 1}` : '')
               : 'Sin categoría';
-            const subName = subNames.length > 0
-              ? subNames[0] + (subNames.length > 1 ? ` +${subNames.length - 1}` : '')
-              : '';
+            const shownSubs = subNames.slice(0, MAX_CARD_SUBCATEGORIES);
+            const hiddenSubs = subNames.length - shownSubs.length;
+            const fav = isFavorite(ex.id);
 
             return (
               <article
                 key={ex.id}
                 className="el__card"
-                onClick={() => setDetailExercise(ex)}
+                onClick={() => openDetail(ex)}
                 role="listitem"
-                style={{ cursor: 'pointer' }}
               >
                 {/* Estrella de favorito */}
                 <button
                   type="button"
-                  className={`el__card-fav-star ${isFavorite(ex.id) ? 'el__card-fav-star--active' : ''}`}
+                  className={`el__card-fav-star ${fav ? 'el__card-fav-star--active' : ''}`}
                   onClick={(e) => handleToggleFavorite(e, ex)}
-                  aria-label={isFavorite(ex.id) ? `Quitar ${ex.name} de favoritos` : `Marcar ${ex.name} como favorito`}
-                  aria-pressed={isFavorite(ex.id)}
+                  aria-label={fav ? `Quitar ${ex.name} de favoritos` : `Marcar ${ex.name} como favorito`}
+                  aria-pressed={fav}
                 >
-                  <Star size={17} strokeWidth={2.25} fill={isFavorite(ex.id) ? 'currentColor' : 'none'} aria-hidden="true" />
+                  <Star size={17} strokeWidth={2.25} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
                 </button>
 
-                {/* Imagen/Miniatura */}
-                <VideoThumbnail videoUrl={ex.videoUrl} name={ex.name} image={ex.image} />
+                {/* Imagen: un solo clic abre el detalle y, si hay vídeo, lo
+                    pone en marcha directamente. */}
+                <button
+                  type="button"
+                  className="el__media-btn"
+                  onClick={(e) => { e.stopPropagation(); openDetail(ex, true); }}
+                  aria-label={ex.videoUrl ? `Ver el vídeo de ${ex.name}` : `Ver ${ex.name}`}
+                >
+                  <VideoThumbnail videoUrl={ex.videoUrl} name={ex.name} image={ex.image} />
+                </button>
 
                 {/* Contenido */}
                 <div className="el__card-content">
-                  <div className="el__card-badges">
-                    <span className={`badge badge--category ${getCategoryBadgeClass(exCatIds[0])}`}>
-                      {catName}
-                    </span>
-                    {subName && (
-                      <span className="badge badge--subcategory">
-                        {subName}
+                  <h3 className="el__card-title">
+                    <button type="button" className="el__card-title-btn" onClick={(e) => { e.stopPropagation(); openDetail(ex); }}>
+                      {ex.name}
+                    </button>
+                  </h3>
+
+                  <p className="el__card-cats" title={[...catNames, ...subNames].join(' · ')}>
+                    <span className="el__card-cat-dot" style={{ background: categoryColor(exCats[0]?.id, categories) }} aria-hidden="true" />
+                    <strong className="el__card-cat">{catName}</strong>
+                    {shownSubs.length > 0 && (
+                      <span className="el__card-subs">
+                        {shownSubs.map(name => ` · ${name}`).join('')}
                       </span>
                     )}
-                  </div>
-
-                  <h3 className="el__card-title">{ex.name}</h3>
-
-                  {/* La descripción y las instrucciones técnicas ya no se ven
-                      aquí: se han movido al modal de detalle, que se abre al
-                      pulsar la tarjeta. Antes de un clic, solo la foto y las
-                      categorías dan pistas sobre el ejercicio. */}
+                    {hiddenSubs > 0 && <span className="el__card-more">+{hiddenSubs}</span>}
+                  </p>
 
                   {/* Acciones de administración */}
                   <div className="el__card-admin-actions">
                     <button
+                      type="button"
                       className="el__card-admin-btn"
                       onClick={(e) => handleOpenEdit(e, ex)}
+                      aria-label={`Editar ${ex.name}`}
                       title="Editar ejercicio"
                     >
-                      ✎
+                      <Pencil size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                     <button
+                      type="button"
                       className="el__card-admin-btn el__card-admin-btn--delete"
                       onClick={(e) => handleDeleteExercise(e, ex)}
+                      aria-label={`Eliminar ${ex.name}`}
                       title="Eliminar ejercicio definitivamente"
                     >
-                      ✕
+                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -504,6 +526,7 @@ export default function ExerciseLibrary() {
           subcategories={subcategories}
           favorite={isFavorite(detailExercise.id)}
           onToggleFavorite={() => toggleFavorite(detailExercise.id)}
+          autoPlay={detailAutoPlay}
           onClose={() => setDetailExercise(null)}
         />
       )}

@@ -38,7 +38,10 @@ export function getYouTubeThumbnail(videoUrl) {
   return videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null;
 }
 
-export function getYouTubeEmbedUrl(videoUrl) {
+// autoplay: el vídeo empieza solo al abrirse (se usa cuando se ha pulsado ▶
+// o la imagen, para no tener que pulsar dos veces).
+export function getYouTubeEmbedUrl(videoUrl, { autoplay = false } = {}) {
   const videoId = extractYouTubeId(videoUrl);
-  return videoId ? `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1` : null;
+  if (!videoId) return null;
+  return `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1${autoplay ? '&autoplay=1' : ''}`;
 }

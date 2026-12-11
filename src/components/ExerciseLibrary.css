@@ -331,6 +331,7 @@
 }
 
 .el__card {
+  cursor: pointer;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 20px;
@@ -377,37 +378,53 @@
   gap: 0.5rem;
 }
 
-.el__card-play-overlay {
+/* Botón ▶ redondo azul, siempre visible, en la esquina inferior derecha de
+   la imagen. Es decorativo: el botón real es toda la imagen (.el__media-btn). */
+.el__card-play {
   position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.el__card:hover .el__card-play-overlay {
-  opacity: 1;
-}
-
-.el__card-play-btn {
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
-  width: 50px;
-  height: 50px;
+  right: 10px;
+  bottom: 10px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
+  background: var(--accent);
+  color: var(--white);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  padding-left: 2px; /* el triángulo parece centrado */
+  box-shadow: 0 4px 10px rgba(30, 27, 75, 0.35);
   transition: transform 0.2s ease, background 0.2s ease;
+  pointer-events: none;
 }
 
-.el__card-play-btn:hover {
+.el__card-img-wrap--big .el__card-play {
+  right: 16px;
+  bottom: 16px;
+  width: 56px;
+  height: 56px;
+}
+
+.el__media-btn:hover .el__card-play {
   transform: scale(1.1);
-  background: var(--accent);
+  background: var(--accent-dark);
+}
+
+/* La imagen es un botón: abre el detalle (y el vídeo) con un solo clic. */
+.el__media-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: inherit;
+  font: inherit;
+}
+
+.el__media-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
 .el__card-fav-star {
@@ -518,8 +535,71 @@
 .el__card-title {
   font-size: 1rem;
   font-weight: 700;
-  margin: 0 0 0.5rem 0;
+  margin: 0 0 0.25rem 0;
   line-height: 1.3;
+}
+
+.el__card-title-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.el__card-title-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Una sola línea bajo el nombre: ● Categoría · sub · sub +N */
+.el__card-cats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.el__card-cat-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.el__card-cat {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  color: var(--gray-800);
+}
+
+.el__card-subs {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--gray-500);
+  margin-left: -6px; /* el " · " ya lleva su espacio */
+  white-space: pre;
+}
+
+.el__card-more {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 
 .el__card-desc {
