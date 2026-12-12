@@ -867,6 +867,13 @@ export const storage = {
     };
   },
 
+  // Asignaciones de la organización entre dos fechas (AAAA-MM-DD), con el
+  // filtro en la consulta. Seguimiento de semanas y "Sin sesiones por
+  // delante" de la pantalla Hoy.
+  getWorkoutAssignmentsInRange: async (from, to) => {
+    return getOrgDocsInRange('workout_assignments', 'scheduledAt', from, to);
+  },
+
   // Pantalla Hoy: asignaciones y resultados de los últimos `days` días de la
   // organización (dos consultas acotadas por fecha, en paralelo).
   getRecentActivity: async (days = 30) => {

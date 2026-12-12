@@ -1,0 +1,427 @@
+/* Seguimiento de las próximas semanas (WeeksTracker.jsx) */
+.wt {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wt__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.wt__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  margin-right: 4px;
+}
+
+.wt__filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.wt__filters .fsel { min-width: 160px; }
+
+.wt__search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--gray-400);
+  min-width: 180px;
+}
+
+.wt__search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.wt__search input {
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--gray-800);
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+}
+
+.wt__views {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius-sm);
+}
+
+.wt__view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--gray-600);
+  cursor: pointer;
+}
+
+.wt__view--active {
+  background: var(--white);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.wt__view:focus-visible,
+.wt__cell-btn:focus-visible,
+.wt__dsess:focus-visible,
+.wt__dadd:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.wt__state {
+  font-size: 0.875rem;
+  color: var(--gray-500);
+  padding: 4px 0;
+}
+
+.wt__state--error {
+  color: var(--red);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* ── Tabla: cabecera y primera columna fijas ── */
+.wt__scroll {
+  overflow: auto;
+  max-height: min(70vh, 640px);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+}
+
+.wt__table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 0.8125rem;
+}
+
+.wt__table th,
+.wt__table td {
+  border-bottom: 1px solid var(--gray-100);
+  padding: 0;
+}
+
+.wt__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--gray-50);
+  font-weight: 600;
+  color: var(--gray-600);
+  text-align: left;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.wt__table--line thead tr:nth-child(2) th {
+  top: 25px;
+}
+
+.wt__corner,
+.wt__client {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 200px;
+  background: var(--white);
+  border-right: 1px solid var(--gray-200);
+}
+
+.wt__table thead .wt__corner {
+  z-index: 3;
+  padding: 0 12px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--gray-500);
+  background: var(--gray-50);
+}
+
+.wt__client {
+  height: 40px;
+  padding: 3px 12px !important;
+  text-align: left;
+  font-weight: normal;
+  vertical-align: middle;
+}
+
+.wt__client-name {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.wt__client-prog {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--gray-500);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cuadrícula cliente × semana */
+.wt__wk-head {
+  padding: 6px 10px !important;
+  vertical-align: top;
+}
+
+.wt__wk-name {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--gray-800);
+}
+
+.wt__wk-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gray-500);
+}
+
+.wt__hol-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--red);
+  font-weight: 600;
+}
+
+.wt__hol-mark::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.wt__cell {
+  height: 40px;
+  border-left: 1px solid var(--gray-100);
+}
+
+.wt__cell-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wt__cell-btn:hover { background: var(--gray-50); }
+
+.wt__count {
+  font-weight: 600;
+  color: var(--gray-800);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.2em;
+}
+
+.wt__dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wt__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.wt__cell--empty { background: var(--red-soft); }
+.wt__cell--empty .wt__cell-btn:hover { background: transparent; box-shadow: inset 0 0 0 1px var(--red); }
+
+.wt__none {
+  font-size: 0.75rem;
+  color: var(--red);
+}
+
+/* Línea de tiempo día a día */
+.wt__table--line { min-width: calc(200px + 28 * 30px); }
+
+.wt__line-week {
+  height: 25px;
+  padding: 0 8px !important;
+  font-size: 0.75rem;
+  border-left: 1px solid var(--gray-200);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wt__day-head {
+  height: 34px;
+  text-align: center !important;
+  font-weight: 500 !important;
+}
+
+.wt__day-ini,
+.wt__day-num {
+  display: block;
+  line-height: 1.1;
+  font-size: 0.6875rem;
+}
+
+.wt__day-num {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.wt__dcell {
+  height: 40px;
+  text-align: center;
+  border-left: 1px solid var(--gray-50);
+}
+
+.wt__day--monday { border-left: 1px solid var(--gray-200) !important; }
+.wt__table thead th.wt__day--holiday,
+.wt__day--holiday { background: var(--red-soft); }
+.wt__table thead th.wt__day--holiday .wt__day-num { color: var(--red); }
+.wt__day--today { box-shadow: inset 0 -2px 0 var(--accent); }
+.wt__table thead th.wt__day--today .wt__day-num { color: var(--accent); }
+
+.wt__dcell-list {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.wt__dsess {
+  width: 22px;
+  height: 18px;
+  border: 1px solid var(--gray-200);
+  border-radius: 4px;
+  background: var(--white);
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+
+.wt__dsess::after {
+  content: '';
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: 50%;
+  background: var(--state-color, var(--gray-400));
+}
+
+.wt__dsess:hover { border-color: var(--gray-400); }
+
+.wt__dadd {
+  width: 100%;
+  height: 100%;
+  min-height: 38px;
+  border: none;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.wt__dadd:hover,
+.wt__dadd:focus-visible { color: var(--accent); background: var(--accent-soft); }
+
+/* Ventana de la semana */
+.wt__pop-hol {
+  font-size: 0.8125rem;
+  color: var(--red);
+}
+
+.wt__pop-empty {
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+  padding: 4px 8px;
+}
+
+.wt__pop-sess { height: auto; min-height: 36px; padding: 6px 8px; }
+
+.wt__pop-date {
+  flex-shrink: 0;
+  width: 78px;
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+}
+
+.wt__pop-date::first-letter { text-transform: uppercase; }
+
+.wt__pop-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wt__pop-sess--cancelled .wt__pop-title { text-decoration: line-through; color: var(--gray-500); }
+
+.wt__pop-assign { color: var(--accent); font-weight: 600; }
+.wt__pop-assign svg { color: var(--accent); }
+
+@media (max-width: 640px) {
+  .wt { padding: 12px; }
+  .wt__corner,
+  .wt__client { width: 140px; }
+  .wt__table--grid { min-width: calc(140px + 4 * 112px); }
+  .wt__title { flex-basis: 100%; }
+  .wt__filters { flex-basis: 100%; }
+  .wt__table--line { min-width: calc(140px + 28 * 28px); }
+  .wt__search { min-width: 0; flex: 1; }
+}
+
+/* Filtros a la misma altura (36 px) */
+.wt__filters .fsel--sm .fsel__trigger { height: 36px; }

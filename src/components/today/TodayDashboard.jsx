@@ -8,7 +8,12 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import SessionCalendar from '../calendar/SessionCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
 import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard } from './TodayCards';
-import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
+import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, startOfWeek } from './todayUtils';
+import { buildPlanning } from './planning';
+import WeeksTracker from './WeeksTracker';
+import './WeeksTracker.css';
+import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
+import { loadGroupCatalog } from '../../utils/clientGroups';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
 import PageHeader from '../ui/PageHeader';
@@ -186,8 +191,50 @@ export default function TodayDashboard() {
     }
   };
 
+  // ── Planificación de las próximas semanas (seguimiento) ──
+  // Asignaciones desde el lunes de esta semana hasta 4 semanas después,
+  // programas asignados y grupos (para el filtro).
+  const [plan, setPlan] = useState({ state: 'loading', error: '', data: null });
+  const planRequest = useRef(0);
+  const loadPlan = useCallback(async () => {
+    const req = ++planRequest.current;
+    setPlan(prev => ({ ...prev, state: 'loading', error: '' }));
+    try {
+      const monday = toDateKey(startOfWeek(new Date()));
+      const [cls, assignments, programAssignments, programs, groupCatalog] = await Promise.all([
+        clientsPromise.current || loadClients(),
+        storage.getWorkoutAssignmentsInRange(monday, addDaysKey(monday, 27)),
+        storage.getProgramAssignments(),
+        storage.getPrograms(),
+        loadGroupCatalog().catch(() => ({ groups: [], subgroups: [] })),
+      ]);
+      if (req !== planRequest.current) return;
+      setPlan({ state: 'ready', error: '', data: { clients: cls, assignments, programAssignments, programs, ...groupCatalog } });
+    } catch (err) {
+      console.error(err);
+      if (req === planRequest.current) setPlan(prev => ({ ...prev, state: 'error', error: err.message || '' }));
+    }
+  }, [loadClients]);
+
+  useEffect(() => { loadPlan(); }, [loadPlan]);
+
+  const planning = useMemo(() => {
+    if (!plan.data) return null;
+    const ids = new Set(plan.data.clients.map(c => String(c.id)));
+    return buildPlanning({
+      clients: plan.data.clients,
+      assignments: plan.data.assignments.filter(a => ids.has(String(a.clientId))),
+      programAssignments: plan.data.programAssignments,
+      programs: plan.data.programs,
+      todayKey,
+    });
+  }, [plan.data, todayKey]);
+
+  // Asignar una sesión (desde el seguimiento o la cabecera).
+  const [assignTarget, setAssignTarget] = useState(null); // { clientId, date }
+
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
-  const reloadAll = useCallback(() => { loadCalendar(); loadRecent(); }, [loadCalendar, loadRecent]);
+  const reloadAll = useCallback(() => { loadCalendar(); loadRecent(); loadPlan(); }, [loadCalendar, loadRecent, loadPlan]);
   const { holidayOf } = useHolidays();
   const sessionActions = useSessionActions({ onChanged: reloadAll, holidayOf });
 
@@ -242,7 +289,29 @@ export default function TodayDashboard() {
         </aside>
       </div>
 
+      <WeeksTracker
+        state={plan.state}
+        error={plan.error}
+        planning={planning}
+        groups={plan.data?.groups}
+        subgroups={plan.data?.subgroups}
+        holidayOf={holidayOf}
+        todayKey={todayKey}
+        onOpenSession={sessionActions.openMenu}
+        onAssign={(clientId, date) => setAssignTarget({ clientId, date })}
+        onRetry={loadPlan}
+      />
+
       {sessionActions.layer}
+
+      {assignTarget && (
+        <WorkoutAssignmentModal
+          clientId={assignTarget.clientId}
+          initialDate={assignTarget.date}
+          onClose={() => setAssignTarget(null)}
+          onSave={() => { setAssignTarget(null); reloadAll(); }}
+        />
+      )}
     </section>
   );
 }

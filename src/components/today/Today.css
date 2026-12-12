@@ -31,6 +31,7 @@
 }
 
 .today__layout {
+  margin-bottom: 16px;
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
   gap: 24px;
