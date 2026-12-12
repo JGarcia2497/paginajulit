@@ -148,7 +148,7 @@ export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen,
 export function DiscomfortCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
   return (
     <Card id="today-discomfort" icon={TriangleAlert} title="Molestias" count={state === 'ready' ? items.length : undefined}
-      subtitle="7 días" help="Molestias marcadas por los deportistas en los últimos 7 días."
+      subtitle="7 días" help="Molestias marcadas por los clientes en los últimos 7 días."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie ha marcado molestias.' : null}>
         <ul className="today__list">
@@ -232,7 +232,7 @@ export function TrainingTodayCard({ state, error, items, onOpen, onRetry, collap
   const active = items.filter(i => i.state !== 'cancelled');
   return (
     <Card id="today-training" icon={Dumbbell} title="Hoy entrenan" count={state === 'ready' ? active.length : undefined}
-      help="Deportistas con sesión hoy. Pulsa una para abrirla, reprogramarla o cancelarla."
+      help="Clientes con sesión hoy. Pulsa una para abrirla, reprogramarla o cancelarla."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie tiene sesión hoy.' : null}>
         <ul className="today__list today__list--rows">

@@ -14,13 +14,6 @@
   margin-bottom: 20px;
 }
 
-.today__title {
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--gray-900);
-}
-
 .today__date {
   color: var(--gray-500);
   font-size: 0.9375rem;
@@ -269,19 +262,28 @@
   white-space: nowrap;
 }
 
+/* Intensidad de la molestia: cifra con un punto de color (guía: el color
+   va en un punto o barrita, nunca de fondo). */
 .today__intensity {
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
   font-size: 0.8125rem;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--yellow-soft);
-  color: var(--gold);
+  color: var(--gray-900);
   font-variant-numeric: tabular-nums;
 }
 
-.today__intensity--high {
-  background: var(--red-soft);
-  color: #B91C1C;
+.today__intensity::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.today__intensity--high::before {
+  background: var(--red);
 }
 
 .today__bars {
@@ -300,7 +302,7 @@
 }
 
 .today__bar-value {
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--gray-900);
 }
