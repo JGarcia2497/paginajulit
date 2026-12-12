@@ -18,11 +18,13 @@ export function dismissToast(id) {
   emit();
 }
 
-function show(type, message, { duration } = {}) {
+// opts.action = { label, onClick }: un botón en el aviso (p. ej. "Deshacer").
+// Con acción el aviso dura más, para dar tiempo a pulsarlo.
+function show(type, message, { duration, action } = {}) {
   const id = nextId++;
   // Los errores se quedan más tiempo: hay que leerlos.
-  const ms = duration ?? (type === 'error' ? 7000 : 3500);
-  toasts = [...toasts, { id, type, message: String(message || '') }].slice(-4);
+  const ms = duration ?? (type === 'error' ? 7000 : action ? 7000 : 3500);
+  toasts = [...toasts, { id, type, message: String(message || ''), action: action || null }].slice(-4);
   emit();
   if (ms > 0) setTimeout(() => dismissToast(id), ms);
   return id;

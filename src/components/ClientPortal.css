@@ -815,3 +815,16 @@
   text-decoration: line-through;
   color: var(--gray-500);
 }
+
+.cp__cancelled-tag {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gray-500);
+}
+
+.cp__cancelled-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--gray-600);
+}

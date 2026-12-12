@@ -1,32 +1,44 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { SESSION_STATES, SESSION_STATE_ORDER } from '../../utils/sessionStatus';
-import { WEEKDAYS_SHORT, visibleDays, eventState, STATE_LABELS, formatMonth, formatShortDay, formatLongDay, parseKey } from './todayUtils';
+import { SESSION_STATES, SESSION_STATE_ORDER, isReschedulable } from '../../utils/sessionStatus';
+import { WEEKDAYS_SHORT, visibleDays, eventState, STATE_LABELS, formatMonth, formatShortDay, formatLongDay, parseKey } from '../today/todayUtils';
+import './SessionCalendar.css';
 
-/* Calendario de todos los deportistas para la pantalla Hoy.
-   Semana o mes, flechas, botón Hoy. Cada sesión es un chip (deportista,
-   entrenamiento, estado); pulsarlo abre la sesión. En móvil (`asList`) se
-   pinta como lista por días. */
-export default function TodayCalendar({
+/* Calendario de sesiones de todos los deportistas (Hoy y Agenda).
+   Semana o mes, flechas y botón Hoy. Cada sesión es un chip (deportista,
+   sesión y estado) con la barrita del color de su estado; al pulsarlo se
+   llama a onEventClick(ev, rect) para abrir el menú de la sesión.
+   - draggable: las sesiones que se pueden reprogramar se arrastran a otro
+     día (onDropEvent(ev, díaNuevo)).
+   - asList: en el móvil se pinta como lista por días. */
+export default function SessionCalendar({
   anchor, view, todayKey, events, status, error,
-  onPrev, onNext, onToday, onViewChange, onEventClick, onRetry, asList
+  onPrev, onNext, onToday, onViewChange, onEventClick, onRetry, asList,
+  draggable = false, onDropEvent,
 }) {
   const days = useMemo(() => visibleDays(anchor, view), [anchor, view]);
   const currentMonth = anchor.getMonth();
+  const [dragId, setDragId] = useState(null);
+  const [dropDay, setDropDay] = useState(null);
 
   // Eventos visibles agrupados por día.
-  const byDay = useMemo(() => {
+  const { byDay, byId } = useMemo(() => {
     const map = new Map();
+    const ids = new Map();
     for (const ev of events) {
       const state = eventState(ev, todayKey);
       if (!state) continue;
+      const item = { ...ev, state };
+      ids.set(ev.id, item);
       if (!map.has(ev.date)) map.set(ev.date, []);
-      map.get(ev.date).push({ ...ev, state });
+      map.get(ev.date).push(item);
     }
     for (const list of map.values()) {
-      list.sort((a, b) => (a.clientName || '').localeCompare(b.clientName || '', 'es'));
+      // Canceladas al final; el resto por nombre del deportista.
+      list.sort((a, b) => (a.state === 'cancelled') - (b.state === 'cancelled')
+        || (a.clientName || '').localeCompare(b.clientName || '', 'es'));
     }
-    return map;
+    return { byDay: map, byId: ids };
   }, [events, todayKey]);
 
   const title = view === 'week'
@@ -37,14 +49,25 @@ export default function TodayCalendar({
     ? days.includes(todayKey)
     : parseKey(todayKey).getMonth() === currentMonth && parseKey(todayKey).getFullYear() === anchor.getFullYear();
 
-  const Chip = ({ ev }) => (
-    <li>
+  const canDrag = (ev) => draggable && ev.type === 'workout' && isReschedulable(ev.status);
+
+  const chip = (ev) => (
+    <li key={ev.id}>
       <button
         type="button"
-        className={`tcal__chip tcal__chip--${ev.state}`}
+        className={`tcal__chip tcal__chip--${ev.state} ${dragId === ev.id ? 'tcal__chip--dragging' : ''}`}
         style={{ '--state-color': SESSION_STATES[ev.state].color }}
-        onClick={() => onEventClick(ev)}
-        aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}${ev.state === 'completed' && ev.rpe ? `, RPE ${ev.rpe}` : ''}`}
+        onClick={(e) => onEventClick(ev, e.currentTarget.getBoundingClientRect())}
+        draggable={canDrag(ev)}
+        onDragStart={canDrag(ev) ? (e) => {
+          e.dataTransfer.setData('text/plain', ev.id);
+          e.dataTransfer.effectAllowed = 'move';
+          setDragId(ev.id);
+        } : undefined}
+        onDragEnd={() => { setDragId(null); setDropDay(null); }}
+        title={`${ev.clientName} · ${ev.title}${ev.state === 'cancelled' && ev.cancelReason ? ` · Cancelada: ${ev.cancelReason}` : ''}${canDrag(ev) ? ' · Arrastra a otro día para reprogramar' : ''}`}
+        aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}${ev.state === 'completed' && ev.rpe ? `, RPE ${ev.rpe}` : ''}. Abrir menú de la sesión`}
+        aria-haspopup="menu"
       >
         <span className="tcal__chip-name">{ev.clientName}</span>
         <span className="tcal__chip-title">{ev.title}</span>
@@ -55,12 +78,32 @@ export default function TodayCalendar({
     </li>
   );
 
+  // Soltar una sesión en un día.
+  const dropProps = (d) => (!draggable ? {} : {
+    onDragOver: (e) => {
+      if (!dragId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (dropDay !== d) setDropDay(d);
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setDropDay(prev => (prev === d ? null : prev));
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      const ev = byId.get(e.dataTransfer.getData('text/plain') || dragId);
+      setDragId(null);
+      setDropDay(null);
+      if (ev && ev.date !== d && onDropEvent) onDropEvent(ev, d);
+    },
+  });
+
   let body;
   if (status === 'loading' && events.length === 0) {
-    body = <p className="today__state" role="status">Cargando calendario…</p>;
+    body = <p className="tcal__state" role="status">Cargando calendario…</p>;
   } else if (status === 'error') {
     body = (
-      <div className="today__state today__state--error" role="alert">
+      <div className="tcal__state tcal__state--error" role="alert">
         <p>No se pudo cargar el calendario. {error}</p>
         <button type="button" className="el__btn el__btn--ghost" onClick={onRetry}>Reintentar</button>
       </div>
@@ -68,7 +111,7 @@ export default function TodayCalendar({
   } else if (asList) {
     const withEvents = days.filter(d => byDay.has(d) && (view === 'week' || parseKey(d).getMonth() === currentMonth));
     body = withEvents.length === 0 ? (
-      <p className="today__state">No hay sesiones {view === 'week' ? 'esta semana' : 'este mes'}.</p>
+      <p className="tcal__state">No hay sesiones {view === 'week' ? 'esta semana' : 'este mes'}.</p>
     ) : (
       <ol className="tcal__list">
         {withEvents.map(d => (
@@ -77,7 +120,7 @@ export default function TodayCalendar({
               {d === todayKey ? 'Hoy · ' : ''}{formatLongDay(d)}
             </h3>
             <ul className="tcal__chips">
-              {byDay.get(d).map(ev => <Chip key={ev.id} ev={ev} />)}
+              {byDay.get(d).map(chip)}
             </ul>
           </li>
         ))}
@@ -94,8 +137,14 @@ export default function TodayCalendar({
           return (
             <section
               key={d}
-              className={`tcal__day ${d === todayKey ? 'tcal__day--today' : ''} ${outside ? 'tcal__day--outside' : ''}`}
+              className={[
+                'tcal__day',
+                d === todayKey ? 'tcal__day--today' : '',
+                outside ? 'tcal__day--outside' : '',
+                dropDay === d ? 'tcal__day--drop' : '',
+              ].join(' ')}
               aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
+              {...dropProps(d)}
             >
               <span className="tcal__day-num">
                 {d === todayKey ? <span className="tcal__today-pill">Hoy</span> : null}
@@ -103,7 +152,7 @@ export default function TodayCalendar({
               </span>
               {list.length > 0 && (
                 <ul className="tcal__chips">
-                  {list.slice(0, max).map(ev => <Chip key={ev.id} ev={ev} />)}
+                  {list.slice(0, max).map(chip)}
                   {list.length > max && (
                     <li className="tcal__more">+{list.length - max} más</li>
                   )}
@@ -157,4 +206,3 @@ export default function TodayCalendar({
     </div>
   );
 }
-

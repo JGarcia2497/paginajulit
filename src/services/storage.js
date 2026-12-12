@@ -1,6 +1,6 @@
 import { sessionService } from './session.js';
 import { firestoreService } from './firestoreService.js';
-import { saveAssignmentTx, rescheduleAssignmentTx, saveResultTx, reviewResult } from './domainWrites.js';
+import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivateAssignmentTx, saveResultTx, reviewResult } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
@@ -723,7 +723,8 @@ export const storage = {
     const assign = await firestoreService.getDocument('program_assignments', String(assignmentId));
     if (!assign) return;
     const waList = await getCollection('workout_assignments');
-    const linked = waList.filter(wa => String(wa.programAssignmentId) === String(assignmentId));
+    // Las canceladas no cuentan para el progreso.
+    const linked = waList.filter(wa => String(wa.programAssignmentId) === String(assignmentId) && wa.status !== 'cancelled');
 
     if (linked.length === 0) {
       assign.progressPercentage = 0;
@@ -1388,7 +1389,9 @@ export const storage = {
           assignmentId: wa.id,
           scheduledAt: scheduledDate,
           rpe: resultByAssignment.get(String(wa.id))?.feedbackRpe ?? null,
-          resultId: resultByAssignment.get(String(wa.id))?.id ?? null
+          resultId: resultByAssignment.get(String(wa.id))?.id ?? null,
+          cancelReason: wa.cancelReason || '',
+          programAssignmentId: wa.programAssignmentId || null
         });
       }
     });
@@ -1481,8 +1484,26 @@ export const storage = {
     return events;
   },
 
-  rescheduleWorkoutAssignment: async (assignmentId, newDateStr) => {
-    await rescheduleAssignmentTx(assignmentId, newDateStr);
+  // Devuelve { oldDate, oldStatus } para poder deshacer el cambio.
+  rescheduleWorkoutAssignment: async (assignmentId, newDateStr, opts = {}) => {
+    return rescheduleAssignmentTx(assignmentId, newDateStr, undefined, opts);
+  },
+
+  // Cancelar / reactivar: no se borra nada (ver domainWrites.js). El
+  // progreso del programa se recalcula porque las canceladas no cuentan.
+  cancelWorkoutAssignment: async (assignmentId, reason = '') => {
+    const a = await cancelAssignmentTx(assignmentId, reason);
+    if (a?.programAssignmentId) {
+      await storage.updateAssignmentProgress(a.programAssignmentId).catch(err => console.error(err));
+    }
+    return true;
+  },
+
+  reactivateWorkoutAssignment: async (assignmentId) => {
+    const a = await reactivateAssignmentTx(assignmentId);
+    if (a?.programAssignmentId) {
+      await storage.updateAssignmentProgress(a.programAssignmentId).catch(err => console.error(err));
+    }
     return true;
   }
 };
@@ -1494,7 +1515,7 @@ const coachOnlyMethods = [
   'saveWorkout', 'deleteWorkout', 'saveProgram', 'deleteProgram',
   'saveProgramAssignment', 'deleteProgramAssignment', 'savePrivateNote',
   'deletePrivateNote', 'revertMissedAssignment', 'saveWorkoutFeedback', 'markWorkoutResultReviewed',
-  'rescheduleWorkoutAssignment'
+  'rescheduleWorkoutAssignment', 'cancelWorkoutAssignment', 'reactivateWorkoutAssignment'
 ];
 
 const checkCoachPermission = () => {

@@ -5,9 +5,8 @@ import { toast } from '../../utils/toast';
 import { toDateKey } from '../../utils/dateUtils';
 import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutResult';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import AssignmentDetailModal from '../AssignmentDetailModal';
-import { RescheduleModal } from '../RescheduleModal';
-import TodayCalendar from './TodayCalendar';
+import SessionCalendar from '../calendar/SessionCalendar';
+import { useSessionActions } from '../calendar/useSessionActions';
 import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard } from './TodayCards';
 import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
 import { useNavigate } from 'react-router-dom';
@@ -186,17 +185,9 @@ export default function TodayDashboard() {
     }
   };
 
-  // ── Detalle y reprogramar ──
-  const [detailEvent, setDetailEvent] = useState(null);
-  const [rescheduleEvent, setRescheduleEvent] = useState(null);
-  const handleRescheduleSave = async (assignmentId, newDate) => {
-    await storage.rescheduleWorkoutAssignment(assignmentId, newDate);
-    toast.success('Sesión reprogramada');
-    setRescheduleEvent(null);
-    setDetailEvent(null);
-    loadCalendar();
-    loadRecent();
-  };
+  // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
+  const reloadAll = useCallback(() => { loadCalendar(); loadRecent(); }, [loadCalendar, loadRecent]);
+  const sessionActions = useSessionActions({ onChanged: reloadAll });
 
   const loadingBlock = { state: 'loading', items: [] };
   const block = (key) => derived ? derived[key] : loadingBlock;
@@ -217,7 +208,7 @@ export default function TodayDashboard() {
 
       <div className="today__layout">
         <div className="today__main">
-          <TodayCalendar
+          <SessionCalendar
             anchor={anchor}
             view={view}
             todayKey={todayKey}
@@ -229,7 +220,7 @@ export default function TodayDashboard() {
             onNext={() => shift(1)}
             onToday={() => setAnchor(new Date())}
             onViewChange={setView}
-            onEventClick={setDetailEvent}
+            onEventClick={sessionActions.openMenu}
             onRetry={loadCalendar}
           />
         </div>
@@ -248,21 +239,7 @@ export default function TodayDashboard() {
         </aside>
       </div>
 
-      {detailEvent && (
-        <AssignmentDetailModal
-          event={detailEvent}
-          readOnly={false}
-          onClose={() => setDetailEvent(null)}
-          onRescheduleClick={(ev) => setRescheduleEvent(ev)}
-        />
-      )}
-      {rescheduleEvent && (
-        <RescheduleModal
-          event={rescheduleEvent}
-          onClose={() => setRescheduleEvent(null)}
-          onSave={handleRescheduleSave}
-        />
-      )}
+      {sessionActions.layer}
     </section>
   );
 }

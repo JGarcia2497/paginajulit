@@ -80,3 +80,20 @@
 @media (max-width: 600px) {
   .toaster { left: 16px; right: 16px; max-width: none; }
 }
+
+.toast__action {
+  flex-shrink: 0;
+  align-self: center;
+  border: 1px solid var(--gray-200);
+  background: var(--white);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.toast__action:hover { background: var(--accent-soft); }
+.toast__action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

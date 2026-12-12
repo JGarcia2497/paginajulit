@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { roundsText, formatIntensity, blockToneVars } from '../utils/blockTypes';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
-import { formatDate } from '../utils/dateUtils';
+import { formatDate, toDateKey } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
 import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
@@ -846,9 +846,15 @@ export default function ClientPortal() {
   const agendaItems = useMemo(() => {
     let items = [];
     if (activeFilter === 'pending') {
-      items = assignments.filter(a => a.status === 'pending' || a.status === 'in_progress');
+      // Las canceladas de hoy en adelante también se ven aquí (tachadas),
+      // para que el deportista sepa que ya no tiene que hacerlas.
+      const todayStr = toDateKey(new Date());
+      items = assignments.filter(a => a.status === 'pending' || a.status === 'in_progress'
+        || (a.status === 'cancelled' && (a.scheduledAt || '') >= todayStr));
     } else {
-      const pastAssignments = assignments.filter(a => a.status === 'completed' || a.status === 'cancelled' || a.status === 'missed');
+      const todayStr = toDateKey(new Date());
+      const pastAssignments = assignments.filter(a => a.status === 'completed' || a.status === 'missed'
+        || (a.status === 'cancelled' && (a.scheduledAt || '') < todayStr));
       const freeSessions = workoutResults.filter(r => r.workoutAssignmentId === null || r.workoutAssignmentId === undefined).map(r => ({
         ...r,
         isFreeSession: true,
@@ -1099,6 +1105,10 @@ export default function ClientPortal() {
                   clientId={userProfile?.clientId || null}
                   readOnly={true}
                   onReadOnlyEventClick={async (ev) => {
+                    if (ev.type === 'workout' && ev.status === 'cancelled') {
+                      toast.info(`Sesión cancelada por tu entrenador${ev.cancelReason ? `: ${ev.cancelReason}` : '.'}`);
+                      return;
+                    }
                     if (ev.type === 'workout' && userProfile?.clientId) {
                       const allWa = await storage.getWorkoutAssignments(userProfile.clientId);
                       const assignment = allWa.find(a => String(a.id) === String(ev.assignmentId));
@@ -1170,6 +1180,11 @@ export default function ClientPortal() {
                       <span className="cp__agenda-meta">
                         📅 Programado: {formatDate(a.scheduledAt)} · {a.plannedSnapshot?.estimatedDurationMinutes || 60} minutos
                       </span>
+                      {a.status === 'cancelled' && (
+                        <span className="cp__cancelled-note">
+                          Tu entrenador ha cancelado esta sesión{a.cancelReason ? `: ${a.cancelReason}` : '.'}
+                        </span>
+                      )}
                       {res && res.status === 'draft' && (
                         <span style={{ fontSize: '0.7rem', color: '#a16207', fontWeight: 'bold', display: 'block', marginTop: '4px' }}>
                           ⚠️ Tienes progreso guardado en borrador.
@@ -1193,7 +1208,9 @@ export default function ClientPortal() {
                       >
                         ⬇
                       </button>
-                      {a.status === 'completed' ? (
+                      {a.status === 'cancelled' ? (
+                        <span className="cp__cancelled-tag">Cancelada</span>
+                      ) : a.status === 'completed' ? (
                         <button
                           className="el__btn el__btn--ghost"
                           style={{ height: '32px', fontSize: '0.75rem', padding: '0 12px' }}

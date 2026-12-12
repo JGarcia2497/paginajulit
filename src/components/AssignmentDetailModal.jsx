@@ -123,6 +123,12 @@ export default function AssignmentDetailModal({
             )}
           </div>
 
+          {event.status === 'cancelled' && (
+            <p style={{ fontSize: '0.875rem', color: 'var(--gray-600)' }}>
+              Sesión cancelada{event.cancelReason ? ` · Motivo: ${event.cancelReason}` : ''}.
+            </p>
+          )}
+
           {event.clientName && (
             <div>
               <span style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 'bold' }}>

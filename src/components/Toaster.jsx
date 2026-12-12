@@ -17,6 +17,15 @@ export default function Toaster() {
     <div key={t.id} className={`toast toast--${t.type}`}>
       <span className="toast__icon" aria-hidden="true">{ICON[t.type]}</span>
       <span className="toast__msg">{t.message}</span>
+      {t.action && (
+        <button
+          type="button"
+          className="toast__action"
+          onClick={() => { dismissToast(t.id); t.action.onClick(); }}
+        >
+          {t.action.label}
+        </button>
+      )}
       <button type="button" className="toast__close" onClick={() => dismissToast(t.id)} aria-label="Cerrar aviso">×</button>
     </div>
   ));

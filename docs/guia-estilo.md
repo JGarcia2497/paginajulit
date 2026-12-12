@@ -103,6 +103,8 @@ Igual en la web, el portal del deportista y el PDF:
 | Columnas de ancho ajustable | `builder/PanelResizer.jsx` (el tirador del constructor) |
 | Bloque de una sesión | Tarjeta blanca con barrita (`.block-bar` + `blockToneVars`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
+| Calendario de sesiones (Hoy y Agenda) | `calendar/SessionCalendar.jsx` |
+| Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
 | Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |
 | Preferencias de vista que se recuerdan | `hooks/useStoredState.js` |
 | Iconos | `lucide-react`, de línea. **Sin emojis** |

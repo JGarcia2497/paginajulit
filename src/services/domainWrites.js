@@ -4,7 +4,7 @@
 // de auditoría juntos, con control de versión), y la seguridad está en
 // firestore.rules (workout_assignments, workout_results y audit_logs).
 
-import { collection, doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, deleteField, doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../config/firebase';
 
 const CONFLICT_MSG = 'Otra persona ha modificado este elemento a la vez. Recarga la página e inténtalo de nuevo.';
@@ -60,21 +60,39 @@ export async function saveAssignmentTx(assignment) {
   });
 }
 
-/** Cambia la fecha de una asignación (entrenador u owner). */
-export async function rescheduleAssignmentTx(assignmentId, newDate, version) {
+function localTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Cambia la fecha de una asignación (entrenador u owner).
+ * Una sesión "perdida" que se lleva a hoy o más adelante vuelve a estar
+ * pendiente. `restoreStatus` (para "Deshacer") deja el estado que tenía.
+ * Devuelve { oldDate, oldStatus } para poder deshacer.
+ */
+export async function rescheduleAssignmentTx(assignmentId, newDate, version, { restoreStatus } = {}) {
   const ref = doc(db, 'workout_assignments', String(assignmentId));
+  let previous = null;
 
   await runTransaction(db, async (t) => {
     const snap = await t.get(ref);
     if (!snap.exists()) throw new Error('Asignación no encontrada.');
     const current = snap.data();
     if (version !== undefined && (current.version || 0) !== version) throw new Error(CONFLICT_MSG);
+    if (['completed', 'in_progress', 'cancelled'].includes(current.status) && !restoreStatus) {
+      throw new Error('Esta sesión ya no se puede reprogramar.');
+    }
+    previous = { oldDate: current.scheduledAt ?? null, oldStatus: current.status ?? 'pending' };
 
-    t.update(ref, {
+    const update = {
       scheduledAt: newDate,
       version: (current.version || 0) + 1,
       updatedAt: new Date().toISOString()
-    });
+    };
+    if (restoreStatus) update.status = restoreStatus;
+    else if (current.status === 'missed' && newDate >= localTodayKey()) update.status = 'pending';
+    t.update(ref, update);
 
     auditEntry(t, {
       orgId: current.orgId,
@@ -84,6 +102,85 @@ export async function rescheduleAssignmentTx(assignmentId, newDate, version) {
       details: { oldDate: current.scheduledAt ?? null, newDate }
     });
   });
+  return previous;
+}
+
+/**
+ * Cancela una sesión (entrenador u owner). No se borra: queda "cancelled"
+ * con el motivo, quién y cuándo, y el estado que tenía para poder
+ * reactivarla. Las completadas no se cancelan.
+ */
+export async function cancelAssignmentTx(assignmentId, reason = '') {
+  const ref = doc(db, 'workout_assignments', String(assignmentId));
+  const uid = actorId();
+  let data = null;
+
+  await runTransaction(db, async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists()) throw new Error('Asignación no encontrada.');
+    const current = snap.data();
+    if (current.status === 'cancelled') throw new Error('Esta sesión ya está cancelada.');
+    if (current.status === 'completed') throw new Error('Una sesión completada no se puede cancelar.');
+    const now = new Date().toISOString();
+
+    t.update(ref, {
+      status: 'cancelled',
+      statusBeforeCancel: current.status || 'pending',
+      cancelReason: (reason || '').trim(),
+      cancelledAt: now,
+      cancelledBy: uid,
+      version: (current.version || 0) + 1,
+      updatedAt: now
+    });
+    data = current;
+
+    auditEntry(t, {
+      orgId: current.orgId,
+      action: 'WORKOUT_ASSIGNMENT_CANCELLED',
+      entityId: String(assignmentId),
+      entityType: 'workout_assignment',
+      details: { clientId: current.clientId ?? null, date: current.scheduledAt ?? null, reason: (reason || '').trim() }
+    });
+  });
+  return data;
+}
+
+/**
+ * Reactiva una sesión cancelada: vuelve a pendiente (o a perdida si su fecha
+ * ya pasó) y se quitan los datos de la cancelación.
+ */
+export async function reactivateAssignmentTx(assignmentId) {
+  const ref = doc(db, 'workout_assignments', String(assignmentId));
+  let data = null;
+
+  await runTransaction(db, async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists()) throw new Error('Asignación no encontrada.');
+    const current = snap.data();
+    if (current.status !== 'cancelled') throw new Error('Esta sesión no está cancelada.');
+    const date = (current.scheduledAt || '').split('T')[0];
+    const status = date && date < localTodayKey() ? 'missed' : 'pending';
+
+    t.update(ref, {
+      status,
+      statusBeforeCancel: deleteField(),
+      cancelReason: deleteField(),
+      cancelledAt: deleteField(),
+      cancelledBy: deleteField(),
+      version: (current.version || 0) + 1,
+      updatedAt: new Date().toISOString()
+    });
+    data = { ...current, status };
+
+    auditEntry(t, {
+      orgId: current.orgId,
+      action: 'WORKOUT_ASSIGNMENT_REACTIVATED',
+      entityId: String(assignmentId),
+      entityType: 'workout_assignment',
+      details: { clientId: current.clientId ?? null, date: current.scheduledAt ?? null }
+    });
+  });
+  return data;
 }
 
 /**
