@@ -350,3 +350,182 @@
   font-weight: 500;
   color: var(--red);
 }
+
+/* "+N más": abre el día entero. */
+button.tcal__more {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  text-align: left;
+}
+
+button.tcal__more:hover {
+  background: var(--accent-soft);
+}
+
+/* Modo "fill" (Agenda): el calendario ocupa todo el alto disponible y
+   cada día enseña las sesiones que le caben. */
+.tcal--fill {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  gap: 8px;
+}
+
+.tcal--fill .tcal__grid {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto repeat(var(--tcal-rows, 5), minmax(0, 1fr));
+}
+
+.tcal--fill .tcal__day,
+.tcal--fill .tcal__grid--week .tcal__day {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tcal--fill .tcal__chips {
+  position: relative;
+  background: inherit;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tcal--fill .tcal__chip-li--hidden {
+  visibility: hidden;
+}
+
+.tcal--fill .tcal__day-num .tcal__more {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 0 6px;
+  line-height: 20px;
+}
+
+.tcal--fill .tcal__today-pill + .tcal__more {
+  margin-left: 4px;
+}
+
+.tcal--fill .tcal__chip {
+  padding: 2px 6px 2px 12px;
+  gap: 0;
+}
+
+.tcal--fill .tcal__chip::before {
+  top: 4px;
+  max-height: calc(100% - 8px);
+}
+
+.tcal--fill .tcal__chip-name {
+  font-size: 0.75rem;
+}
+
+.tcal--fill .tcal__chip-title {
+  font-size: 0.6875rem;
+  line-height: 1.25;
+}
+
+.tcal--fill .tcal__day {
+  padding: 4px;
+  gap: 3px;
+}
+
+.tcal--fill .tcal__chips {
+  gap: 3px;
+}
+
+/* Nombre completo del deportista (hasta 2 líneas) y la sesión debajo. */
+.tcal--fill .tcal__chip-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.25;
+}
+
+.tcal--fill .tcal__grid--month .tcal__chip-title {
+  display: block;
+}
+
+.tcal--fill .tcal__chip-state {
+  display: none;
+}
+
+/* Día abierto desde "+N más" */
+.tday {
+  position: fixed;
+  z-index: 1200;
+  width: 280px;
+  max-height: min(420px, calc(100vh - 24px));
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.15));
+}
+
+.tday__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 8px 12px;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.tday__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.tday__title::first-letter {
+  text-transform: uppercase;
+}
+
+.tday__holiday {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--gray-600);
+}
+
+.tday__close {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--gray-600);
+  cursor: pointer;
+}
+
+.tday__close:hover {
+  background: var(--gray-50);
+}
+
+.tday__body {
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.tday__body .tcal__chip-title {
+  display: block;
+}
+
+.tday__body .tcal__chip-name {
+  white-space: normal;
+}
+
+.tday__body .tcal__chip > span {
+  white-space: normal;
+}

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import DayPopover from './DayPopover';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SESSION_STATES, SESSION_STATE_ORDER, isReschedulable } from '../../utils/sessionStatus';
 import { WEEKDAYS_SHORT, visibleDays, eventState, STATE_LABELS, formatMonth, formatShortDay, formatLongDay, parseKey } from '../today/todayUtils';
@@ -12,16 +13,23 @@ import './SessionCalendar.css';
      día (onDropEvent(ev, díaNuevo)).
    - asList: en el móvil se pinta como lista por días.
    - holidayOf(díaClave): festivo de ese día; se pinta con fondo rojo muy
-     suave y su nombre al pasar el ratón. */
+     suave y su nombre al pasar el ratón.
+   - fill: ocupa todo el alto de su contenedor (Agenda). Cada día enseña las
+     sesiones que le caben y el resto en "+N más", que abre el día entero.
+     Sin fill, el mes enseña 3 por día y la semana todas. */
 export default function SessionCalendar({
   anchor, view, todayKey, events, status, error,
   onPrev, onNext, onToday, onViewChange, onEventClick, onRetry, asList,
-  draggable = false, onDropEvent, holidayOf,
+  draggable = false, onDropEvent, holidayOf, fill = false,
 }) {
   const days = useMemo(() => visibleDays(anchor, view), [anchor, view]);
   const currentMonth = anchor.getMonth();
   const [dragId, setDragId] = useState(null);
   const [dropDay, setDropDay] = useState(null);
+  const [openDay, setOpenDay] = useState(null); // { day, rect }
+  const gridRef = useRef(null);
+  // Con fill: cuántas sesiones caben en cada día (se mide tras pintar).
+  const [fits, setFits] = useState({});
 
   // Eventos visibles agrupados por día.
   const { byDay, byId } = useMemo(() => {
@@ -53,13 +61,14 @@ export default function SessionCalendar({
 
   const canDrag = (ev) => draggable && ev.type === 'workout' && isReschedulable(ev.status);
 
-  const chip = (ev) => (
-    <li key={ev.id}>
+  const chip = (ev, hidden = false) => (
+    <li key={ev.id} className={hidden ? 'tcal__chip-li--hidden' : undefined} aria-hidden={hidden || undefined}>
       <button
         type="button"
         className={`tcal__chip tcal__chip--${ev.state} ${dragId === ev.id ? 'tcal__chip--dragging' : ''}`}
         style={{ '--state-color': SESSION_STATES[ev.state].color }}
-        onClick={(e) => onEventClick(ev, e.currentTarget.getBoundingClientRect())}
+        onClick={(e) => { setOpenDay(null); onEventClick(ev, e.currentTarget.getBoundingClientRect()); }}
+        tabIndex={hidden ? -1 : undefined}
         draggable={canDrag(ev)}
         onDragStart={canDrag(ev) ? (e) => {
           e.dataTransfer.setData('text/plain', ev.id);
@@ -100,6 +109,46 @@ export default function SessionCalendar({
     },
   });
 
+  // Medir qué sesiones caben en cada día. Las que no, se quedan pintadas
+  // pero invisibles (ocupan su sitio), así la medida no depende de cuántas
+  // se ven ahora y no hay saltos al redimensionar.
+  const gridMode = !asList && status !== 'error' && !(status === 'loading' && events.length === 0);
+  useLayoutEffect(() => {
+    if (!fill || !gridMode) return undefined;
+    const grid = gridRef.current;
+    if (!grid) return undefined;
+    const measure = () => {
+      const next = {};
+      grid.querySelectorAll('[data-day]').forEach(ul => {
+        const items = [...ul.children].filter(li => !li.classList.contains('tcal__more-li'));
+        const h = ul.clientHeight;
+        next[ul.dataset.day] = items.filter(li => li.offsetTop + li.offsetHeight <= h + 1).length;
+      });
+      setFits(prev => {
+        const same = Object.keys(next).length === Object.keys(prev).length
+          && Object.entries(next).every(([d, k]) => prev[d] === k);
+        return same ? prev : next;
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(grid);
+    return () => ro.disconnect();
+  }, [fill, gridMode, byDay, view, days]);
+
+  // "+N más": abre el día con todas sus sesiones. En la Agenda va junto al
+  // número del día para no quitar sitio a las sesiones.
+  const moreBtn = (d, total, hidden) => (
+    <button
+      type="button"
+      className="tcal__more"
+      onClick={(e) => setOpenDay({ day: d, rect: e.currentTarget.getBoundingClientRect() })}
+      aria-label={`Ver las ${total} sesiones del ${formatLongDay(d)}`}
+    >
+      +{hidden} más
+    </button>
+  );
+
   let body;
   if (status === 'loading' && events.length === 0) {
     body = <p className="tcal__state" role="status">Cargando calendario…</p>;
@@ -123,7 +172,7 @@ export default function SessionCalendar({
               {holidayOf?.(d) && <span className="tcal__holiday-name"> · Festivo: {holidayOf(d).name}</span>}
             </h3>
             <ul className="tcal__chips">
-              {byDay.get(d).map(chip)}
+              {byDay.get(d).map(ev => chip(ev))}
             </ul>
           </li>
         ))}
@@ -131,13 +180,16 @@ export default function SessionCalendar({
     );
   } else {
     body = (
-      <div className={`tcal__grid tcal__grid--${view}`}>
+      <div ref={gridRef} className={`tcal__grid tcal__grid--${view}`} style={{ '--tcal-rows': days.length / 7 }}>
         {WEEKDAYS_SHORT.map(w => <div key={w} className="tcal__weekday" aria-hidden="true">{w}</div>)}
         {days.map(d => {
           const list = byDay.get(d) || [];
           const holiday = holidayOf?.(d) || null;
           const outside = view === 'month' && parseKey(d).getMonth() !== currentMonth;
-          const max = view === 'month' ? 3 : Infinity;
+          // Cuántas se ven: con fill, las que caben (medidas); sin fill,
+          // 3 en el mes y todas en la semana.
+          const max = fill ? (fits[d] ?? list.length) : (view === 'month' ? 3 : Infinity);
+          const hiddenCount = Math.max(0, list.length - max);
           return (
             <section
               key={d}
@@ -156,13 +208,14 @@ export default function SessionCalendar({
                 <span className="tcal__day-n">{parseKey(d).getDate()}</span>
                 {holiday && <span className="tcal__holiday-tag">{holiday.name}</span>}
                 {d === todayKey ? <span className="tcal__today-pill">Hoy</span> : null}
+                {fill && hiddenCount > 0 && moreBtn(d, list.length, hiddenCount)}
               </span>
-              {list.length > 0 && (
-                <ul className="tcal__chips">
-                  {list.slice(0, max).map(chip)}
-                  {list.length > max && (
-                    <li className="tcal__more">+{list.length - max} más</li>
-                  )}
+              {(list.length > 0 || fill) && (
+                <ul className="tcal__chips" data-day={d}>
+                  {fill
+                    ? list.map((ev, i) => chip(ev, i >= max))
+                    : list.slice(0, max).map(ev => chip(ev))}
+                  {!fill && hiddenCount > 0 && <li className="tcal__more-li">{moreBtn(d, list.length, hiddenCount)}</li>}
                 </ul>
               )}
             </section>
@@ -173,7 +226,7 @@ export default function SessionCalendar({
   }
 
   return (
-    <div className="tcal">
+    <div className={`tcal ${fill ? 'tcal--fill' : ''}`}>
       <div className="tcal__toolbar">
         <div className="tcal__nav">
           <button type="button" className="tcal__icon-btn" onClick={onPrev} aria-label={view === 'week' ? 'Semana anterior' : 'Mes anterior'}>
@@ -204,6 +257,17 @@ export default function SessionCalendar({
       </div>
 
       {body}
+
+      {openDay && (
+        <DayPopover
+          day={openDay.day}
+          rect={openDay.rect}
+          holiday={holidayOf?.(openDay.day) || null}
+          onClose={() => setOpenDay(null)}
+        >
+          <ul className="tcal__chips">{(byDay.get(openDay.day) || []).map(ev => chip(ev))}</ul>
+        </DayPopover>
+      )}
 
       <ul className="tcal__legend" aria-label="Leyenda">
         {SESSION_STATE_ORDER.map(k => (

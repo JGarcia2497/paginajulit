@@ -1,0 +1,42 @@
+/* Agenda (GlobalCalendar.jsx) */
+.agenda__filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agenda__filters .fsel {
+  min-width: 180px;
+}
+
+.agenda__filters .fsel--sm .fsel__trigger {
+  height: 36px;
+}
+
+/* Escritorio: el calendario ocupa todo el alto bajo el menú, sin scroll. */
+@media (min-width: 641px) {
+  .agenda {
+    height: calc(100vh - var(--nav-h));
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 12px;
+  }
+
+  .agenda .agenda__header {
+    flex-shrink: 0;
+    margin-bottom: 10px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .agenda__filters {
+    flex: 1 1 100%;
+  }
+
+  .agenda__filters .fsel {
+    flex: 1;
+    min-width: 0;
+  }
+}

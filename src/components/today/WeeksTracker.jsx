@@ -210,15 +210,17 @@ export default function WeeksTracker({
       <div className="wt__bar">
         <h2 id="wt-title" className="wt__title">Próximas semanas</h2>
         <div className="wt__filters">
-          <FilterSelect
-            value={groupId}
-            onChange={setGroupId}
-            options={groupOptions}
-            placeholder="Grupo"
-            ariaLabel="Filtrar por grupo"
-            searchPlaceholder="Buscar grupo…"
-            size="sm"
-          />
+          {groupOptions.length > 0 && (
+            <FilterSelect
+              value={groupId}
+              onChange={setGroupId}
+              options={groupOptions}
+              placeholder="Grupo"
+              ariaLabel="Filtrar por grupo"
+              searchPlaceholder="Buscar grupo…"
+              size="sm"
+            />
+          )}
           <label className="wt__search">
             <Search size={14} strokeWidth={2.25} aria-hidden="true" />
             <input

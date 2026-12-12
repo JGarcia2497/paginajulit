@@ -12,9 +12,13 @@ import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import { visibleDays } from './today/todayUtils';
 import { Plus } from 'lucide-react';
 import { useHolidays } from '../hooks/useHolidays';
+import { loadGroupCatalog, clientInGroup, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
+import './Agenda.css';
 
-/* Agenda (/coach/schedule): el mismo calendario que Hoy, con filtros. Las
-   sesiones se reprograman arrastrándolas a otro día o desde su menú. */
+/* Agenda (/coach/schedule): el mismo calendario que Hoy, con filtros de
+   cliente y grupo. En escritorio ocupa todo el alto de la pantalla (cada día
+   enseña las sesiones que le caben y "+N más" abre el día). Las sesiones se
+   reprograman arrastrándolas a otro día o desde su menú. */
 export default function GlobalCalendar() {
   const { userProfile } = useAuth();
   const isOwner = userProfile?.role === 'owner';
@@ -25,6 +29,8 @@ export default function GlobalCalendar() {
   const [view, setView] = useStoredState('julit.agenda.vista', 'month');
   const [clients, setClients] = useState([]);
   const [selectedClientId, setSelectedClientId] = useState('');
+  const [groupId, setGroupId] = useState(null);
+  const [catalog, setCatalog] = useState({ groups: [], subgroups: [] });
   const [cal, setCal] = useState({ status: 'loading', events: [], error: '' });
   const [quickAssignDate, setQuickAssignDate] = useState(null);
   const calRequest = useRef(0);
@@ -58,6 +64,25 @@ export default function GlobalCalendar() {
 
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
 
+  useEffect(() => {
+    let alive = true;
+    loadGroupCatalog()
+      .then(c => { if (alive) setCatalog({ groups: c.groups || [], subgroups: c.subgroups || [] }); })
+      .catch(err => console.error(err));
+    return () => { alive = false; };
+  }, []);
+
+  const groupOptions = useMemo(() => buildGroupOptions(catalog.groups, catalog.subgroups).map(o => ({
+    value: o.id,
+    label: o.isSubgroup ? groupDisplayName(o.id, catalog.groups, catalog.subgroups) : o.name,
+  })), [catalog]);
+
+  const clientsById = useMemo(() => new Map(clients.map(c => [String(c.id), c])), [clients]);
+  const clientOptions = useMemo(() => clients
+    .filter(c => !groupId || clientInGroup(c, groupId, catalog.subgroups))
+    .map(c => ({ value: String(c.id), label: `${c.firstName || ''} ${c.lastName || ''}`.trim() }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es')), [clients, groupId, catalog.subgroups]);
+
   const { holidayOf } = useHolidays();
   const sessionActions = useSessionActions({ onChanged: loadCalendar, holidayOf });
 
@@ -70,32 +95,55 @@ export default function GlobalCalendar() {
     });
   };
 
-  const visibleEvents = useMemo(() => (
-    selectedClientId ? cal.events.filter(ev => String(ev.clientId) === String(selectedClientId)) : cal.events
-  ), [cal.events, selectedClientId]);
+  const visibleEvents = useMemo(() => cal.events.filter(ev => {
+    if (selectedClientId && String(ev.clientId) !== String(selectedClientId)) return false;
+    if (groupId) {
+      const c = clientsById.get(String(ev.clientId));
+      if (!c || !clientInGroup(c, groupId, catalog.subgroups)) return false;
+    }
+    return true;
+  }), [cal.events, selectedClientId, groupId, clientsById, catalog.subgroups]);
 
   return (
-    <div className="view-container cal__page">
+    <div className="view-container agenda">
       <PageHeader
         title="Agenda"
+        className="agenda__header"
         actions={
-          <button type="button" className="ph__btn" onClick={() => setQuickAssignDate(todayKey)}>
-            <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-            Asignar sesión
-          </button>
+          <>
+            <div className="agenda__filters">
+              {groupOptions.length > 0 && (
+                <FilterSelect
+                  size="sm"
+                  value={groupId}
+                  onChange={(v) => {
+                    setGroupId(v || null);
+                    const c = clientsById.get(String(selectedClientId));
+                    if (v && c && !clientInGroup(c, v, catalog.subgroups)) setSelectedClientId('');
+                  }}
+                  options={groupOptions}
+                  placeholder="Grupo"
+                  ariaLabel="Filtrar por grupo"
+                  searchPlaceholder="Buscar grupo…"
+                />
+              )}
+              <FilterSelect
+                size="sm"
+                value={selectedClientId || null}
+                onChange={(v) => setSelectedClientId(v || '')}
+                options={clientOptions}
+                placeholder="Cliente"
+                ariaLabel="Filtrar por cliente"
+                searchPlaceholder="Buscar cliente…"
+              />
+            </div>
+            <button type="button" className="ph__btn" onClick={() => setQuickAssignDate(todayKey)}>
+              <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+              Asignar sesión
+            </button>
+          </>
         }
-      >
-        <div className="agenda__filters">
-          <FilterSelect
-            value={selectedClientId || null}
-            onChange={(v) => setSelectedClientId(v || '')}
-            options={clients.map(c => ({ value: String(c.id), label: `${c.firstName || ''} ${c.lastName || ''}`.trim() }))}
-            placeholder="Cliente"
-            ariaLabel="Filtrar por cliente"
-            searchPlaceholder="Buscar cliente…"
-          />
-        </div>
-      </PageHeader>
+      />
 
       <SessionCalendar
         anchor={anchor}
@@ -105,6 +153,7 @@ export default function GlobalCalendar() {
         status={cal.status}
         error={cal.error}
         asList={isMobile}
+        fill={!isMobile}
         onPrev={() => shift(-1)}
         onNext={() => shift(1)}
         onToday={() => setAnchor(new Date())}
