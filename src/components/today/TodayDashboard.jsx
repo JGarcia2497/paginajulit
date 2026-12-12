@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
 import PageHeader from '../ui/PageHeader';
 import './Today.css';
+import { useHolidays } from '../../hooks/useHolidays';
 
 const capitalize = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
@@ -187,7 +188,8 @@ export default function TodayDashboard() {
 
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
   const reloadAll = useCallback(() => { loadCalendar(); loadRecent(); }, [loadCalendar, loadRecent]);
-  const sessionActions = useSessionActions({ onChanged: reloadAll });
+  const { holidayOf } = useHolidays();
+  const sessionActions = useSessionActions({ onChanged: reloadAll, holidayOf });
 
   const loadingBlock = { state: 'loading', items: [] };
   const block = (key) => derived ? derived[key] : loadingBlock;
@@ -221,6 +223,7 @@ export default function TodayDashboard() {
             onToday={() => setAnchor(new Date())}
             onViewChange={setView}
             onEventClick={sessionActions.openMenu}
+            holidayOf={holidayOf}
             onRetry={loadCalendar}
           />
         </div>

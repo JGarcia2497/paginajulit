@@ -11,6 +11,7 @@ import { useSessionActions } from './calendar/useSessionActions';
 import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import { visibleDays } from './today/todayUtils';
 import { Plus } from 'lucide-react';
+import { useHolidays } from '../hooks/useHolidays';
 
 /* Agenda (/coach/schedule): el mismo calendario que Hoy, con filtros. Las
    sesiones se reprograman arrastrándolas a otro día o desde su menú. */
@@ -57,7 +58,8 @@ export default function GlobalCalendar() {
 
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
 
-  const sessionActions = useSessionActions({ onChanged: loadCalendar });
+  const { holidayOf } = useHolidays();
+  const sessionActions = useSessionActions({ onChanged: loadCalendar, holidayOf });
 
   const shift = (dir) => {
     setAnchor(prev => {
@@ -108,6 +110,7 @@ export default function GlobalCalendar() {
         onToday={() => setAnchor(new Date())}
         onViewChange={setView}
         onEventClick={sessionActions.openMenu}
+        holidayOf={holidayOf}
         onRetry={loadCalendar}
         draggable={!isMobile}
         onDropEvent={(ev, d) => sessionActions.moveSession(ev, d).catch(() => {})}

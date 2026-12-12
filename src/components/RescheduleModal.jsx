@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createFocusTrap } from '../utils/focusTrap';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { useHolidays } from '../hooks/useHolidays';
+import { formatShortDay } from './today/todayUtils';
+import { getStatusLabel } from './CalendarGrid';
 
 export const RescheduleModal = ({ event, onClose, onSave }) => {
   const [newDate, setNewDate] = useState(event?.date || '');
   const [error, setError] = useState(null);
   const modalRef = useRef(null);
+  const { holidayOf } = useHolidays();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -52,7 +56,7 @@ export const RescheduleModal = ({ event, onClose, onSave }) => {
     <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rm-modal-title" {...overlayCloseProps(() => onClose())}>
       <div className="el__modal" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()} ref={modalRef}>
         <div className="el__modal-header">
-          <h2 id="rm-modal-title" className="el__modal-title">Reprogramar Evento</h2>
+          <h2 id="rm-modal-title" className="el__modal-title">Reprogramar sesión</h2>
           <button className="el__modal-close" onClick={onClose} aria-label="Cerrar modal">✕</button>
         </div>
         
@@ -61,14 +65,14 @@ export const RescheduleModal = ({ event, onClose, onSave }) => {
           <p><strong>Título:</strong> {event.title}</p>
           <p><strong>Cliente:</strong> {event.clientName}</p>
           <p><strong>Tipo:</strong> {event.type === 'free_session' ? 'Sesión Libre' : event.type === 'program_start' ? 'Inicio Programa' : event.type === 'program_end' ? 'Fin Programa' : 'Entrenamiento'}</p>
-          {event.type === 'workout' && <p><strong>Estado:</strong> {event.status}</p>}
+          {event.type === 'workout' && <p><strong>Estado:</strong> {getStatusLabel(event.status, event.type, event.date)}</p>}
         </div>
 
         {isReschedulable ? (
           <div>
             <h3>Reprogramar</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--gray-500)', marginBottom: '10px' }}>
-              Selecciona una nueva fecha. Si la sesión estaba "missed" y la mueves a hoy o al futuro, volverá a estar "pending".
+              Elige la nueva fecha. Si la sesión estaba perdida y la llevas a hoy o más adelante, vuelve a quedar programada.
             </p>
             <div className="el__field">
               <label className="el__label">Nueva Fecha</label>
@@ -80,6 +84,11 @@ export const RescheduleModal = ({ event, onClose, onSave }) => {
               />
             </div>
             
+            {holidayOf(newDate) && (
+              <p className="wa__holiday-warn" role="status">
+                El {formatShortDay(newDate)} es festivo: {holidayOf(newDate).name}{holidayOf(newDate).tentative ? ' (pendiente de confirmar)' : ''}.
+              </p>
+            )}
             {error && <div className="gc__alert" style={{ background: '#fff5f5', borderColor: '#fca5a5', color: '#c53030', marginTop: '10px' }}>{error}</div>}
             
             <div className="el__modal-footer" style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>

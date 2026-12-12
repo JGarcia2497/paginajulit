@@ -1,0 +1,159 @@
+/* Catálogo de festivos (Ajustes › Catálogos › Festivos) */
+.hol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hol__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hol__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+.hol__table {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.hol__row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 120px 110px 84px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--gray-100);
+  font-size: 0.875rem;
+  color: var(--gray-800);
+}
+
+.hol__row--head {
+  min-height: 36px;
+  border-top: none;
+  background: var(--gray-50);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.hol__row--edit {
+  background: var(--accent-soft);
+}
+
+.hol__year {
+  padding: 6px 12px;
+  border-top: 1px solid var(--gray-100);
+  background: var(--off-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gray-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.hol__date {
+  font-variant-numeric: tabular-nums;
+  color: var(--gray-700);
+}
+
+.hol__date::first-letter { text-transform: uppercase; }
+
+.hol__name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.hol__type,
+.hol__ok {
+  color: var(--gray-600);
+  font-size: 0.8125rem;
+}
+
+.hol__pending {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--orange-text);
+}
+
+.hol__input {
+  height: 36px;
+  min-width: 0;
+  font-size: 0.875rem;
+  padding: 0 8px;
+}
+
+.hol__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--gray-700);
+  cursor: pointer;
+}
+
+.hol__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.hol__icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+
+.hol__icon-btn:hover:not(:disabled) { background: var(--gray-50); color: var(--gray-800); border-color: var(--gray-200); }
+.hol__icon-btn:disabled { opacity: 0.4; cursor: default; }
+.hol__icon-btn--ok { color: var(--accent); }
+.hol__icon-btn--danger:hover:not(:disabled) { color: var(--red); }
+.hol__icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.hol__empty {
+  padding: 12px;
+  border-top: 1px solid var(--gray-100);
+  font-size: 0.875rem;
+  color: var(--gray-500);
+}
+
+@media (max-width: 720px) {
+  .hol__row {
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-areas: 'name name name actions' 'date type pend actions';
+    column-gap: 8px;
+    row-gap: 0;
+    font-size: 0.8125rem;
+    padding: 8px 12px;
+  }
+  .hol__row--head { display: none; }
+  .hol__row > :nth-child(1) { grid-area: date; }
+  .hol__row > :nth-child(2) { grid-area: name; }
+  .hol__row > :nth-child(3) { grid-area: type; }
+  .hol__row > :nth-child(4) { grid-area: pend; }
+  .hol__ok { display: none; }
+  .hol__row > :nth-child(5) { grid-area: actions; }
+  .hol__row--edit {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: none;
+  }
+  .hol__row--edit > * { grid-area: auto !important; display: flex !important; }
+}

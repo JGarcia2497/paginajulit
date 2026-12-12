@@ -5,6 +5,7 @@ import { db } from '../config/firebase';
 import { doc, onSnapshot, getDoc, setDoc } from 'firebase/firestore';
 import { Spinner } from '../components/ui/Spinner';
 import { isOwnerEmail } from '../config/roles';
+import { resetHolidays } from '../hooks/useHolidays';
 
 const AuthContext = createContext();
 
@@ -122,6 +123,7 @@ export function AuthProvider({ children }) {
       } else {
         setUserProfile(null);
         sessionService.setSession(null, null, null);
+        resetHolidays();
         setAuthState('ready');
       }
     });

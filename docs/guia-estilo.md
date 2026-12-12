@@ -105,6 +105,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Estado de una sesión | `utils/sessionStatus.js` |
 | Calendario de sesiones (Hoy y Agenda) | `calendar/SessionCalendar.jsx` |
 | Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
+| Festivos (fondo del día, aviso al asignar) | `hooks/useHolidays.js` (`holidayOf(día)`) |
 | Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |
 | Preferencias de vista que se recuerdan | `hooks/useStoredState.js` |
 | Iconos | `lucide-react`, de línea. **Sin emojis** |

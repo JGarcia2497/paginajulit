@@ -1106,3 +1106,10 @@ textarea.el__input {
   border-radius: 2px;
   background: var(--type-bar, var(--gray-400));
 }
+
+/* Aviso (sin bloquear) de que una fecha cae en festivo */
+.wa__holiday-warn {
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  color: var(--red);
+}

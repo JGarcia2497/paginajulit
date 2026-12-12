@@ -445,3 +445,53 @@ describe('Registro de auditoría', () => {
     await assertSucceeds(dbAs('ownerA').collection('audit_logs').doc('l1').get());
   });
 });
+
+describe('Cancelar sesiones (parte 1)', () => {
+  it('El entrenador cancela una sesión y la reactiva', async () => {
+    const db = dbAs('coachA');
+    await assertSucceeds(db.collection('workout_assignments').doc('asgA').update({
+      status: 'cancelled', statusBeforeCancel: 'pending', cancelReason: 'Partido', cancelledAt: 'now', cancelledBy: 'coachA', version: 2
+    }));
+    await assertSucceeds(db.collection('workout_assignments').doc('asgA').update({ status: 'pending', version: 3 }));
+  });
+
+  it('El deportista no puede cancelar ni reactivar sus sesiones', async () => {
+    const db = dbAs('clientA');
+    await assertFails(db.collection('workout_assignments').doc('asgA').update({ status: 'cancelled', updatedAt: 'now' }));
+    await assertFails(db.collection('workout_assignments').doc('asgCancelled').update({ status: 'pending', updatedAt: 'now' }));
+  });
+});
+
+describe('Festivos (parte 2)', () => {
+  const holiday = (extra = {}) => ({ orgId: 'orgA', date: '2026-12-25', name: 'Navidad', type: 'nacional', tentative: false, updatedAt: 'now', updatedBy: 'coachA', ...extra });
+
+  it('El entrenador y el owner crean, editan y borran festivos de su organización', async () => {
+    await assertSucceeds(dbAs('coachA').collection('holidays').doc('orgA_2026-12-25').set(holiday()));
+    await assertSucceeds(dbAs('ownerA').collection('holidays').doc('orgA_2026-12-25').update({ name: 'Navidad (25 dic)', tentative: true }));
+    await assertSucceeds(dbAs('coachA').collection('holidays').doc('orgA_2026-12-25').delete());
+  });
+
+  it('Lo lee cualquiera de la organización, también el deportista; los de fuera no', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection('holidays').doc('orgA_2026-12-25').set(holiday());
+    });
+    await assertSucceeds(dbAs('clientA').collection('holidays').where('orgId', '==', 'orgA').get());
+    await assertSucceeds(dbAs('coachA').collection('holidays').doc('orgA_2026-12-25').get());
+    await assertFails(dbAs('coachB').collection('holidays').doc('orgA_2026-12-25').get());
+  });
+
+  it('El deportista y otras organizaciones no pueden escribir', async () => {
+    await assertFails(dbAs('clientA').collection('holidays').doc('orgA_2026-12-25').set(holiday()));
+    await assertFails(dbAs('coachB').collection('holidays').doc('orgA_2026-12-25').set(holiday()));
+  });
+
+  it('Se rechazan datos no válidos', async () => {
+    const db = dbAs('coachA');
+    await assertFails(db.collection('holidays').doc('orgA_2026-12-24').set(holiday()));                 // id ≠ fecha
+    await assertFails(db.collection('holidays').doc('orgA_2026-12-25').set(holiday({ type: 'regional' })));
+    await assertFails(db.collection('holidays').doc('orgA_2026-12-25').set(holiday({ name: '' })));
+    await assertFails(db.collection('holidays').doc('orgA_2026-12-25').set(holiday({ tentative: 'no' })));
+    await assertFails(db.collection('holidays').doc('orgA_25-12-2026').set(holiday({ date: '25-12-2026' })));
+    await assertFails(db.collection('holidays').doc('orgA_2026-12-25').set(holiday({ color: 'red' })));
+  });
+});

@@ -503,6 +503,33 @@ service cloud.firestore {
       allow delete: if canManageClientData(resource.data);
     }
 
+    // ── Festivos (Ajustes › Catálogos › Festivos) ──
+    // Uno por organización y día: el id es "{orgId}_{AAAA-MM-DD}", así no se
+    // duplican al precargarlos. Los lee cualquiera de la organización (el
+    // deportista también); los edita el entrenador u owner.
+    function validHoliday(holidayId, data) {
+      return data.keys().hasOnly(['orgId', 'date', 'name', 'type', 'tentative', 'updatedAt', 'updatedBy'])
+        && data.orgId is string
+        && belongsToOrganization(data.orgId)
+        && data.date is string
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && holidayId == data.orgId + '_' + data.date
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.type in ['nacional', 'autonomico', 'local']
+        && data.tentative is bool;
+    }
+
+    match /holidays/{holidayId} {
+      allow read: if belongsToOrganization(resource.data.orgId);
+      allow create: if isCoach() && validHoliday(holidayId, request.resource.data);
+      allow update: if isCoach()
+        && belongsToOrganization(resource.data.orgId)
+        && validHoliday(holidayId, request.resource.data);
+      allow delete: if isCoach() && belongsToOrganization(resource.data.orgId);
+    }
+
     match /settings/{settingId} {
       allow read: if isAuthenticated();
       allow create, update, delete: if isCoach();

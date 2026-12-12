@@ -4,6 +4,8 @@ import { storage } from '../services/storage';
 import { createFocusTrap } from '../utils/focusTrap';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, clientInGroup, buildGroupOptions } from '../utils/clientGroups';
+import { useHolidays } from '../hooks/useHolidays';
+import { formatShortDay } from './today/todayUtils';
 
 export default function WorkoutAssignmentModal({
   workoutId, // Si viene, se asigna este entrenamiento específico
@@ -30,6 +32,7 @@ export default function WorkoutAssignmentModal({
   const [scheduledDates, setScheduledDates] = useState(['']);
   const [errorMsg, setErrorMsg] = useState('');
   const modalRef = useRef(null);
+  const { holidayOf } = useHolidays();
 
   useEffect(() => {
     async function loadData() {
@@ -304,6 +307,12 @@ export default function WorkoutAssignmentModal({
                 </div>
               ))}
             </div>
+            {/* Aviso (no bloquea) si alguna fecha cae en festivo. */}
+            {scheduledDates.filter(d => holidayOf(d)).map(d => (
+              <p key={d} className="wa__holiday-warn" role="status">
+                El {formatShortDay(d)} es festivo: {holidayOf(d).name}{holidayOf(d).tentative ? ' (pendiente de confirmar)' : ''}.
+              </p>
+            ))}
             <button type="button" className="el__btn el__btn--ghost wa__add-date-btn" onClick={handleAddDate}>
               + Añadir otro día
             </button>

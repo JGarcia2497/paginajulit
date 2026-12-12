@@ -10,11 +10,13 @@ import './SessionCalendar.css';
    llama a onEventClick(ev, rect) para abrir el menú de la sesión.
    - draggable: las sesiones que se pueden reprogramar se arrastran a otro
      día (onDropEvent(ev, díaNuevo)).
-   - asList: en el móvil se pinta como lista por días. */
+   - asList: en el móvil se pinta como lista por días.
+   - holidayOf(díaClave): festivo de ese día; se pinta con fondo rojo muy
+     suave y su nombre al pasar el ratón. */
 export default function SessionCalendar({
   anchor, view, todayKey, events, status, error,
   onPrev, onNext, onToday, onViewChange, onEventClick, onRetry, asList,
-  draggable = false, onDropEvent,
+  draggable = false, onDropEvent, holidayOf,
 }) {
   const days = useMemo(() => visibleDays(anchor, view), [anchor, view]);
   const currentMonth = anchor.getMonth();
@@ -118,6 +120,7 @@ export default function SessionCalendar({
           <li key={d} className={`tcal__list-day ${d === todayKey ? 'tcal__list-day--today' : ''}`}>
             <h3 className="tcal__list-date">
               {d === todayKey ? 'Hoy · ' : ''}{formatLongDay(d)}
+              {holidayOf?.(d) && <span className="tcal__holiday-name"> · Festivo: {holidayOf(d).name}</span>}
             </h3>
             <ul className="tcal__chips">
               {byDay.get(d).map(chip)}
@@ -132,6 +135,7 @@ export default function SessionCalendar({
         {WEEKDAYS_SHORT.map(w => <div key={w} className="tcal__weekday" aria-hidden="true">{w}</div>)}
         {days.map(d => {
           const list = byDay.get(d) || [];
+          const holiday = holidayOf?.(d) || null;
           const outside = view === 'month' && parseKey(d).getMonth() !== currentMonth;
           const max = view === 'month' ? 3 : Infinity;
           return (
@@ -142,13 +146,16 @@ export default function SessionCalendar({
                 d === todayKey ? 'tcal__day--today' : '',
                 outside ? 'tcal__day--outside' : '',
                 dropDay === d ? 'tcal__day--drop' : '',
+                holiday ? 'tcal__day--holiday' : '',
               ].join(' ')}
-              aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
+              title={holiday ? `Festivo: ${holiday.name}${holiday.tentative ? ' (pendiente de confirmar)' : ''}` : undefined}
+              aria-label={`${formatLongDay(d)}${holiday ? `, festivo: ${holiday.name}` : ''}${list.length ? `, ${list.length} sesiones` : ''}`}
               {...dropProps(d)}
             >
               <span className="tcal__day-num">
+                <span className="tcal__day-n">{parseKey(d).getDate()}</span>
+                {holiday && <span className="tcal__holiday-tag">{holiday.name}</span>}
                 {d === todayKey ? <span className="tcal__today-pill">Hoy</span> : null}
-                {parseKey(d).getDate()}
               </span>
               {list.length > 0 && (
                 <ul className="tcal__chips">
@@ -202,6 +209,7 @@ export default function SessionCalendar({
         {SESSION_STATE_ORDER.map(k => (
           <li key={k}><span className="tcal__dot" style={{ background: SESSION_STATES[k].color }} aria-hidden="true" />{SESSION_STATES[k].label}</li>
         ))}
+        {holidayOf && <li><span className="tcal__dot tcal__dot--holiday" aria-hidden="true" />Festivo</li>}
       </ul>
     </div>
   );

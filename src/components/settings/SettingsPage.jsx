@@ -20,7 +20,7 @@ export default function SettingsPage() {
   const sections = [
     ...(isOwner ? [{ id: 'users', label: 'Usuarios y roles', Icon: UserCog, help: 'Quién entra en la web y con qué permisos' }] : []),
     { id: 'profile', label: 'Mi perfil', Icon: UserRound, help: 'Tu nombre, tu foto y tu contraseña' },
-    { id: 'catalogs', label: 'Catálogos', Icon: Tags, help: 'Categorías de ejercicios, tests y grupos' },
+    { id: 'catalogs', label: 'Catálogos', Icon: Tags, help: 'Categorías de ejercicios, tests, grupos y festivos' },
   ];
   const { pathname } = useLocation();
   const current = sections.find(s => pathname.startsWith(`/coach/settings/${s.id}`));

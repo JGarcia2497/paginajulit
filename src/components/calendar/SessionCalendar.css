@@ -321,3 +321,32 @@
   border-style: dashed;
   background: var(--accent-soft);
 }
+
+/* Festivos: fondo rojo muy suave y el nombre (recortado) junto al número */
+.tcal__day--holiday {
+  background: var(--red-soft);
+}
+
+.tcal__holiday-tag {
+  flex: 1;
+  min-width: 0;
+  margin: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--red);
+}
+
+.tcal__today-pill { margin-left: auto; }
+
+.tcal__dot--holiday {
+  background: var(--red-soft);
+  border: 1px solid var(--red);
+}
+
+.tcal__holiday-name {
+  font-weight: 500;
+  color: var(--red);
+}

@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { KEYS } from '../../services/storage';
 import GlobalCatalogModal from '../GlobalCatalogModal';
 import ExerciseCategoryManager from '../ExerciseCategoryManager';
+import HolidayCatalog from './HolidayCatalog';
 import { CATALOG_SECTIONS } from '../../utils/catalogLinks';
 
 // Qué catálogos se gestionan en cada apartado. Las "etiquetas" de los
@@ -10,6 +11,7 @@ const SECTION_KEYS = {
   ejercicios: [KEYS.EX_CATEGORIES, KEYS.EX_SUBCATEGORIES],
   tests: [KEYS.TEST_CATEGORIES, KEYS.TEST_DEFINITIONS],
   grupos: [KEYS.GROUPS, KEYS.SUBGROUPS],
+  festivos: [],
 };
 
 const SECTION_HELP = {
@@ -39,9 +41,11 @@ export default function CatalogSettings() {
           </button>
         ))}
       </div>
-      <p className="settings__panel-help">{SECTION_HELP[section]}</p>
+      {SECTION_HELP[section] && <p className="settings__panel-help">{SECTION_HELP[section]}</p>}
 
-      {section === 'ejercicios' ? (
+      {section === 'festivos' ? (
+        <HolidayCatalog />
+      ) : section === 'ejercicios' ? (
         // La misma ventana de Categorías que se abre desde Ejercicios.
         <ExerciseCategoryManager inline />
       ) : (

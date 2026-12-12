@@ -5,6 +5,7 @@ export const CATALOG_SECTIONS = {
   ejercicios: 'Categorías de ejercicios',
   tests: 'Tests',
   grupos: 'Grupos y etiquetas',
+  festivos: 'Festivos',
 };
 
 export function catalogPath(section) {
