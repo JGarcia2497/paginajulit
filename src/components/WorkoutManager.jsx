@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthProvider';
 import WorkoutBuilderView from './WorkoutBuilderView';
 import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import WorkoutPreviewModal from './WorkoutPreviewModal';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Tags, Plus, Search, LayoutGrid, Rows3, PanelLeftOpen, Send, Pencil, Copy, FileDown, Trash2, User } from 'lucide-react';
 import WorkoutFolders from './WorkoutFolders';
 import { workoutTagChips } from '../utils/workoutTags';
@@ -99,6 +99,15 @@ export default function WorkoutManager() {
     setEditingWorkout(null);
     setShowBuilder(true);
   };
+
+  // "Crear sesión" desde otra pantalla (Hoy): /coach/workouts/sessions?nueva=1
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('nueva') !== '1') return;
+    setSearchParams({}, { replace: true });
+    handleOpenCreate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const handleOpenEdit = (w) => {
     setPreviewWorkout(null);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send } from 'lucide-react';
+import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
+import { SESSION_STATES } from '../../utils/sessionStatus';
 import ResultSummary from '../ResultSummary';
 import { discomfortSummary } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
@@ -17,18 +18,30 @@ export function ClientLink({ id, name }) {
   );
 }
 
-function Card({ icon: Icon, title, count, subtitle, tone = 'default', children, id }) {
+/* Tarjeta plegable: el título es el botón que la pliega (se recuerda en el
+   navegador, ver TodayDashboard). Plegada solo enseña título y contador. */
+function Card({ icon: Icon, title, count, subtitle, help, children, id, collapsed = false, onToggle }) {
   return (
-    <section className={`today__card today__card--${tone}`} aria-labelledby={id}>
+    <section id={id} className={`today__card ${collapsed ? 'today__card--collapsed' : ''}`} aria-labelledby={`${id}-title`}>
       <header className="today__card-head">
-        <h2 id={id} className="today__card-title">
-          <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
-          {title}
-          {typeof count === 'number' && <span className="today__count">{count}</span>}
+        <h2 id={`${id}-title`} className="today__card-title">
+          <button
+            type="button"
+            className="today__card-toggle"
+            aria-expanded={!collapsed}
+            aria-controls={`${id}-body`}
+            onClick={onToggle}
+            title={help ? `${help}\n${collapsed ? 'Desplegar' : 'Plegar'}` : (collapsed ? 'Desplegar' : 'Plegar')}
+          >
+            <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+            <span className="today__card-name">{title}</span>
+            {subtitle && <span className="today__card-sub">{subtitle}</span>}
+            {typeof count === 'number' && <span className="today__count">{count}</span>}
+            <ChevronDown size={16} strokeWidth={2} className="today__card-chevron" aria-hidden="true" />
+          </button>
         </h2>
-        {subtitle && <p className="today__card-sub">{subtitle}</p>}
       </header>
-      {children}
+      {!collapsed && <div id={`${id}-body`} className="today__card-body">{children}</div>}
     </section>
   );
 }
@@ -115,11 +128,12 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
   );
 }
 
-export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen, onRetry }) {
+export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen, onRetry, collapsed, onToggle }) {
   return (
     <Card id="today-review" icon={MessageSquare} title="Por revisar" count={state === 'ready' ? items.length : undefined}
-      subtitle="Sesiones completadas (últimos 30 días) sin feedback ni marca de vista." tone="accent">
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todo revisado. No hay sesiones pendientes de mirar.' : null}>
+      subtitle="30 días" help="Sesiones completadas en los últimos 30 días sin feedback ni marca de vista."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todo revisado.' : null}>
         <ul className="today__list">
           {items.map(item => (
             <ReviewItem key={item.result.id} item={item} todayKey={todayKey} onReply={onReply} onMarkSeen={onMarkSeen} />
@@ -131,11 +145,12 @@ export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen,
 }
 
 /* 2. Molestias ───────────────────────────────────────────── */
-export function DiscomfortCard({ state, error, items, todayKey, onRetry }) {
+export function DiscomfortCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
   return (
     <Card id="today-discomfort" icon={TriangleAlert} title="Molestias" count={state === 'ready' ? items.length : undefined}
-      subtitle="Últimos 7 días." tone="warning">
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie ha marcado molestias esta semana.' : null}>
+      subtitle="7 días" help="Molestias marcadas por los deportistas en los últimos 7 días."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie ha marcado molestias.' : null}>
         <ul className="today__list">
           {items.map(item => (
             <li key={item.result.id} className="today__row">
@@ -157,11 +172,12 @@ export function DiscomfortCard({ state, error, items, todayKey, onRetry }) {
 }
 
 /* 3. Sesiones perdidas ───────────────────────────────────── */
-export function MissedCard({ state, error, items, todayKey, onRetry }) {
+export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
   return (
-    <Card id="today-missed" icon={CalendarX} title="Sesiones perdidas" count={state === 'ready' ? items.length : undefined}
-      subtitle="Últimos 7 días." tone="orange">
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Ninguna sesión perdida esta semana.' : null}>
+    <Card id="today-missed" icon={CalendarX} title="Perdidas" count={state === 'ready' ? items.length : undefined}
+      subtitle="7 días" help="Sesiones sin hacer de los últimos 7 días (las canceladas no cuentan)."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Ninguna sesión perdida.' : null}>
         <ul className="today__list">
           {items.map(item => (
             <li key={item.id} className="today__row">
@@ -179,16 +195,15 @@ export function MissedCard({ state, error, items, todayKey, onRetry }) {
 }
 
 /* 4. Adherencia ──────────────────────────────────────────── */
-export function AdherenceCard({ state, error, metrics, onRetry }) {
+export function AdherenceCard({ state, error, metrics, onRetry, collapsed, onToggle }) {
   const rows = metrics?.clients || [];
   const total = metrics?.aggregate?.adherencePercentage;
   return (
-    <Card id="today-adherence" icon={ChartColumn} title="Adherencia" subtitle={
-      state === 'ready' && total !== null && total !== undefined
-        ? `Últimos 30 días · ${Math.round(total)}% de sesiones completadas en total.`
-        : 'Últimos 30 días.'
-    }>
-      <BlockState state={state} error={error} onRetry={onRetry} empty={rows.length === 0 ? 'Sin sesiones programadas en los últimos 30 días.' : null}>
+    <Card id="today-adherence" icon={ChartColumn} title="Adherencia"
+      subtitle={state === 'ready' && total !== null && total !== undefined ? `30 días · ${Math.round(total)}%` : '30 días'}
+      help="Sesiones completadas sobre programadas en los últimos 30 días (sin contar las canceladas)."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={rows.length === 0 ? 'Sin sesiones en los últimos 30 días.' : null}>
         <ul className="today__bars">
           {rows.map(row => {
             const pct = Math.round(row.adherence || 0);
@@ -209,5 +224,77 @@ export function AdherenceCard({ state, error, metrics, onRetry }) {
         </ul>
       </BlockState>
     </Card>
+  );
+}
+
+/* 5. Hoy entrenan ───────────────────────────────────────── */
+export function TrainingTodayCard({ state, error, items, onOpen, onRetry, collapsed, onToggle }) {
+  const active = items.filter(i => i.state !== 'cancelled');
+  return (
+    <Card id="today-training" icon={Dumbbell} title="Hoy entrenan" count={state === 'ready' ? active.length : undefined}
+      help="Deportistas con sesión hoy. Pulsa una para abrirla, reprogramarla o cancelarla."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie tiene sesión hoy.' : null}>
+        <ul className="today__list today__list--rows">
+          {items.map(item => (
+            <li key={item.id}>
+              <button type="button" className={`today__srow today__srow--${item.state}`}
+                onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
+                aria-label={`${item.clientName}: ${item.title}, ${SESSION_STATES[item.state]?.label}. Abrir menú de la sesión`}>
+                <span className="today__srow-bar" style={{ background: SESSION_STATES[item.state]?.color }} aria-hidden="true" />
+                <span className="today__row-main">
+                  <span className="today__srow-name">{item.clientName}</span>
+                  <span className="today__row-detail">{item.title}</span>
+                </span>
+                <span className="today__srow-state">{SESSION_STATES[item.state]?.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BlockState>
+    </Card>
+  );
+}
+
+/* 6. Sin sesiones por delante ───────────────────────────── */
+export function NoUpcomingCard({ state, error, items, onAssign, onRetry, collapsed, onToggle }) {
+  return (
+    <Card id="today-upcoming" icon={CalendarPlus} title="Sin sesiones por delante" count={state === 'ready' ? items.length : undefined}
+      subtitle="7 días" help="Clientes activos sin nada asignado en los próximos 7 días o cuyo programa termina en esos días."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todos tienen sesiones por delante.' : null}>
+        <ul className="today__list">
+          {items.map(item => (
+            <li key={item.clientId} className="today__row">
+              <div className="today__row-main">
+                <ClientLink id={item.clientId} name={item.clientName} />
+                <span className="today__row-detail">{item.reason}</span>
+              </div>
+              <button type="button" className="el__btn el__btn--ghost today__mini-btn" onClick={() => onAssign(item.clientId)}
+                aria-label={`Asignar sesión a ${item.clientName}`}>
+                Asignar
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BlockState>
+    </Card>
+  );
+}
+
+/* Contadores de arriba ───────────────────────────────────── */
+export function TodayCounters({ items, onJump }) {
+  return (
+    <ul className="today__counters" aria-label="Resumen">
+      {items.map(c => (
+        <li key={c.id}>
+          <button type="button" className="today__counter" onClick={() => onJump(c.target)}
+            aria-label={`${c.label}: ${c.value ?? 'cargando'}. Ir a la tarjeta`}>
+            <span className="today__counter-value">{c.value ?? '–'}</span>
+            <span className="today__counter-label">{c.label}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

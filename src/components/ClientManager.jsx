@@ -1022,6 +1022,14 @@ export default function ClientManager() {
     setShowModal(true);
   };
 
+  // "Nueva ficha" desde otra pantalla (Hoy › Invitar cliente): ?nuevo=1
+  useEffect(() => {
+    if (searchParams.get('nuevo') !== '1') return;
+    setSearchParams({}, { replace: true });
+    handleOpenCreateModal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   const handleOpenEditModal = (c) => {
     setEditingClient(c);
     setForm({

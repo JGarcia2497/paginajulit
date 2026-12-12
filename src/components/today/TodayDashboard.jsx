@@ -7,15 +7,17 @@ import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutR
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import SessionCalendar from '../calendar/SessionCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard } from './TodayCards';
-import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, startOfWeek } from './todayUtils';
+import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters } from './TodayCards';
+import InviteClientDialog from './InviteClientDialog';
+import { useStoredState } from '../../hooks/useStoredState';
+import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, formatShortDay, startOfWeek } from './todayUtils';
 import { buildPlanning } from './planning';
 import WeeksTracker from './WeeksTracker';
 import './WeeksTracker.css';
 import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
 import { loadGroupCatalog } from '../../utils/clientGroups';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
+import { CalendarPlus, Plus, UserPlus } from 'lucide-react';
 import PageHeader from '../ui/PageHeader';
 import './Today.css';
 import { useHolidays } from '../../hooks/useHolidays';
@@ -232,6 +234,46 @@ export default function TodayDashboard() {
 
   // Asignar una sesión (desde el seguimiento o la cabecera).
   const [assignTarget, setAssignTarget] = useState(null); // { clientId, date }
+  const [inviteOpen, setInviteOpen] = useState(false);
+
+  // "Hoy entrenan" y "Sin sesiones por delante", a partir del seguimiento.
+  const upcoming = useMemo(() => {
+    if (!planning) return null;
+    const until = addDaysKey(todayKey, 6);
+    const today = [];
+    const noUpcoming = [];
+    for (const r of planning.rows) {
+      (r.byDay.get(todayKey) || []).forEach(s => today.push(s));
+      let next = 0;
+      for (const [d, list] of r.byDay) {
+        if (d >= todayKey && d <= until) next += list.filter(s => s.state !== 'cancelled').length;
+      }
+      const ending = r.program && r.program.end >= todayKey && r.program.end <= until;
+      if (next === 0 || ending) {
+        const reasons = [];
+        if (next === 0) reasons.push('Nada asignado en 7 días');
+        if (ending) reasons.push(`${r.program.name} termina el ${formatShortDay(r.program.end)}`);
+        noUpcoming.push({ clientId: r.client.id, clientName: r.name, reason: reasons.join(' · ') });
+      }
+    }
+    today.sort((a, b) => (a.state === 'cancelled') - (b.state === 'cancelled') || a.clientName.localeCompare(b.clientName, 'es'));
+    return { today, noUpcoming };
+  }, [planning, todayKey]);
+
+  // Tarjetas plegadas (se recuerdan en el navegador).
+  const [folded, setFolded] = useStoredState('julit.hoy.tarjetasPlegadas', []);
+  const fold = (id) => ({
+    collapsed: folded.includes(id),
+    onToggle: () => setFolded(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])),
+  });
+  const jumpTo = (id) => {
+    setFolded(prev => prev.filter(x => x !== id));
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el?.querySelector('.today__card-toggle')?.focus({ preventScroll: true });
+    });
+  };
 
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
   const reloadAll = useCallback(() => { loadCalendar(); loadRecent(); loadPlan(); }, [loadCalendar, loadRecent, loadPlan]);
@@ -248,11 +290,31 @@ export default function TodayDashboard() {
         titleId="today-title"
         subtitle={capitalize(formatLongDay(todayKey))}
         actions={
-          <button type="button" className="ph__btn" onClick={() => navigate('/coach/schedule')}>
-            <CalendarDays size={16} strokeWidth={2} aria-hidden="true" />
-            Abrir agenda
-          </button>
+          <>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setInviteOpen(true)}>
+              <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
+              Invitar cliente
+            </button>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate('/coach/workouts/sessions?nueva=1')}>
+              <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
+              Crear sesión
+            </button>
+            <button type="button" className="ph__btn" onClick={() => setAssignTarget({ clientId: null, date: todayKey })}>
+              <CalendarPlus size={16} strokeWidth={2} aria-hidden="true" />
+              Asignar sesión
+            </button>
+          </>
         }
+      />
+
+      <TodayCounters
+        onJump={jumpTo}
+        items={[
+          { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
+          { id: 'rev', label: 'Por revisar', target: 'today-review', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
+          { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
+          { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
+        ]}
       />
 
       <div className="today__layout">
@@ -276,11 +338,17 @@ export default function TodayDashboard() {
         </div>
 
         <aside className="today__side" aria-label="Pendiente de atención">
+          <TrainingTodayCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
+            items={upcoming?.today || []} onOpen={sessionActions.openMenu} onRetry={loadPlan} {...fold('today-training')} />
           <ReviewCard {...block('review')} items={reviewItems} todayKey={todayKey}
-            onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} />
-          <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} />
-          <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} />
+            onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} {...fold('today-review')} />
+          <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
+          <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
+          <NoUpcomingCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
+            items={upcoming?.noUpcoming || []} onAssign={(clientId) => setAssignTarget({ clientId, date: todayKey })}
+            onRetry={loadPlan} {...fold('today-upcoming')} />
           <AdherenceCard
+            {...fold('today-adherence')}
             state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}
             error={derived?.adherence.error}
             metrics={metrics}
@@ -303,6 +371,10 @@ export default function TodayDashboard() {
       />
 
       {sessionActions.layer}
+
+      {inviteOpen && (
+        <InviteClientDialog clients={plan.data?.clients || []} onClose={() => setInviteOpen(false)} />
+      )}
 
       {assignTarget && (
         <WorkoutAssignmentModal

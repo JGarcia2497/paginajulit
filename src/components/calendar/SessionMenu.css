@@ -175,3 +175,13 @@
   border-color: var(--red) !important;
   color: var(--white) !important;
 }
+
+/* Invitar cliente (Hoy) */
+.invite__email { font-size: 0.8125rem; color: var(--gray-500); }
+.invite__link { display: flex; gap: 8px; }
+.invite__link .el__input { flex: 1; min-width: 0; height: 38px; font-size: 0.8125rem; }
+.invite__link .el__btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.invite__hint { font-size: 0.8125rem; color: var(--gray-500); }
+.invite__error { font-size: 0.8125rem; color: var(--red); }
+.invite__new { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; }
+.scancel__actions .el__btn { display: inline-flex; align-items: center; gap: 6px; }

@@ -44,38 +44,107 @@
   gap: 16px;
 }
 
+/* ─── Contadores de arriba (máx. 64 px de alto) ──────────── */
+.today__counters {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.today__counter {
+  width: 100%;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.today__counter:hover { border-color: var(--gray-300); background: var(--gray-50); }
+.today__counter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.today__counter-value {
+  font-size: 1.375rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.5ch;
+}
+
+.today__counter-label {
+  font-size: 0.8125rem;
+  color: var(--gray-600);
+  line-height: 1.25;
+}
+
 /* ─── Tarjetas ───────────────────────────────────────────── */
 .today__card {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: 4px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  scroll-margin-top: 88px;
 }
 
-.today__card--accent { border-top: 3px solid var(--accent); }
-.today__card--warning { border-top: 3px solid var(--yellow); }
-.today__card--orange { border-top: 3px solid var(--orange); }
+.today__card--collapsed { padding-bottom: 4px; }
+
+.today__card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
 
 .today__card-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 1rem;
-  font-weight: 700;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--gray-900);
 }
 
+.today__card-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.today__card-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.today__card-toggle svg { flex-shrink: 0; color: var(--gray-500); }
+
+.today__card-name { min-width: 0; }
+
 .today__card-sub {
   font-size: 0.8125rem;
+  font-weight: 400;
   color: var(--gray-500);
-  margin-top: 2px;
+  white-space: nowrap;
 }
+
+.today__card-chevron { transition: transform var(--transition); }
+.today__card--collapsed .today__card-chevron { transform: rotate(-90deg); }
 
 .today__count {
   margin-left: auto;
+  font-weight: 600;
   min-width: 24px;
   padding: 0 8px;
   border-radius: 999px;
@@ -274,3 +343,65 @@
     padding: 20px 16px 32px;
   }
 }
+
+/* Filas de sesión (Hoy entrenan): barrita del estado */
+.today__list--rows { gap: 4px; }
+
+.today__srow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.today__srow:hover { background: var(--gray-50); border-color: var(--gray-200); }
+.today__srow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.today__srow-bar {
+  flex-shrink: 0;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.today__srow-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  overflow-wrap: anywhere;
+}
+
+.today__srow-state {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+}
+
+.today__srow--cancelled .today__srow-name,
+.today__srow--cancelled .today__row-detail { text-decoration: line-through; color: var(--gray-500); }
+
+.today__mini-btn {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px !important;
+  font-size: 0.8125rem !important;
+}
+
+@media (max-width: 640px) {
+  .today__counters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .today__counter { height: 52px; padding: 0 10px; }
+}
+
+.today__card-chevron { margin-left: auto; }
+.today__count + .today__card-chevron { margin-left: 0; }
