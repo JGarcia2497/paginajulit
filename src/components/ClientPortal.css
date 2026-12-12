@@ -201,16 +201,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-.cp__agenda-card--in_progress {
-  border-color: #fde047;
-  background: #fefce8;
-}
-
-.cp__agenda-card--completed {
-  border-color: #a7f3d0;
-  background: #f0fdf4;
-}
-
 .cp__agenda-info {
   display: flex;
   flex-direction: column;
@@ -775,16 +765,6 @@
 }
 
 /* Faltaban las variantes de estos dos estados */
-.cp__agenda-card--missed {
-  border-color: #fecaca;
-  background: #fef2f2;
-}
-
-.cp__agenda-card--cancelled {
-  border-color: var(--gray-200);
-  background: var(--gray-50);
-  opacity: 0.75;
-}
 
 @media (max-width: 640px) {
   .cp__card {
@@ -811,4 +791,27 @@
 /* Móvil: la descripción del bloque baja a su propia línea, alineada a la izquierda */
 @media (max-width: 480px) {
   .cp__logger-block-desc { flex-basis: 100%; text-align: left; }
+}
+
+/* Estado de la sesión: barrita lateral del color de utils/sessionStatus.js
+   (sin fondos de color, ver docs/guia-estilo.md). */
+.cp__agenda-card--state {
+  position: relative;
+  padding-left: 20px;
+}
+
+.cp__agenda-card--state::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 18px;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--state-color, var(--gray-400));
+}
+
+.cp__agenda-card--cancelled .cp__agenda-name {
+  text-decoration: line-through;
+  color: var(--gray-500);
 }

@@ -4,7 +4,7 @@ import { firestoreService } from '../services/firestoreService';
 import ResultSummary from './ResultSummary';
 import { coachFeedbackOf } from '../utils/workoutResult';
 import { createFocusTrap } from '../utils/focusTrap';
-import { getStatusColor, getStatusIcon, getStatusLabel } from './CalendarGrid';
+import { getStatusColor, getStatusLabel } from './CalendarGrid';
 import { formatDate } from '../utils/dateUtils';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { toast } from '../utils/toast';
@@ -114,20 +114,9 @@ export default function AssignmentDetailModal({
                   Estado
                 </span>
                 <div style={{ marginTop: '4px' }}>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '4px 12px',
-                      borderRadius: '999px',
-                      backgroundColor: getStatusColor(event.status),
-                      color: '#fff',
-                      fontSize: '0.8rem',
-                      fontWeight: 700
-                    }}
-                  >
-                    {getStatusIcon(event.status)} {getStatusLabel(event.status)}
+<span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', fontWeight: 600, color: 'var(--gray-800)' }}>
+                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: getStatusColor(event.status, event.type, event.date) }} />
+                    {getStatusLabel(event.status, event.type, event.date)}
                   </span>
                 </div>
               </div>

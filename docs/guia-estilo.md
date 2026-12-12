@@ -1,0 +1,132 @@
+# Guía de estilo de Julit
+
+Normas de diseño de la web del entrenador, del portal del deportista y del
+PDF. **Léela antes de tocar la interfaz y repásala antes de cada commit.**
+Si algo de aquí choca con lo que pide una tarea, se hace lo que pide la
+tarea y se actualiza esta guía en el mismo commit.
+
+## 1. Densidad
+
+Pantallas de trabajo: mucha información, poco aire. Nada grande "por si
+acaso".
+
+| Elemento | Medida |
+|---|---|
+| Texto base | 14 px (`0.875rem`) |
+| Texto secundario (fechas, detalles, ayudas) | 13 px (`0.8125rem`) |
+| Etiquetas mínimas (leyendas, contadores) | 11-12 px, nunca menos |
+| Título de tarjeta | 15 px (`0.9375rem`), peso 600. **Nunca 700** |
+| Título de pantalla | El de `PageHeader` (20 px), no se cambia |
+| Filas de lista | 44-56 px de alto |
+| Controles (botones, campos, filtros) | 36-44 px de alto (32 px solo en barras muy densas) |
+| Relleno de tarjeta | 12-16 px |
+| Hueco entre tarjetas | 12-16 px |
+
+- Las cifras van con `font-variant-numeric: tabular-nums`.
+- Un contador o indicador no pasa de 64 px de alto.
+
+## 2. Color
+
+- Solo variables de `src/index.css`: `--accent`, `--accent-soft`,
+  `--accent-text`, `--gray-*`, `--green`, `--orange`, `--red`, `--red-soft`,
+  `--radius-*`, `--shadow-*`... Nada de hexadecimales sueltos en el CSS
+  nuevo.
+- El color de un **tipo, categoría o estado** se enseña con:
+  - la **barrita lateral** de 4×18 px (`CategoryMark`, `.block-bar`, chips
+    de sesión), o
+  - un **punto** de 8 px.
+  
+  **Nunca** con fondos ni contornos de color. Las tarjetas y chips son
+  blancos con borde gris (`--gray-200`).
+- Excepciones (pedidas expresamente):
+  - Día **festivo**: fondo rojo muy suave (`--red-soft`) en todo el día, con
+    su nombre al pasar el ratón.
+  - Semana **vacía** en el seguimiento de semanas: fondo rojo muy suave.
+  - Cabecera de pantalla (`PageHeader`): azul claro `--accent-soft`.
+- Estados de una sesión: siempre de `src/utils/sessionStatus.js`.
+
+  | Estado | Color | Cuándo |
+  |---|---|---|
+  | Completada | verde `--green` | El deportista la envió |
+  | Programada | índigo `--accent` | Pendiente o en curso, de hoy en adelante |
+  | Perdida | naranja `--orange` | Sin hacer y con la fecha pasada |
+  | Cancelada | gris `--gray-400`, **tachada** | La canceló el entrenador. No cuenta como perdida ni en la adherencia |
+
+  Festivo: `HOLIDAY_COLOR` (`--red-soft`) del mismo archivo.
+
+## 3. Rejillas y listas
+
+- **Tarjetas del mismo tamaño** en cada fila de una rejilla.
+- **Listas alineadas como tablas**, con cabecera de columnas cuando hay más
+  de dos datos por fila. Columnas de ancho fijo para que todo cuadre.
+- Desplegar algo (una tarjeta, un grupo, un detalle) **no descoloca** lo
+  demás: se despliega en su columna o encima (ventana, menú), nunca empujando
+  las tarjetas de al lado.
+- Tablas grandes (seguimiento de semanas): primera columna y cabecera fijas
+  al hacer scroll; casillas del mismo ancho.
+
+## 4. Textos
+
+- Los **nombres** de ejercicio, sesión y cliente se ven **completos** (en dos
+  líneas si hace falta). Lo que se recorta con "…" es la información
+  secundaria (detalle, programa, fecha larga...). Excepción: chips de
+  calendario muy estrechos, que llevan el nombre completo en el `title`.
+- **Sin textos de ayuda fijos** que ocupen sitio. Si hace falta explicar
+  algo, en el `title` o en un estado de vacío.
+- **Sin grupos ni desplegables vacíos**: si no hay nada que enseñar, no se
+  pinta el contenedor.
+- **Estados de vacío de una sola línea** ("No hay sesiones esta semana.").
+- Fechas: "lun 14 dic", "hoy", "ayer", "hace 3 días". Sin horas en las
+  sesiones (`scheduledAt` es `AAAA-MM-DD`).
+
+## 5. Vocabulario
+
+Igual en la web, el portal del deportista y el PDF:
+
+| Se dice | Nunca |
+|---|---|
+| **series** (las repeticiones de un bloque) | vueltas, rondas |
+| **Clientes** | jugadores, atletas (en menús y títulos) |
+| **sesión** | rutina, workout, evento |
+| **bloques por su nombre** ("Prep 1", "Bloque 2") | "Bloque de tipo..." |
+| **Cancelada / Reactivar** | Anulada, borrar |
+| **Reprogramar** | mover, cambiar fecha |
+| **Festivo** | fiesta, vacaciones |
+
+## 6. Reutilizar, no reinventar
+
+| Necesidad | Componente |
+|---|---|
+| Cabecera de cada pantalla | `ui/PageHeader.jsx` (`ph__btn`, `ph__btn--ghost`, `ph--bar`) |
+| Filtro de lista (categoría, cliente, grupo...) | `ui/FilterSelect.jsx`. **Nada de `<select>` nativos para filtros** |
+| Categoría con sus subcategorías | `ui/CategoryMark.jsx` |
+| Columnas de ancho ajustable | `builder/PanelResizer.jsx` (el tirador del constructor) |
+| Bloque de una sesión | Tarjeta blanca con barrita (`.block-bar` + `blockToneVars`) |
+| Estado de una sesión | `utils/sessionStatus.js` |
+| Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |
+| Preferencias de vista que se recuerdan | `hooks/useStoredState.js` |
+| Iconos | `lucide-react`, de línea. **Sin emojis** |
+
+## 7. Accesibilidad
+
+- Todo lo clicable es un `<button>` o un enlace; funciona con teclado.
+- Los botones de solo icono llevan `aria-label`.
+- Los menús se cierran con Escape y al pulsar fuera.
+- Contraste AA: texto gris como mínimo `--gray-500` sobre blanco.
+
+## 8. Ventanas
+
+- Anchas (hasta 1160 px, pantalla completa en el móvil): `modal--wide`.
+- Confirmar acciones destructivas: `window.confirm()`, salvo que haga falta
+  pedir algo más (p. ej. el motivo al cancelar una sesión), que va en una
+  ventana pequeña propia.
+
+## 9. Comprobación antes de cada commit
+
+1. `npm run build` sin errores (y `npm run lint`).
+2. Probar en local con emuladores a **1366×768**, **1440×900** y en **móvil
+   (390 px)**.
+3. Consola del navegador **sin errores**.
+4. Lo ya guardado (sesiones, programas, asignaciones antiguas) **sigue
+   abriéndose bien**.
+5. Repasar esta guía en las pantallas tocadas.

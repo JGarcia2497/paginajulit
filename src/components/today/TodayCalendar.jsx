@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { SESSION_STATES, SESSION_STATE_ORDER } from '../../utils/sessionStatus';
 import { WEEKDAYS_SHORT, visibleDays, eventState, STATE_LABELS, formatMonth, formatShortDay, formatLongDay, parseKey } from './todayUtils';
 
 /* Calendario de todos los deportistas para la pantalla Hoy.
@@ -41,6 +42,7 @@ export default function TodayCalendar({
       <button
         type="button"
         className={`tcal__chip tcal__chip--${ev.state}`}
+        style={{ '--state-color': SESSION_STATES[ev.state].color }}
         onClick={() => onEventClick(ev)}
         aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}${ev.state === 'completed' && ev.rpe ? `, RPE ${ev.rpe}` : ''}`}
       >
@@ -148,9 +150,9 @@ export default function TodayCalendar({
       {body}
 
       <ul className="tcal__legend" aria-label="Leyenda">
-        <li><span className="tcal__dot tcal__dot--completed" aria-hidden="true" />Completada (con RPE)</li>
-        <li><span className="tcal__dot tcal__dot--scheduled" aria-hidden="true" />Programada</li>
-        <li><span className="tcal__dot tcal__dot--missed" aria-hidden="true" />Perdida</li>
+        {SESSION_STATE_ORDER.map(k => (
+          <li key={k}><span className="tcal__dot" style={{ background: SESSION_STATES[k].color }} aria-hidden="true" />{SESSION_STATES[k].label}</li>
+        ))}
       </ul>
     </div>
   );

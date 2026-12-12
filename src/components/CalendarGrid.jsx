@@ -1,48 +1,21 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import './CalendarGrid.css';
 import { toDateKey } from '../utils/dateUtils';
+import { sessionState, sessionStateColor, sessionStateLabel } from '../utils/sessionStatus';
 
 const DAYS_OF_WEEK = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-// Etiquetas visibles de los estados. En la base se guardan en inglés, pero al
-// usuario se le enseñaban tal cual ("pending", "missed"...).
-const STATUS_LABELS = {
-  pending: 'Pendiente',
-  in_progress: 'En progreso',
-  completed: 'Completado',
-  missed: 'Perdido',
-  cancelled: 'Cancelado'
+// Estados y colores: los de utils/sessionStatus.js, comunes a toda la web.
+// Los hitos de programa van en violeta (no son sesiones).
+export const getStatusLabel = (status, type, date) => {
+  if (type === 'program_start') return 'Inicio de programa';
+  if (type === 'program_end') return 'Fin de programa';
+  return sessionStateLabel(sessionState({ status, date, type })) || 'Sin estado';
 };
 
-export const getStatusLabel = (status) => STATUS_LABELS[status] || 'Sin estado';
-
-export const getStatusColor = (status, type) => {
+export const getStatusColor = (status, type, date) => {
   if (type === 'program_start' || type === 'program_end') return 'var(--purple)';
-  if (type === 'free_session') return 'var(--accent)'; // Cyan/Blue
-  
-  switch (status) {
-    case 'completed': return 'var(--green)';
-    case 'missed': return 'var(--red)';
-    case 'in_progress': return 'var(--yellow)';
-    case 'cancelled': return 'var(--gray-500)';
-    case 'pending': 
-    default: return 'var(--gray-600)'; // Neutral dark for pending
-  }
-};
-
-export const getStatusIcon = (status, type) => {
-  if (type === 'program_start') return '🚩';
-  if (type === 'program_end') return '🏁';
-  if (type === 'free_session') return '🆓';
-  
-  switch (status) {
-    case 'completed': return '✓';
-    case 'missed': return '✗';
-    case 'in_progress': return '▶';
-    case 'cancelled': return '⛔';
-    case 'pending': return '☐';
-    default: return '•';
-  }
+  return sessionStateColor(sessionState({ status, date, type }));
 };
 
 // Paleta para distinguir entrenadores en la vista del owner. Tonos con
@@ -125,7 +98,7 @@ export const CalendarGrid = ({
   const getEventColor = (ev) =>
     colorBy === 'coach'
       ? (ev.coachId ? (coachColors[String(ev.coachId)] || SIN_ENTRENADOR_COLOR) : SIN_ENTRENADOR_COLOR)
-      : getStatusColor(ev.status, ev.type);
+      : getStatusColor(ev.status, ev.type, ev.date);
 
   // Día desplegado y posición del desplegable. Va en coordenadas de pantalla
   // porque la celda recorta su contenido: dentro de ella el panel se veía
@@ -282,8 +255,8 @@ export const CalendarGrid = ({
             {visibleEvents.map(ev => (
               <button 
                 key={ev.id} 
-                className={`cal__event cal__event--${ev.type}`}
-                style={{ backgroundColor: getEventColor(ev) }}
+                className={`cal__event cal__event--${ev.type} ${ev.status === 'cancelled' ? 'cal__event--cancelled' : ''}`}
+                style={{ '--ev-color': getEventColor(ev) }}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (onEventClick) onEventClick(ev);
@@ -294,7 +267,6 @@ export const CalendarGrid = ({
                   (showCoachName && ev.coachName ? `, entrenador ${ev.coachName}` : '')
                 }
               >
-                <span className="cal__event-icon">{getStatusIcon(ev.status, ev.type)}</span>
                 <span className="cal__event-title">{ev.title}</span>
                 {showClientName && ev.clientName && <span className="cal__event-client">({ev.clientName})</span>}
                 {showCoachName && ev.coachName && (
@@ -370,16 +342,15 @@ export const CalendarGrid = ({
               {eventosDesplegados.map(ev => (
                 <button
                   key={ev.id}
-                  className={`cal__event cal__event--${ev.type}`}
-                  style={{ backgroundColor: getEventColor(ev) }}
+                  className={`cal__event cal__event--${ev.type} ${ev.status === 'cancelled' ? 'cal__event--cancelled' : ''}`}
+                  style={{ '--ev-color': getEventColor(ev) }}
                   onClick={() => {
                     setExpanded(null);
                     if (onEventClick) onEventClick(ev);
                   }}
                   aria-label={`Ver detalle del evento: ${ev.title}`}
                 >
-                  <span className="cal__event-icon">{getStatusIcon(ev.status, ev.type)}</span>
-                  <span className="cal__event-title">{ev.title}</span>
+                    <span className="cal__event-title">{ev.title}</span>
                   {showClientName && ev.clientName && <span className="cal__event-client">({ev.clientName})</span>}
                   {showCoachName && ev.coachName && (
                     <span className="cal__event-coach">· {ev.coachName}</span>

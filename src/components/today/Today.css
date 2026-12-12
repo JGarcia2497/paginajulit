@@ -421,23 +421,39 @@
   gap: 4px;
 }
 
+/* Sesión: tarjeta blanca con barrita lateral del color de su estado. */
 .tcal__chip {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 5px 7px;
-  border: 1px solid transparent;
-  border-left-width: 3px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--gray-200);
   border-radius: 6px;
+  background: var(--white);
+  color: var(--gray-800);
   text-align: left;
   font-family: inherit;
   cursor: pointer;
   min-width: 0;
 }
 
+.tcal__chip::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 4px;
+  height: 18px;
+  max-height: calc(100% - 12px);
+  border-radius: 2px;
+  background: var(--state-color, var(--gray-400));
+}
+
 .tcal__chip:hover {
-  filter: brightness(0.97);
+  border-color: var(--gray-300);
+  background: var(--gray-50);
 }
 
 .tcal__chip > span {
@@ -447,35 +463,25 @@
 }
 
 .tcal__chip-name {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gray-900);
 }
 
 .tcal__chip-title {
   font-size: 0.75rem;
+  color: var(--gray-600);
 }
 
 .tcal__chip-state {
   font-size: 0.6875rem;
-  font-weight: 600;
+  color: var(--gray-500);
 }
 
-.tcal__chip--completed {
-  background: var(--green-soft);
-  border-color: var(--green);
-  color: var(--green-text);
-}
-
-.tcal__chip--scheduled {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-
-.tcal__chip--missed {
-  background: var(--orange-soft);
-  border-color: var(--orange);
-  color: var(--orange-text);
+.tcal__chip--cancelled .tcal__chip-name,
+.tcal__chip--cancelled .tcal__chip-title {
+  text-decoration: line-through;
+  color: var(--gray-500);
 }
 
 .tcal__grid--month .tcal__chip-title,
@@ -505,14 +511,12 @@
 }
 
 .tcal__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
-.tcal__dot--completed { background: var(--green); }
-.tcal__dot--scheduled { background: var(--accent); }
-.tcal__dot--missed { background: var(--orange); }
 
 /* Lista por días (móvil) */
 .tcal__list {

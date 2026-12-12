@@ -1,37 +1,10 @@
 import React, { useMemo } from 'react';
-import { SIN_ENTRENADOR_COLOR } from './CalendarGrid';
+import { SIN_ENTRENADOR_COLOR, getStatusColor } from './CalendarGrid';
 import { toDateKey } from '../utils/dateUtils';
 import './CalendarGrid.css'; // Reutilizamos estilos base donde aplique
 
 const DAYS_OF_WEEK = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const SHORT_DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-
-const getStatusColor = (status, type) => {
-  if (type === 'program_start' || type === 'program_end') return 'var(--purple)';
-  if (type === 'free_session') return 'var(--accent)';
-  switch (status) {
-    case 'completed': return 'var(--green)';
-    case 'missed': return 'var(--red)';
-    case 'in_progress': return 'var(--yellow)';
-    case 'cancelled': return 'var(--gray-500)';
-    case 'pending': 
-    default: return 'var(--gray-600)';
-  }
-};
-
-const getStatusIcon = (status, type) => {
-  if (type === 'program_start') return '🚩';
-  if (type === 'program_end') return '🏁';
-  if (type === 'free_session') return '🆓';
-  switch (status) {
-    case 'completed': return '✓';
-    case 'missed': return '✗';
-    case 'in_progress': return '▶';
-    case 'cancelled': return '⛔';
-    case 'pending': return '☐';
-    default: return '•';
-  }
-};
 
 export const CalendarWeek = ({
   currentDateStr,
@@ -48,7 +21,7 @@ export const CalendarWeek = ({
   const getEventColor = (ev) =>
     colorBy === 'coach'
       ? (ev.coachId ? (coachColors[String(ev.coachId)] || SIN_ENTRENADOR_COLOR) : SIN_ENTRENADOR_COLOR)
-      : getStatusColor(ev.status, ev.type);
+      : getStatusColor(ev.status, ev.type, ev.date);
 
   const weekDays = useMemo(() => {
     const target = new Date(currentDateStr);
@@ -151,8 +124,8 @@ export const CalendarWeek = ({
                 {dayEvents.map(ev => (
                   <button 
                     key={ev.id} 
-                    className={`cal__event cal__event--week cal__event--${ev.type}`}
-                    style={{ backgroundColor: getEventColor(ev) }}
+                    className={`cal__event cal__event--week cal__event--${ev.type} ${ev.status === 'cancelled' ? 'cal__event--cancelled' : ''}`}
+                    style={{ '--ev-color': getEventColor(ev) }}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (onEventClick) onEventClick(ev);
@@ -160,7 +133,6 @@ export const CalendarWeek = ({
                     aria-label={`${ev.title} - ${ev.clientName || 'Sin cliente'}${showCoachName && ev.coachName ? ` - ${ev.coachName}` : ''}`}
                     title={`${ev.title} - ${ev.clientName || 'Sin cliente'}${showCoachName && ev.coachName ? ` · ${ev.coachName}` : ''}`}
                   >
-                    <span className="cal__event-icon">{getStatusIcon(ev.status, ev.type)}</span>
                     <div className="cal__event-content-week">
                       <span className="cal__event-title">{ev.title}</span>
                       {showClientName && ev.clientName && <span className="cal__event-client">{ev.clientName}</span>}

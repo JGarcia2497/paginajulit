@@ -113,33 +113,50 @@
 
 /* Rectángulo bajo y compacto: así entran varias sesiones en un día sin
    estirar la celda ni recortar las de abajo. */
+/* Sesión: tarjeta blanca con barrita lateral del color de su estado (o de
+   su entrenador). Nada de fondos de color (docs/guia-estilo.md). */
 .cal__event {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   height: var(--cal-event-h);
   flex-shrink: 0;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--gray-200);
   border-radius: 4px;
+  background: var(--white);
+  font-family: inherit;
   font-size: 0.7rem;
-  color: #fff;
+  color: var(--gray-800);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  text-align: left;
+}
+
+.cal__event::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 3px;
+  height: min(14px, calc(100% - 4px));
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--ev-color, var(--gray-400));
 }
 
 .cal__event:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.15);
+  border-color: var(--gray-300);
+  background: var(--gray-50);
 }
 
-.cal__event-icon {
-  font-size: 0.75rem;
-  flex-shrink: 0;
+.cal__event--cancelled .cal__event-title {
+  text-decoration: line-through;
+  color: var(--gray-500);
 }
 
 .cal__event-title {
@@ -312,12 +329,18 @@
   background-color: rgba(255, 255, 255, 0.02);
 }
 
+.cal__event--week::before {
+  top: 8px;
+  height: 18px;
+  width: 4px;
+  transform: none;
+}
+
 .cal__event--week {
   align-items: flex-start;
   height: auto;
-  padding: 8px 10px;
+  padding: 6px 8px 6px 12px;
   flex-wrap: wrap;
-  border: none;
   text-align: left;
   width: 100%;
   font-family: inherit;

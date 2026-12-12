@@ -1,4 +1,5 @@
 import { toDateKey } from '../../utils/dateUtils';
+import { sessionState, SESSION_STATES } from '../../utils/sessionStatus';
 
 // Utilidades de fechas y estados para la pantalla Hoy.
 
@@ -47,22 +48,15 @@ export function visibleDays(anchor, view) {
   });
 }
 
-/** Estado que se pinta: completed (verde), scheduled (índigo), missed (naranja)
- *  o null (canceladas e hitos de programa, que aquí no se enseñan). */
+/** Estado que se pinta (ver utils/sessionStatus.js): completed, scheduled,
+ *  missed, cancelled o null (hitos de programa). */
 export function eventState(ev, todayKey) {
-  if (ev.type === 'free_session') return ev.status === 'submitted' ? 'completed' : null;
-  if (ev.type !== 'workout') return null;
-  if (ev.status === 'cancelled') return null;
-  if (ev.status === 'completed') return 'completed';
-  if (ev.status === 'missed') return 'missed';
-  return ev.date < todayKey ? 'missed' : 'scheduled';
+  return sessionState(ev, todayKey);
 }
 
-export const STATE_LABELS = {
-  completed: 'Completada',
-  scheduled: 'Programada',
-  missed: 'Perdida',
-};
+export const STATE_LABELS = Object.fromEntries(
+  Object.entries(SESSION_STATES).map(([k, v]) => [k, v.label])
+);
 
 export function clientFullName(c) {
   if (!c) return 'Deportista';

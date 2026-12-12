@@ -25,6 +25,9 @@ Roles (campo `role` en `users/{uid}`):
 - Antes de cada commit: `npm run build` sin errores y probar el cambio en
   local con emuladores (ver abajo). Si tocas `firestore.rules`, añade tests
   y pasa `npm run test:rules`.
+- `docs/guia-estilo.md` son las normas de diseño (densidad, color, rejillas,
+  vocabulario, componentes que se reutilizan). Léela antes de tocar la
+  interfaz y repásala antes de cada commit.
 - `docs/auditoria.md` es la auditoría con el plan de mejoras (C1..C3, I1..I10,
   M1..M16). Cuando arregles un punto, cítalo en el commit.
 

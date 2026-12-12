@@ -4,6 +4,7 @@ import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
+import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -1132,7 +1133,7 @@ export default function ClientPortal() {
               agendaItems.map(a => {
                 if (a.isFreeSession) {
                   return (
-                    <div key={`free-${a.id}`} className="cp__agenda-card cp__agenda-card--completed">
+                    <div key={`free-${a.id}`} className="cp__agenda-card cp__agenda-card--state cp__agenda-card--completed" style={{ '--state-color': sessionStateColor('completed') }}>
                       <div className="cp__agenda-info">
                         <span className="cp__agenda-name">🌟 {a.freeSessionTitle || 'Sesión Libre'}</span>
                         <span className="cp__agenda-meta">
@@ -1161,7 +1162,8 @@ export default function ClientPortal() {
                 return (
                   <div
                     key={a.id}
-                    className={`cp__agenda-card cp__agenda-card--${a.status}`}
+                    className={`cp__agenda-card cp__agenda-card--state cp__agenda-card--${assignmentState(a)}`}
+                    style={{ '--state-color': sessionStateColor(assignmentState(a)) }}
                   >
                     <div className="cp__agenda-info">
                       <span className="cp__agenda-name">{a.plannedSnapshot?.name || 'Sesión de Entrenamiento'}</span>
