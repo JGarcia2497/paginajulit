@@ -728,7 +728,7 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
   background: var(--off-white);
 }
 .bld__cf { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.bld__cf > span:first-child { font-size: 0.62rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.03em; }
+.bld__cf > span:first-child { font-size: 0.6875rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.03em; }
 .bld__cf-row { display: flex; gap: 6px; }
 .bld__cf .bld__f { gap: 0; }
 .bld__cf input, .bld__cf select {
