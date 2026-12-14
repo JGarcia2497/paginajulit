@@ -4,16 +4,11 @@
   color: var(--gray-500);
 }
 
-/* Etiqueta discreta de la lista de sesiones */
+/* Punto de color del tipo en la lista de sesiones (sin texto) */
 .skind-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: inline-block;
   flex-shrink: 0;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--gray-500);
-  white-space: nowrap;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
-.skind-tag__dot { width: 6px; height: 6px; border-radius: 50%; }

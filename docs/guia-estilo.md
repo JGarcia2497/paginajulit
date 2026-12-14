@@ -74,9 +74,9 @@ acaso".
   `kindOverride`); en Auto se calcula con `sessionKind()` sin contar
   Preparación: solo cardio → Cardio; cardio y mixto son la mitad o más →
   Mixto; si predomina la fuerza (aunque acabe con cardio o Hyrox) → Fuerza.
-  En la lista de sesiones se enseña como etiqueta discreta
-  (`SessionKindTag`: punto de color de 6 px + texto gris de 11 px, sin borde
-  ni fondo) en la línea del nombre, sin sumar altura. Además es opción del
+  En la lista de sesiones se enseña solo como un punto de color de 8 px
+  (`SessionKindTag`, sin texto; el nombre sale en el `title`) junto al
+  nombre, sin sumar altura. Además es opción del
   filtro "Tipo" y, en Hoy y Agenda, un icono gris pequeño (`SessionKindIcon`).
   En el resto de sitios (vista previa, portal, PDF) no se enseña.
 

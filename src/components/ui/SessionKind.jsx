@@ -4,15 +4,18 @@ import './SessionKind.css';
 
 const ICONS = { strength: Dumbbell, cardio: HeartPulse, mixed: Zap };
 
-/* Tipo de sesión en la lista: texto gris pequeño con el punto de su color,
-   sin borde ni fondo, en la misma línea que el nombre (no suma altura). */
+/* Tipo de sesión en la lista: solo un punto del color del tipo, junto al nombre
+   (sin texto; el nombre sale al pasar el ratón). No suma altura. */
 export function SessionKindTag({ kind, className = '' }) {
   const k = SESSION_KINDS[kind] || SESSION_KINDS.strength;
   return (
-    <span className={`skind-tag ${className}`} title={`Sesión de ${k.label.toLowerCase()}`}>
-      <span className="skind-tag__dot" style={{ background: k.color }} aria-hidden="true" />
-      {k.label}
-    </span>
+    <span
+      className={`skind-tag ${className}`}
+      style={{ background: k.color }}
+      title={`Sesión de ${k.label.toLowerCase()}`}
+      role="img"
+      aria-label={`Sesión de ${k.label.toLowerCase()}`}
+    />
   );
 }
 
