@@ -169,6 +169,11 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   concretos de la aparición que toca a cada cliente (`cycleRef` en el bloque y
   `cycleIds` en la asignación); `storage.buildCycleSnapshotBlock`. El modal de
   asignar enseña la aparición de cada cliente y deja corregirla.
+- Programas: "Crear desde sesiones" (`ProgramFromSessionsModal`, `utils/programSessions.js`)
+  genera un borrador semana a semana que se abre en el constructor. Al asignar
+  un programa (`ProgramAssignmentModal`) se crean sus sesiones día a día
+  (`programSessionPlan`; la semana 1 empieza el lunes de la semana de inicio) y
+  cada repetición de una sesión con ciclo usa la siguiente aparición.
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
 - Iconos: `lucide-react` (de línea), no emojis.

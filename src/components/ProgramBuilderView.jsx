@@ -96,7 +96,8 @@ export default function ProgramBuilderView({
       const loadedWeeks = mappedWeeks.length > 0 ? mappedWeeks : [semanaVacia(1)];
       setWeeks(loadedWeeks);
       setActiveWeekIdx(0);
-      setInitialSnapshot(JSON.stringify({
+      // Un borrador generado desde sesiones cuenta como "con cambios" hasta guardarlo.
+      setInitialSnapshot(!editingProgram.id ? '' : JSON.stringify({
         name: editingProgram.name || '',
         description: editingProgram.description || '',
         weeks: loadedWeeks
@@ -243,7 +244,8 @@ export default function ProgramBuilderView({
     };
 
     let propagate = false;
-    if (editingProgram) {
+    // Un borrador generado desde sesiones llega sin id: se guarda como nuevo.
+    if (editingProgram?.id) {
       payload.id = editingProgram.id;
       payload.createdAt = editingProgram.createdAt;
 
@@ -260,7 +262,7 @@ export default function ProgramBuilderView({
       const saved = await storage.saveProgram(payload);
       toast.success('Programa guardado');
 
-      if (editingProgram && propagate) {
+      if (editingProgram?.id && propagate) {
         const allAssignments = await storage.getProgramAssignments();
         const activeAssignments = allAssignments.filter(a => a.programId === saved.id && a.status === 'active');
         const workoutAssigns = await storage.getEntities(KEYS.WORKOUT_ASSIGNMENTS);
@@ -321,7 +323,7 @@ export default function ProgramBuilderView({
     <div className="wb__container">
       <PageHeader
         className="ph--bar"
-        title={editingProgram ? 'Editar programa' : 'Nuevo programa'}
+        title={editingProgram?.id ? 'Editar programa' : 'Nuevo programa'}
         subtitle={`${weeks.length} semana${weeks.length === 1 ? '' : 's'} · ${totalSesiones} sesión${totalSesiones === 1 ? '' : 'es'}`}
         actions={
           <>

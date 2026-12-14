@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from '../utils/toast';
 import { storage } from '../services/storage';
 import { loadGroupCatalog, clientInGroup, buildGroupOptions } from '../utils/clientGroups';
 import { overlayCloseProps } from '../utils/overlayClose';
+import { useHolidays } from '../hooks/useHolidays';
+import { formatDayKey } from '../utils/dateUtils';
+import { totalOccurrences, normalizeCycle } from '../utils/cycles';
+import { programSessionPlan, planCycleOccurrences } from '../utils/programSessions';
 
 export default function ProgramAssignmentModal({
   programId,
@@ -28,6 +32,11 @@ export default function ProgramAssignmentModal({
   const [selectedGroupId, setSelectedGroupId] = useState('');
   
   const [startDate, setStartDate] = useState('');
+
+  // Programas y sesiones: con ellos se calculan las fechas y los festivos
+  const [programList, setProgramList] = useState([]);
+  const [workoutList, setWorkoutList] = useState([]);
+  const { holidayOf } = useHolidays();
   
   // Control de conflictos/solapamientos
   const [conflicts, setConflicts] = useState([]);
@@ -53,11 +62,27 @@ export default function ProgramAssignmentModal({
       }
     }
     loadData();
+    Promise.all([storage.getPrograms(), storage.getWorkouts()])
+      .then(([progs, wks]) => { setProgramList(progs); setWorkoutList(wks); })
+      .catch(err => console.error(err));
 
     // Fecha actual por defecto
     const today = new Date().toISOString().split('T')[0];
     setStartDate(today);
   }, []);
+
+  const workoutsById = useMemo(() => new Map(workoutList.map(w => [String(w.id), w])), [workoutList]);
+  const plans = useMemo(() => fixedProgramIds.map(pId => {
+    const program = programList.find(x => String(x.id) === pId);
+    return { programId: pId, program, plan: program && startDate ? programSessionPlan(program, startDate) : [] };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [programList, startDate, fixedProgramIds.join(',')]);
+  // Días de sesión que caen en festivo (aviso, no bloquea)
+  const holidayDays = useMemo(() => {
+    const days = new Set();
+    plans.forEach(({ plan }) => plan.forEach(e => { if (holidayOf(e.date)) days.add(e.date); }));
+    return [...days].sort();
+  }, [plans, holidayOf]);
 
   const handleCheckboxToggle = (clientId) => {
     setSelectedClientIds(prev => {
@@ -129,6 +154,32 @@ export default function ProgramAssignmentModal({
       return;
     }
 
+    // Apariciones de ciclo: cada repetición de una sesión con bloque de ciclo
+    // usa la siguiente aparición de ese cliente.
+    const cycleCache = new Map();
+    const cycleOf = async (id) => {
+      if (!cycleCache.has(id)) cycleCache.set(id, (async () => { const c = await storage.getCycleById(id); return c ? normalizeCycle(c) : null; })());
+      return cycleCache.get(id);
+    };
+    const sessionsByPair = new Map();
+    let overflow = 0;
+    for (const { programId: pId, plan } of plans) {
+      const cycleIds = [...new Set(plan.flatMap(en => (workoutsById.get(en.workoutId)?.blocks || []).filter(b => b.type === 'cycle' && b.cycleId).map(b => String(b.cycleId))))];
+      for (const cId of targetClientIds) {
+        const uses = {};
+        for (const id of cycleIds) uses[id] = await storage.countClientCycleUses(cId, id);
+        const { occurrences, lastByCycle } = planCycleOccurrences(plan, workoutsById, uses);
+        sessionsByPair.set(`${pId}|${cId}`, { plan, occurrences });
+        for (const id of Object.keys(lastByCycle)) {
+          const cyc = await cycleOf(id);
+          if (cyc && lastByCycle[id] >= totalOccurrences(cyc)) overflow += 1;
+        }
+      }
+    }
+    if (overflow > 0 && !window.confirm(
+      `${overflow === 1 ? 'Un ciclo se pasa' : `${overflow} ciclos se pasan`} de su última aparición: esas sesiones saldrán sin ejercicios en el bloque de ciclo. ¿Asignar igualmente?`
+    )) return;
+
     try {
       // 2. APLICAR RESOLUCIÓN Y PERSISTIR
       // Nota: el chequeo de solapamiento (arriba) solo compara contra lo que
@@ -158,7 +209,7 @@ export default function ProgramAssignmentModal({
           }
 
           // Crear la nueva asignación individual
-          await storage.saveProgramAssignment({
+          const pa = await storage.saveProgramAssignment({
             programId: pId,
             clientId: cId,
             groupId: assignmentType === 'group' ? String(selectedGroupId) : null,
@@ -167,6 +218,21 @@ export default function ProgramAssignmentModal({
             progressPercentage: 0,
             forceOverlap: true // Ya controlamos el solapamiento en el modal
           });
+
+          // Las sesiones del programa, día a día (fase 9).
+          const sessions = sessionsByPair.get(`${pId}|${cId}`);
+          for (let i = 0; i < (sessions?.plan.length || 0); i++) {
+            const entry = sessions.plan[i];
+            const cycleOccurrences = sessions.occurrences[i];
+            await storage.saveWorkoutAssignment({
+              workoutId: entry.workoutId,
+              clientId: cId,
+              scheduledAt: entry.date,
+              status: 'pending',
+              programAssignmentId: pa.id,
+              ...(Object.keys(cycleOccurrences).length > 0 ? { cycleOccurrences } : {})
+            });
+          }
         }
       }
 
@@ -353,6 +419,12 @@ export default function ProgramAssignmentModal({
                   required
                 />
               </div>
+
+              {holidayDays.length > 0 && (
+                <p className="wa__holiday-warn" role="status">
+                  Festivo: {holidayDays.map(d => `${formatDayKey(d)} (${holidayOf(d).name})`).join(', ')}
+                </p>
+              )}
 
               <div className="el__modal-actions">
                 <button type="button" className="el__btn el__btn--ghost" onClick={onClose}>

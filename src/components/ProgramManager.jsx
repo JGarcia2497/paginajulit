@@ -4,8 +4,9 @@ import { toast } from '../utils/toast';
 import { formatDate } from '../utils/dateUtils';
 import ProgramBuilderView from './ProgramBuilderView';
 import ProgramAssignmentModal from './ProgramAssignmentModal';
+import ProgramFromSessionsModal from './ProgramFromSessionsModal';
 import { useNavigate } from 'react-router-dom';
-import { Tags, Plus } from 'lucide-react';
+import { Tags, Plus, Layers } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
@@ -41,6 +42,7 @@ export default function ProgramManager() {
   // Modales
   const [assignProgramIds, setAssignProgramIds] = useState(null); // array de ids a asignar
   const [assignDurationWeeks, setAssignDurationWeeks] = useState(4);
+  const [showFromSessions, setShowFromSessions] = useState(false);
   const navigate = useNavigate();
 
   // Cargar datos relacionales
@@ -172,6 +174,10 @@ export default function ProgramManager() {
             <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
               Grupos
+            </button>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setShowFromSessions(true)}>
+              <Layers size={16} strokeWidth={2} aria-hidden="true" />
+              Crear desde sesiones
             </button>
             <button type="button" className="ph__btn" onClick={handleOpenCreate}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
@@ -377,6 +383,18 @@ export default function ProgramManager() {
       </div>
 
       {/* MODALES */}
+      {showFromSessions && (
+        <ProgramFromSessionsModal
+          onClose={() => setShowFromSessions(false)}
+          onGenerate={(draft) => {
+            // El borrador se abre en el constructor y no se guarda hasta pulsar Guardar.
+            setShowFromSessions(false);
+            setEditingProgram(draft);
+            setShowBuilder(true);
+          }}
+        />
+      )}
+
       {assignProgramIds && (
         <ProgramAssignmentModal
           programIds={assignProgramIds}
