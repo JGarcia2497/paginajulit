@@ -10,7 +10,7 @@ import { useSessionActions } from '../calendar/useSessionActions';
 import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters } from './TodayCards';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
-import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, formatShortDay, startOfWeek } from './todayUtils';
+import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, formatShortDay } from './todayUtils';
 import { buildPlanning } from './planning';
 import WeeksTracker from './WeeksTracker';
 import './WeeksTracker.css';
@@ -202,10 +202,10 @@ export default function TodayDashboard() {
     const req = ++planRequest.current;
     setPlan(prev => ({ ...prev, state: 'loading', error: '' }));
     try {
-      const monday = toDateKey(startOfWeek(new Date()));
+      const from = toDateKey(new Date());
       const [cls, assignments, programAssignments, programs, groupCatalog] = await Promise.all([
         clientsPromise.current || loadClients(),
-        storage.getWorkoutAssignmentsInRange(monday, addDaysKey(monday, 27)),
+        storage.getWorkoutAssignmentsInRange(from, addDaysKey(from, 27)),
         storage.getProgramAssignments(),
         storage.getPrograms(),
         loadGroupCatalog().catch(() => ({ groups: [], subgroups: [] })),

@@ -1,9 +1,8 @@
 import { assignmentState } from '../../utils/sessionStatus';
-import { addDaysKey, clientFullName, startOfWeek } from './todayUtils';
-import { toDateKey } from '../../utils/dateUtils';
+import { addDaysKey, clientFullName } from './todayUtils';
 
-// Planificación de las próximas semanas para la pantalla Hoy: seguimiento
-// cliente × semana y "Sin sesiones por delante".
+// Planificación de los próximos 28 días para la pantalla Hoy: seguimiento
+// día a día por cliente, "Hoy entrenan" y "Sin sesiones por delante".
 
 /** Clientes activos (las fichas no tienen baja; se respeta si algún día la
  *  llevan: status 'inactive' o archived). */
@@ -56,18 +55,18 @@ export function currentProgram(clientId, programAssignments, programs, from, to,
 
 /**
  * Filas del seguimiento: una por cliente activo, con su programa en curso y
- * las sesiones de `weeks` semanas desde el lunes de esta semana.
+ * sus sesiones de los `count` días desde hoy (hoy incluido). Primero los
+ * que no tienen nada programado en esos días; luego por nombre.
  */
-export function buildPlanning({ clients, assignments, programAssignments, programs, todayKey, weeks = 4 }) {
-  const firstMonday = toDateKey(startOfWeek(new Date(`${todayKey}T12:00:00`)));
-  const lastDay = addDaysKey(firstMonday, weeks * 7 - 1);
-  const weekStarts = Array.from({ length: weeks }, (_, i) => addDaysKey(firstMonday, i * 7));
-  const days = Array.from({ length: weeks * 7 }, (_, i) => addDaysKey(firstMonday, i));
+export function buildPlanning({ clients, assignments, programAssignments, programs, todayKey, count = 28 }) {
+  const firstDay = todayKey;
+  const lastDay = addDaysKey(firstDay, count - 1);
+  const days = Array.from({ length: count }, (_, i) => addDaysKey(firstDay, i));
 
   const byClient = new Map();
   for (const a of assignments) {
     const date = (a.scheduledAt || '').split('T')[0];
-    if (!date || date < firstMonday || date > lastDay) continue;
+    if (!date || date < firstDay || date > lastDay) continue;
     const key = String(a.clientId);
     if (!byClient.has(key)) byClient.set(key, []);
     byClient.get(key).push(a);
@@ -83,26 +82,15 @@ export function buildPlanning({ clients, assignments, programAssignments, progra
       if (!byDay.has(s.date)) byDay.set(s.date, []);
       byDay.get(s.date).push(s);
     }
-    const weekCells = weekStarts.map(ws => {
-      const we = addDaysKey(ws, 6);
-      const list = sessions.filter(s => s.date >= ws && s.date <= we);
-      const active = list.filter(s => s.state !== 'cancelled');
-      return {
-        start: ws,
-        end: we,
-        sessions: list,
-        done: active.filter(s => s.state === 'completed').length,
-        total: active.length,
-      };
-    });
     return {
       client: c,
       name,
-      program: currentProgram(c.id, programAssignments, programs, firstMonday, lastDay, todayKey),
-      weeks: weekCells,
+      program: currentProgram(c.id, programAssignments, programs, firstDay, lastDay, todayKey),
       byDay,
+      // Sesiones que cuentan (las canceladas no).
+      total: sessions.filter(s => s.state !== 'cancelled').length,
     };
-  }).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }).sort((a, b) => (a.total > 0) - (b.total > 0) || a.name.localeCompare(b.name, 'es'));
 
-  return { rows, weekStarts, days, firstMonday, lastDay };
+  return { rows, days, firstDay, lastDay };
 }

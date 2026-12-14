@@ -1,4 +1,4 @@
-/* Seguimiento de las próximas semanas (WeeksTracker.jsx) */
+/* Próximas semanas: línea de 28 días por cliente (WeeksTracker.jsx) */
 .wt {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
@@ -64,48 +64,10 @@
   min-width: 0;
 }
 
-.wt__views {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--gray-50);
-  border: 1px solid var(--gray-100);
-  border-radius: var(--radius-sm);
-}
-
-.wt__view {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--gray-600);
-  cursor: pointer;
-}
-
-.wt__view--active {
-  background: var(--white);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-}
-
-.wt__view:focus-visible,
-.wt__cell-btn:focus-visible,
-.wt__dsess:focus-visible,
-.wt__dadd:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
+.wt__filters .fsel--sm .fsel__trigger { height: 36px; }
 
 .wt__state {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--gray-500);
   padding: 4px 0;
 }
@@ -118,256 +80,190 @@
   gap: 8px;
 }
 
-/* ── Tabla: cabecera y primera columna fijas ── */
+/* ── Tabla: cabecera y primera columna fijas; scroll horizontal ── */
 .wt__scroll {
-  overflow: auto;
-  max-height: min(70vh, 640px);
-  border: 1px solid var(--gray-200);
+  overflow-x: auto;
+  border: 1px solid var(--gray-100);
   border-radius: var(--radius-sm);
 }
 
 .wt__table {
+  width: 100%;
+  min-width: 860px;
   border-collapse: separate;
   border-spacing: 0;
-  width: 100%;
   table-layout: fixed;
-  font-size: 0.8125rem;
-}
-
-.wt__table th,
-.wt__table td {
-  border-bottom: 1px solid var(--gray-100);
-  padding: 0;
-}
-
-.wt__table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--gray-50);
-  font-weight: 600;
-  color: var(--gray-600);
-  text-align: left;
-  border-bottom: 1px solid var(--gray-200);
-}
-
-.wt__table--line thead tr:nth-child(2) th {
-  top: 25px;
 }
 
 .wt__corner,
 .wt__client {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: 2;
   width: 200px;
   background: var(--white);
   border-right: 1px solid var(--gray-200);
+  text-align: left;
 }
 
-.wt__table thead .wt__corner {
+.wt__corner {
   z-index: 3;
-  padding: 0 12px;
+  padding: 0 10px;
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-weight: 600;
   color: var(--gray-500);
-  background: var(--gray-50);
+}
+
+.wt__head {
+  height: 36px;
+  padding: 2px 0;
+  text-align: center;
+  font-weight: 400;
+  line-height: 1.1;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.wt__head-num {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gray-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.wt__head-ini {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--gray-500);
+}
+
+.wt__corner,
+.wt__head {
+  position: sticky;
+  top: 0;
+  background: var(--white);
 }
 
 .wt__client {
-  height: 40px;
-  padding: 3px 12px !important;
-  text-align: left;
-  font-weight: normal;
-  vertical-align: middle;
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--gray-100);
+  font-weight: 400;
+  overflow: hidden;
 }
 
 .wt__client-name {
   display: block;
   font-size: 0.8125rem;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--gray-900);
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wt__client-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .wt__client-prog {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
+  line-height: 1.2;
   color: var(--gray-500);
-  line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Cuadrícula cliente × semana */
-.wt__wk-head {
-  padding: 6px 10px !important;
-  vertical-align: top;
-}
-
-.wt__wk-name {
-  display: block;
-  font-size: 0.8125rem;
-  color: var(--gray-800);
-}
-
-.wt__wk-dates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 6px;
-  white-space: nowrap;
-  font-size: 0.75rem;
-  font-weight: 500;
+.wt__row--empty .wt__client-name {
   color: var(--gray-500);
-}
-
-.wt__hol-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--red);
-  font-weight: 600;
-}
-
-.wt__hol-mark::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--red);
+  font-weight: 500;
 }
 
 .wt__cell {
-  height: 40px;
-  border-left: 1px solid var(--gray-100);
+  position: relative;
+  height: 32px;
+  padding: 0;
+  text-align: center;
+  border-bottom: 1px solid var(--gray-100);
 }
 
-.wt__cell-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 100%;
-  min-height: 40px;
-  padding: 0 10px;
-  border: none;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+/* Fondo del día: fin de semana gris muy suave; festivo rojo suave. */
+.wt__d--weekend {
+  background: var(--gray-50);
 }
 
-.wt__cell-btn:hover { background: var(--gray-50); }
-
-.wt__count {
-  font-weight: 600;
-  color: var(--gray-800);
-  font-variant-numeric: tabular-nums;
-  min-width: 2.2em;
+.wt__head.wt__d--weekend {
+  background: var(--gray-50);
 }
 
+.wt__d--holiday,
+.wt__head.wt__d--holiday {
+  background: var(--red-soft);
+}
+
+/* Inicio de semana: línea algo más oscura; hoy: línea índigo. */
+.wt__d--monday {
+  box-shadow: inset 1px 0 0 var(--gray-300);
+}
+
+.wt__d--today {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.wt__head.wt__d--today .wt__head-num {
+  color: var(--accent);
+}
+
+/* Sesiones: un punto por sesión (dos si hay dos ese día). */
 .wt__dots {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 100%;
 }
 
 .wt__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.wt__cell--empty { background: var(--red-soft); }
-.wt__cell--empty .wt__cell-btn:hover { background: transparent; box-shadow: inset 0 0 0 1px var(--red); }
-
-.wt__none {
-  font-size: 0.75rem;
-  color: var(--red);
-}
-
-/* Línea de tiempo día a día */
-.wt__table--line { min-width: calc(200px + 28 * 30px); }
-
-.wt__line-week {
-  height: 25px;
-  padding: 0 8px !important;
-  font-size: 0.75rem;
-  border-left: 1px solid var(--gray-200);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.wt__day-head {
-  height: 34px;
-  text-align: center !important;
-  font-weight: 500 !important;
-}
-
-.wt__day-ini,
-.wt__day-num {
-  display: block;
-  line-height: 1.1;
-  font-size: 0.6875rem;
-}
-
-.wt__day-num {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--gray-700);
-}
-
-.wt__dcell {
-  height: 40px;
-  text-align: center;
-  border-left: 1px solid var(--gray-50);
-}
-
-.wt__day--monday { border-left: 1px solid var(--gray-200) !important; }
-.wt__table thead th.wt__day--holiday,
-.wt__day--holiday { background: var(--red-soft); }
-.wt__table thead th.wt__day--holiday .wt__day-num { color: var(--red); }
-.wt__day--today { box-shadow: inset 0 -2px 0 var(--accent); }
-.wt__table thead th.wt__day--today .wt__day-num { color: var(--accent); }
-
-.wt__dcell-list {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.wt__dsess {
-  width: 22px;
-  height: 18px;
-  border: 1px solid var(--gray-200);
-  border-radius: 4px;
-  background: var(--white);
-  position: relative;
-  cursor: pointer;
+  width: 16px;
+  height: 24px;
   padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
 }
 
-.wt__dsess::after {
+.wt__dot::before {
   content: '';
-  position: absolute;
-  inset: 4px 6px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--state-color, var(--gray-400));
 }
 
-.wt__dsess:hover { border-color: var(--gray-400); }
+.wt__dot:hover {
+  background: var(--gray-100);
+}
 
-.wt__dadd {
+.wt__dot:focus-visible,
+.wt__add:focus-visible,
+.wt__nothing-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Día vacío: toda la casilla asigna; el "+" solo se ve al pasar. */
+.wt__add {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 100%;
-  min-height: 38px;
   border: none;
   background: transparent;
   color: transparent;
@@ -376,52 +272,106 @@
   place-items: center;
 }
 
-.wt__dadd:hover,
-.wt__dadd:focus-visible { color: var(--accent); background: var(--accent-soft); }
-
-/* Ventana de la semana */
-.wt__pop-hol {
-  font-size: 0.8125rem;
-  color: var(--red);
+.wt__add:hover,
+.wt__add:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
-.wt__pop-empty {
-  font-size: 0.8125rem;
+/* Cliente sin nada en los 28 días: un solo aviso en su fila. */
+.wt__nothing {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  white-space: nowrap;
+  font-size: 0.75rem;
   color: var(--gray-500);
-  padding: 4px 8px;
+  background: var(--white);
+  padding: 2px 6px;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
 }
 
-.wt__pop-sess { height: auto; min-height: 36px; padding: 6px 8px; }
-
-.wt__pop-date {
-  flex-shrink: 0;
-  width: 78px;
-  font-size: 0.8125rem;
-  color: var(--gray-500);
+.wt__nothing-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
 }
 
-.wt__pop-date::first-letter { text-transform: uppercase; }
-
-.wt__pop-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.wt__nothing-btn:hover {
+  text-decoration: underline;
 }
 
-.wt__pop-sess--cancelled .wt__pop-title { text-decoration: line-through; color: var(--gray-500); }
+/* Leyenda en una línea */
+.wt__legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.75rem;
+  color: var(--gray-600);
+}
 
-.wt__pop-assign { color: var(--accent); font-weight: 600; }
-.wt__pop-assign svg { color: var(--accent); }
+.wt__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wt__legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.wt__legend-box {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--gray-200);
+}
+
+.wt__legend-box--holiday { background: var(--red-soft); }
+.wt__legend-box--weekend { background: var(--gray-50); }
+
+.wt__legend-line {
+  width: 2px;
+  height: 12px;
+  background: var(--accent);
+}
 
 @media (max-width: 640px) {
-  .wt { padding: 12px; }
-  .wt__corner,
-  .wt__client { width: 140px; }
-  .wt__table--grid { min-width: calc(140px + 4 * 112px); }
-  .wt__title { flex-basis: 100%; }
-  .wt__filters { flex-basis: 100%; }
-  .wt__table--line { min-width: calc(140px + 28 * 28px); }
-  .wt__search { min-width: 0; flex: 1; }
-}
+  .wt {
+    padding: 10px 12px 12px;
+  }
 
-/* Filtros a la misma altura (36 px) */
-.wt__filters .fsel--sm .fsel__trigger { height: 36px; }
+  .wt__filters {
+    flex-basis: 100%;
+  }
+
+  .wt__search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wt__corner,
+  .wt__client {
+    width: 168px;
+    padding: 0 8px;
+  }
+
+  .wt__client-name {
+    font-size: 0.75rem;
+  }
+
+  .wt__table {
+    min-width: 0;
+    width: calc(168px + 28 * 30px);
+  }
+}

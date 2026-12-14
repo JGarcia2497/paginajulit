@@ -41,8 +41,11 @@ acaso".
 - Excepciones (pedidas expresamente):
   - Día **festivo**: fondo rojo muy suave (`--red-soft`) en todo el día, con
     su nombre al pasar el ratón.
-  - Semana **vacía** en el seguimiento de semanas: fondo rojo muy suave.
+  - Fin de semana en una línea de días: fondo gris muy suave (`--gray-50`).
   - Cabecera de pantalla (`PageHeader`): azul claro `--accent-soft`.
+- **El vacío no se pinta casilla a casilla.** Si a un cliente le falta
+  algo (nada programado), el aviso va una sola vez en su fila, pequeño y
+  con la acción ("Nada programado · Asignar").
 - Estados de una sesión: siempre de `src/utils/sessionStatus.js`.
 
   | Estado | Color | Cuándo |
