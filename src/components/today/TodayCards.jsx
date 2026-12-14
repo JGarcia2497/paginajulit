@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
-import ResultSummary from '../ResultSummary';
-import { discomfortSummary } from '../../utils/workoutResult';
+import { discomfortSummary, hasDiscomfort } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
 
 /* Tarjetas de la derecha de la pantalla Hoy. Cada una con sus estados de
@@ -60,6 +59,24 @@ function BlockState({ state, error, onRetry, empty, children }) {
   return children;
 }
 
+/* Lista con como mucho 5 filas; el resto se despliega con "Ver todas (N)". */
+const MAX_ROWS = 5;
+
+function LimitedList({ items, className = 'today__list', render }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, MAX_ROWS);
+  return (
+    <>
+      <ul className={className}>{shown.map(render)}</ul>
+      {items.length > MAX_ROWS && (
+        <button type="button" className="today__more" onClick={() => setAll(v => !v)} aria-expanded={all}>
+          {all ? 'Ver menos' : `Ver todas (${items.length})`}
+        </button>
+      )}
+    </>
+  );
+}
+
 /* 1. Por revisar ─────────────────────────────────────────── */
 function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
   const [open, setOpen] = useState(false);
@@ -76,16 +93,39 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
     }
   };
 
-  return (
-    <li className="today__item">
-      <div className="today__item-head">
-        <ClientLink id={item.clientId} name={item.clientName} />
-        <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
-      </div>
-      <p className="today__item-title">{item.title}</p>
-      <ResultSummary result={item.result} showReview={false} compact />
+  const val = (v) => (v !== null && v !== undefined && v !== '' ? v : '—');
+  const r = item.result;
+  const detail = [`RPE ${val(r.feedbackRpe)}`, `RIR ${val(r.feedbackRir)}`].join(' · ');
+  const pain = hasDiscomfort(r) ? discomfortSummary(r) : '';
 
-      {open ? (
+  return (
+    <li className={`today__row today__row--review ${open ? 'today__row--open' : ''}`}>
+      <div className="today__row-line">
+        <div className="today__row-main">
+          <span className="today__row-top">
+            <ClientLink id={item.clientId} name={item.clientName} />
+            <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
+          </span>
+          <span className="today__row-detail" title={[item.title, detail, pain && `Molestia: ${pain}`, r.feedbackNotes && `“${r.feedbackNotes}”`].filter(Boolean).join('\n')}>
+            {pain && <TriangleAlert size={13} strokeWidth={2} className="today__pain" aria-label={`Molestia: ${pain}`} />}
+            {item.title} · {detail}{r.feedbackNotes ? ` · “${r.feedbackNotes}”` : ''}
+          </span>
+        </div>
+        {!open && (
+          <span className="today__row-actions">
+            <button type="button" className="today__icon-btn" onClick={() => run(() => onMarkSeen(item))} disabled={busy}
+              aria-label={`Marcar como vista la sesión de ${item.clientName}`} title="Marcar como vista">
+              <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button type="button" className="today__icon-btn today__icon-btn--primary" onClick={() => setOpen(true)} disabled={busy}
+              aria-label={`Responder a ${item.clientName}`} title="Responder" aria-expanded={false}>
+              <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </span>
+        )}
+      </div>
+
+      {open && (
         <form
           className="today__reply"
           onSubmit={(e) => {
@@ -101,7 +141,7 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
             rows="3"
             value={text}
             onChange={e => setText(e.target.value)}
-            placeholder={`Escribe tu feedback para ${item.clientName}…`}
+            placeholder={`Feedback para ${item.clientName}…`}
             autoFocus
           />
           <div className="today__actions">
@@ -112,17 +152,6 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
             </button>
           </div>
         </form>
-      ) : (
-        <div className="today__actions">
-          <button type="button" className="el__btn el__btn--ghost" onClick={() => run(() => onMarkSeen(item))} disabled={busy}>
-            <Eye size={15} strokeWidth={1.75} aria-hidden="true" />
-            Marcar como vista
-          </button>
-          <button type="button" className="el__btn el__btn--primary" onClick={() => setOpen(true)} disabled={busy} aria-expanded={false}>
-            <MessageSquare size={15} strokeWidth={1.75} aria-hidden="true" />
-            Responder
-          </button>
-        </div>
       )}
     </li>
   );
@@ -134,11 +163,9 @@ export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen,
       subtitle="30 días" help="Sesiones completadas en los últimos 30 días sin feedback ni marca de vista."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todo revisado.' : null}>
-        <ul className="today__list">
-          {items.map(item => (
-            <ReviewItem key={item.result.id} item={item} todayKey={todayKey} onReply={onReply} onMarkSeen={onMarkSeen} />
-          ))}
-        </ul>
+        <LimitedList items={items} render={item => (
+          <ReviewItem key={item.result.id} item={item} todayKey={todayKey} onReply={onReply} onMarkSeen={onMarkSeen} />
+        )} />
       </BlockState>
     </Card>
   );
@@ -151,8 +178,7 @@ export function DiscomfortCard({ state, error, items, todayKey, onRetry, collaps
       subtitle="7 días" help="Molestias marcadas por los clientes en los últimos 7 días."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie ha marcado molestias.' : null}>
-        <ul className="today__list">
-          {items.map(item => (
+        <LimitedList items={items} render={item => (
             <li key={item.result.id} className="today__row">
               <div className="today__row-main">
                 <ClientLink id={item.clientId} name={item.clientName} />
@@ -164,8 +190,7 @@ export function DiscomfortCard({ state, error, items, todayKey, onRetry, collaps
               </span>
               <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
             </li>
-          ))}
-        </ul>
+        )} />
       </BlockState>
     </Card>
   );
@@ -178,8 +203,7 @@ export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, 
       subtitle="7 días" help="Sesiones sin hacer de los últimos 7 días (las canceladas no cuentan)."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Ninguna sesión perdida.' : null}>
-        <ul className="today__list">
-          {items.map(item => (
+        <LimitedList items={items} render={item => (
             <li key={item.id} className="today__row">
               <div className="today__row-main">
                 <ClientLink id={item.clientId} name={item.clientName} />
@@ -187,8 +211,7 @@ export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, 
               </div>
               <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
             </li>
-          ))}
-        </ul>
+        )} />
       </BlockState>
     </Card>
   );
@@ -235,8 +258,7 @@ export function TrainingTodayCard({ state, error, items, onOpen, onRetry, collap
       help="Clientes con sesión hoy. Pulsa una para abrirla, reprogramarla o cancelarla."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie tiene sesión hoy.' : null}>
-        <ul className="today__list today__list--rows">
-          {items.map(item => (
+        <LimitedList items={items} className="today__list today__list--rows" render={item => (
             <li key={item.id}>
               <button type="button" className={`today__srow today__srow--${item.state}`}
                 onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
@@ -249,8 +271,7 @@ export function TrainingTodayCard({ state, error, items, onOpen, onRetry, collap
                 <span className="today__srow-state">{SESSION_STATES[item.state]?.label}</span>
               </button>
             </li>
-          ))}
-        </ul>
+        )} />
       </BlockState>
     </Card>
   );
@@ -263,8 +284,7 @@ export function NoUpcomingCard({ state, error, items, onAssign, onRetry, collaps
       subtitle="7 días" help="Clientes activos sin nada asignado en los próximos 7 días o cuyo programa termina en esos días."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todos tienen sesiones por delante.' : null}>
-        <ul className="today__list">
-          {items.map(item => (
+        <LimitedList items={items} render={item => (
             <li key={item.clientId} className="today__row">
               <div className="today__row-main">
                 <ClientLink id={item.clientId} name={item.clientName} />
@@ -275,8 +295,7 @@ export function NoUpcomingCard({ state, error, items, onAssign, onRetry, collaps
                 Asignar
               </button>
             </li>
-          ))}
-        </ul>
+        )} />
       </BlockState>
     </Card>
   );
