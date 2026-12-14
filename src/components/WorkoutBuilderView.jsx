@@ -15,7 +15,7 @@ import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
 import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 import {
   DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
-  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, intervalTotalText, entryDoseText, entryIntensityText
+  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, normalizeContinuous, intervalTotalText, entryDoseText, entryIntensityText
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import TagSelector from './builder/TagSelector';
@@ -151,6 +151,7 @@ function normalizarBloque(b) {
     exercises: (b.exercises || []).map(normalizarEjercicio),
     // Estructura de los bloques de cardio (solo en su tipo)
     ...(b.type === 'intervals' ? { intervals: normalizeIntervals(b.intervals) } : {}),
+    ...(b.type === 'cardio_continuous' ? { continuous: normalizeContinuous(b.continuous) } : {}),
     ...(b.type === 'mixed' ? { mixed: normalizeMixed(b.mixed) } : {})
   };
 }
@@ -303,6 +304,22 @@ function IntervalsEditor({ block, onChange }) {
         <span>Total</span>
         <strong>{total || '—'}</strong>
       </div>
+    </div>
+  );
+}
+
+/* Cardio continuo: calentamiento opcional antes de los ejercicios. */
+function ContinuousEditor({ block, onChange }) {
+  const c = normalizeContinuous(block.continuous);
+  return (
+    <div className="bld__cardio bld__cardio--continuous" role="group" aria-label={`Estructura de ${block.name || 'el cardio continuo'}`}>
+      <label className="bld__cf">
+        <span>Calentamiento</span>
+        <span className="bld__unit-input">
+          <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.warmupMin ?? ''} onChange={e => onChange('warmupMin', e.target.value === '' ? null : Number(e.target.value))} />
+          <em>min</em>
+        </span>
+      </label>
     </div>
   );
 }
@@ -496,6 +513,12 @@ export default function WorkoutBuilderView({
   // ("Prep 1"), pasa al siguiente libre del tipo nuevo ("Bloque 3"); si el
   // entrenador lo había renombrado, se respeta.
   const handleChangeBlockType = (blockId, typeId) => {
+    const actual = workoutForm.blocks.find(b => b.id === blockId);
+    if (['cardio_continuous', 'intervals'].includes(typeId) && actual?.exercises.some(e => !isCardioEntry(e))) {
+      setFormError('Quita primero los ejercicios de fuerza: Cardio continuo e Intervalos solo admiten ejercicios de cardio.');
+      return;
+    }
+    setFormError('');
     setWorkoutForm(prev => ({
       ...prev,
       blocks: prev.blocks.map(b => {
@@ -504,6 +527,7 @@ export default function WorkoutBuilderView({
         const next = { ...b, type: typeId, name: keepName ? b.name : nextBlockName(prev.blocks, typeId, b.id) };
         if (typeId === 'intervals' && !next.intervals) next.intervals = { ...DEFAULT_INTERVALS };
         if (typeId === 'mixed' && !next.mixed) next.mixed = { ...DEFAULT_MIXED };
+        if (typeId === 'cardio_continuous' && !next.continuous) next.continuous = { warmupMin: null };
         return next;
       })
     }));
@@ -559,10 +583,17 @@ export default function WorkoutBuilderView({
   };
 
   // --- Ejercicios del bloque ---
+  // Cardio continuo e Intervalos solo admiten ejercicios de cardio.
+  const SOLO_CARDIO = 'Cardio continuo e Intervalos solo admiten ejercicios de cardio.';
+  const bloqueSoloCardio = (block) => ['continuous', 'intervals'].includes(getBlockType(block?.type).layout);
   const anadirEjercicio = (exercise, blockId) => {
     const destino = blockId || activeBlockId || workoutForm.blocks[workoutForm.blocks.length - 1]?.id;
     if (!destino) {
       setFormError('Añade un bloque antes de meter ejercicios.');
+      return;
+    }
+    if (bloqueSoloCardio(workoutForm.blocks.find(b => b.id === destino)) && !isCardioExercise(exercise)) {
+      setFormError(SOLO_CARDIO);
       return;
     }
     const nuevo = entradaNueva(exercise);
@@ -620,6 +651,16 @@ export default function WorkoutBuilderView({
 
     const movingId = data.type === 'library' ? placeholderRef.current : data.exId;
     if (!movingId) return;
+    // Un ejercicio que no es de cardio no entra en Cardio continuo ni Intervalos.
+    const destBlock = workoutForm.blocks.find(b => b.id === targetBlockId);
+    const fromBlock = findBlockOf(workoutForm.blocks, movingId);
+    const movingIsCardio = data.type === 'library'
+      ? isCardioExercise(exerciseById.get(String(data.exerciseId)))
+      : isCardioEntry(fromBlock?.exercises.find(e => e.id === movingId));
+    if (bloqueSoloCardio(destBlock) && fromBlock?.id !== targetBlockId && !movingIsCardio) {
+      setFormError(SOLO_CARDIO);
+      return;
+    }
     const translated = active.rect.current.translated;
     const below = translated && over.rect ? translated.top > over.rect.top + over.rect.height / 2 : false;
 
@@ -708,7 +749,7 @@ export default function WorkoutBuilderView({
         };
       });
       if (overData.blockId) setActiveBlockId(overData.blockId);
-      setFormError('');
+      setFormError(e => (e === SOLO_CARDIO ? e : ''));
     }
     endDrag();
   };
@@ -854,6 +895,7 @@ export default function WorkoutBuilderView({
         // La estructura de cardio solo se guarda en su tipo de bloque.
         if (layout !== 'intervals') delete out.intervals;
         if (layout !== 'mixed') delete out.mixed;
+        if (layout !== 'continuous') delete out.continuous;
         return out;
       })
     };
@@ -1208,6 +1250,9 @@ export default function WorkoutBuilderView({
                       <IntervalsEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'intervals', field, value)} />
                       <ZoneStrip className="bld__zstrip" segments={blockZoneSegments(withNames(block))} />
                     </>
+                  )}
+                  {type.layout === 'continuous' && (
+                    <ContinuousEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'continuous', field, value)} />
                   )}
                   {type.layout === 'mixed' && (
                     <MixedEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'mixed', field, value)} />

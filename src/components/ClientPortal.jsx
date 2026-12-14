@@ -3,7 +3,7 @@ import { roundsText, formatIntensity, blockToneVars, getBlockType, sessionKind }
 import { Check } from 'lucide-react';
 import {
   isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText,
-  mixedStructureText, mixedUsesRounds, blockZoneSegments, stationKind
+  mixedStructureText, mixedUsesRounds, continuousStructureLines, blockZoneSegments, stationKind
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import { storage, KEYS } from '../services/storage';
@@ -242,7 +242,7 @@ function CardioBlockLogger({ snapBlock, logged, readOnly, onChange, index }) {
   const layout = getBlockType(snapBlock?.type).layout;
   const lines = layout === 'intervals'
     ? [...intervalStructureLines(snapBlock), intervalTotalText(snapBlock) && `Total ${intervalTotalText(snapBlock)}`].filter(Boolean)
-    : layout === 'mixed' ? [mixedStructureText(snapBlock)] : [];
+    : layout === 'mixed' ? [mixedStructureText(snapBlock)] : layout === 'continuous' ? continuousStructureLines(snapBlock) : [];
   const reps = logged.reps || [];
   const repWord = layout === 'mixed' ? 'Ronda' : 'Serie';
   const done = reps.filter(Boolean).length;

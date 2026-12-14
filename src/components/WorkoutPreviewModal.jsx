@@ -4,7 +4,7 @@ import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { roundsText, formatIntensity, blockToneVars, getBlockType } from '../utils/blockTypes';
-import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments, stationKind } from '../utils/cardioZones';
+import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, continuousStructureLines, blockZoneSegments, stationKind } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
 
@@ -87,7 +87,7 @@ function CardioStructure({ block }) {
   const layout = getBlockType(block.type).layout;
   const lines = layout === 'intervals'
     ? [...intervalStructureLines(block), intervalTotalText(block) && `Total ${intervalTotalText(block)}`].filter(Boolean)
-    : layout === 'mixed' ? [mixedStructureText(block)] : [];
+    : layout === 'mixed' ? [mixedStructureText(block)] : layout === 'continuous' ? continuousStructureLines(block) : [];
   return (
     <div className="wpv__cardio">
       {lines.length > 0 && <p className="wpv__cardio-lines">{lines.join(' · ')}</p>}

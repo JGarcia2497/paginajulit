@@ -161,6 +161,18 @@ export const MIXED_FORMATS = [
 
 export const DEFAULT_MIXED = { format: 'rounds', durationMin: null, restSec: 60 };
 
+/* Cardio continuo: calentamiento opcional (minutos), antes de los ejercicios.
+   Va en `block.continuous.warmupMin`. */
+export function normalizeContinuous(cfg) {
+  return { warmupMin: num(cfg?.warmupMin) };
+}
+
+/** Líneas de estructura del cardio continuo (solo el calentamiento). */
+export function continuousStructureLines(block) {
+  const c = normalizeContinuous(block?.continuous);
+  return c.warmupMin ? [`Calentamiento ${formatDuration(c.warmupMin * 60)}`] : [];
+}
+
 export function normalizeIntervals(cfg) {
   const c = { ...DEFAULT_INTERVALS, ...(cfg || {}) };
   return {
@@ -302,6 +314,8 @@ export function blockZoneSegments(block) {
 
   if (layout === 'continuous') {
     const entries = (block.exercises || []).filter(isCardioEntry);
+    const warm = normalizeContinuous(block.continuous).warmupMin;
+    if (warm) out.push(segment(warm * 60, 1, `Calentamiento · ${formatDuration(warm * 60)}`));
     for (let i = 0; i < n; i++) {
       entries.forEach(ex => {
         const zone = zoneOf(ex.cardioIntensityType, ex.cardioIntensityValue) || 2;

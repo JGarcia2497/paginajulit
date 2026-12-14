@@ -147,6 +147,9 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   `block.intervals` / `block.mixed` y los ejercicios de cardio llevan
   `kind: 'cardio'`, `doseUnit/doseValue`, `cardioIntensityType/Value` y
   `cadence` (todo en `src/utils/cardioZones.js`, colores de zonas incluidos).
+  Cardio continuo e Intervalos solo admiten ejercicios de cardio (el
+  constructor lo impide al añadir, arrastrar y cambiar el tipo del bloque). El
+  cardio continuo guarda su calentamiento opcional en `block.continuous.warmupMin`.
   La franja por zonas es solo de Cardio continuo e Intervalos; en el Mixto
   cada estación lleva una barrita pequeña Cardio/Fuerza (`.station-bar`).
   El tipo de sesión (Fuerza rojo/Mixto azul/Cardio verde) lo elige el entrenador (`kindOverride`, se copia al `plannedSnapshot`) o se calcula con `sessionKind(blocks, override)` y se

@@ -5,7 +5,7 @@ import { extractYouTubeId } from './youtubeHelpers';
 import { getBlockType, roundsText, formatIntensity } from './blockTypes';
 import {
   isCardioEntry, entryDoseText, entryIntensityText, cadenceText, formatDose, formatCardioIntensity,
-  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments, stationKind
+  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, continuousStructureLines, blockZoneSegments, stationKind
 } from './cardioZones';
 
 /* PDF de una sesión: tabla compacta con miniaturas, con el mismo aspecto
@@ -113,6 +113,7 @@ function structureLines(block) {
     return [intervalStructureLines(block).join(' · ') + (total ? ` · Total ${total}` : '')];
   }
   if (layout === 'mixed') return [mixedStructureText(block)].filter(Boolean);
+  if (layout === 'continuous') return continuousStructureLines(block);
   return [];
 }
 
