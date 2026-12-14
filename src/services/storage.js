@@ -190,6 +190,17 @@ export const storage = {
     await firestoreService.setDocument('exercises', String(saved.id), saved);
     return saved;
   },
+  // Fase 8: los ejercicios de antes no tienen `kind` (Fuerza o Cardio).
+  // Cuentan como Fuerza al leerlos (ver utils/exerciseTypes.js) y, además,
+  // se les escribe kind: 'strength' una sola vez, solo ese campo (merge):
+  // el resto del ejercicio, incluido su `type`, no se toca.
+  migrateExerciseKinds: async (exercises) => {
+    const pending = (exercises || []).filter(ex => ex?.id && ex.kind !== 'strength' && ex.kind !== 'cardio');
+    for (const ex of pending) {
+      await firestoreService.setDocument('exercises', String(ex.id), { kind: 'strength' });
+    }
+    return pending.length;
+  },
   deleteExercise: async (id) => {
     // Se permite borrar aunque esté en uso en entrenamientos planificados:
     // las plantillas solo guardan el exerciseId como referencia, así que un
@@ -1517,7 +1528,7 @@ export const storage = {
 
 // ── CAPABILITIES WRAPPING DE SEGURIDAD PARA EL ROL CLIENTE ──
 const coachOnlyMethods = [
-  'saveEntity', 'deleteEntity', 'saveExercise', 'deleteExercise',
+  'saveEntity', 'deleteEntity', 'saveExercise', 'deleteExercise', 'migrateExerciseKinds',
   'saveClient', 'deleteClient', 'saveAnamnesis', 'saveTestDefinition',
   'saveWorkout', 'deleteWorkout', 'saveProgram', 'deleteProgram',
   'saveProgramAssignment', 'deleteProgramAssignment', 'savePrivateNote',

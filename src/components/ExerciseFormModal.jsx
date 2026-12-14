@@ -10,6 +10,8 @@ import PanelResizer from './builder/PanelResizer';
 import { useStoredState } from '../hooks/useStoredState';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import CategoryMark from './ui/CategoryMark';
+import SegmentedControl from './ui/SegmentedControl';
+import { EXERCISE_KINDS, CARDIO_METRICS, exerciseKind, cardioMetricsOf, legacyExerciseType } from '../utils/exerciseTypes';
 import './ExerciseFormModal.css';
 
 // Columna izquierda (vídeo, descripción, foto): entre 320 px y el 60 % del
@@ -17,10 +19,14 @@ import './ExerciseFormModal.css';
 const LEFT_MIN = 320;
 const LEFT_DEFAULT = 500;
 const LEFT_STORAGE_KEY = 'julit.ejercicio.anchoColumnaIzquierda';
+const METRICS_ERROR = 'Marca al menos una cosa que se pueda prescribir (tiempo, distancia…).';
 
 function formFromExercise(ex) {
   return {
     name: ex?.name || '',
+    // Tipo: Fuerza o Cardio; en los de cardio, qué se puede prescribir.
+    kind: exerciseKind(ex),
+    cardioMetrics: ex && exerciseKind(ex) === 'cardio' ? cardioMetricsOf(ex) : ['time', 'distance'],
     categoryIds: ex ? getExerciseCategoryIds(ex) : [],
     subcategoryIds: ex ? getExerciseSubcategoryIds(ex) : [],
     description: ex?.description || '',
@@ -182,8 +188,19 @@ export default function ExerciseFormModal({
       return;
     }
 
+    if (form.kind === 'cardio' && form.cardioMetrics.length === 0) {
+      setFormError(METRICS_ERROR);
+      return;
+    }
+
+    // `type` (cómo se mide, lo usa la analítica) se conserva en los de
+    // fuerza; en los de cardio pasa a Tiempo o Distancia.
+    const wasCardio = exerciseKind(editingEx) === 'cardio';
     const exerciseData = {
       name: trimmedName,
+      kind: form.kind,
+      cardioMetrics: form.kind === 'cardio' ? form.cardioMetrics : [],
+      type: legacyExerciseType(form.kind, form.cardioMetrics, wasCardio ? null : editingEx?.type),
       categoryIds: form.categoryIds,
       subcategoryIds: form.subcategoryIds,
       description: form.description.trim(),
@@ -254,7 +271,8 @@ export default function ExerciseFormModal({
   }, []);
 
   const nameError = formError && !form.name.trim() ? formError : '';
-  const catError = formError && form.name.trim() ? formError : '';
+  const metricsError = formError && formError === METRICS_ERROR ? formError : '';
+  const catError = formError && form.name.trim() && !metricsError ? formError : '';
 
   return (
     <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-labelledby="exf-kicker" {...overlayCloseProps(handleClose)}>
@@ -286,8 +304,47 @@ export default function ExerciseFormModal({
           </div>
 
           <div className="exf__body" ref={bodyRef} style={isNarrow ? undefined : { '--exf-left': `${leftWidth}px` }}>
-            {/* Izquierda: vídeo con vista previa, descripción y foto */}
+            {/* Izquierda: tipo, vídeo con vista previa, descripción y foto */}
             <div className="exf__col" ref={leftRef}>
+              <div className="el__field">
+                <span className="el__label" id="exf-kind-label">Tipo</span>
+                <div className="exf__kind">
+                  <SegmentedControl
+                    ariaLabel="Tipo de ejercicio"
+                    options={EXERCISE_KINDS.map(k => ({ value: k.id, label: k.label }))}
+                    value={form.kind}
+                    onChange={kind => { setForm(f => ({ ...f, kind })); setFormError(''); }}
+                  />
+                </div>
+                {form.kind === 'cardio' && (
+                  <div className="exf__metrics" role="group" aria-label="Qué se puede prescribir">
+                    <span className="exf__metrics-label">Se prescribe:</span>
+                    {CARDIO_METRICS.map(m => {
+                      const on = form.cardioMetrics.includes(m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`exf__pill exf__pill--sub ${on ? 'exf__pill--on' : ''}`}
+                          aria-pressed={on}
+                          onClick={() => {
+                            setForm(f => ({
+                              ...f,
+                              cardioMetrics: on ? f.cardioMetrics.filter(x => x !== m.id) : CARDIO_METRICS.map(x => x.id).filter(id => id === m.id || f.cardioMetrics.includes(id))
+                            }));
+                            setFormError('');
+                          }}
+                        >
+                          {on && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {metricsError && <p className="exf__error">{metricsError}</p>}
+              </div>
+
               <div className="el__field">
                 <label htmlFor="ex-video" className="el__label">Vídeo de YouTube</label>
                 <input

@@ -74,6 +74,10 @@ seguridad va en `firestore.rules`:
   de ejercicios se gestionan con `ExerciseCategoryManager` (rejilla de
   tarjetas desplegables), que Ejercicios y el constructor abren como ventana
   y Ajustes → Catálogos muestra dentro de la página (mismo componente).
+- Tipo de ejercicio (fase 8): `kind` = `strength` | `cardio` y, en los de
+  cardio, `cardioMetrics` (qué se puede prescribir). Sin `kind` cuenta como
+  Fuerza. El `type` antiguo (Weight/Reps, Time, Distance) se conserva para la
+  analítica. Todo en `src/utils/exerciseTypes.js`.
 - Favoritos de ejercicios: de cada entrenador, en `users/{uid}.favoriteExerciseIds`
   (hook `useExerciseFavorites`). Color de cada categoría: `categoryColor()` de
   `src/utils/categoryColors.js`.

@@ -23,6 +23,8 @@ import PanelResizer from './builder/PanelResizer';
 import FilterSelect from './ui/FilterSelect';
 import { categoryColor } from '../utils/categoryColors';
 import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
+import SegmentedControl from './ui/SegmentedControl';
+import { KIND_FILTER_OPTIONS, matchesKindFilter, isCardioExercise, cardioMetricsText } from '../utils/exerciseTypes';
 import './builder/Builder.css';
 
 function stripAccents(str) {
@@ -39,12 +41,14 @@ function LibCategoryLine({ ex, categories, subcategories }) {
   const cats = getExerciseCategoryIds(ex)
     .map(id => categories.find(c => String(c.id) === id))
     .filter(Boolean);
-  const subs = getExerciseSubcategoryNames(ex, subcategories);
+  const allSubs = getExerciseSubcategoryNames(ex, subcategories);
+  // En los de cardio, la parte gris dice qué se puede prescribir.
+  const subs = isCardioExercise(ex) ? [cardioMetricsText(ex)] : allSubs;
   if (cats.length === 0 && subs.length === 0) {
     return <span className="bld__lib-detail">Sin categoría</span>;
   }
   return (
-    <span className="bld__lib-detail" title={[...cats.map(c => c.name), ...subs].join(' · ')}>
+    <span className="bld__lib-detail" title={[...cats.map(c => c.name), ...allSubs, isCardioExercise(ex) ? `Cardio: ${cardioMetricsText(ex).toLowerCase()}` : ''].filter(Boolean).join(' · ')}>
       {cats[0] && <span className="bld__lib-cat-bar" style={{ background: categoryColor(cats[0].id, categories) }} aria-hidden="true" />}
       {cats.length > 0 && <strong className="bld__lib-cat">{cats.map(c => c.name).join(' · ')}</strong>}
       {subs.length > 0 && <span className="bld__lib-subs">{(cats.length ? ' · ' : '') + subs.join(' · ')}</span>}
@@ -178,6 +182,7 @@ export default function WorkoutBuilderView({
 
   // Filtros de la biblioteca (columna izquierda)
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState('all');
   const [catFilter, setCatFilter] = useState('all');
   const [subcatFilter, setSubcatFilter] = useState('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
@@ -658,6 +663,9 @@ export default function WorkoutBuilderView({
     if (onlyFavorites) {
       result = result.filter(ex => isFavorite(ex.id));
     }
+    if (kindFilter !== 'all') {
+      result = result.filter(ex => matchesKindFilter(ex, kindFilter));
+    }
     if (catFilter !== 'all') {
       result = result.filter(ex => getExerciseCategoryIds(ex).includes(String(catFilter)));
     }
@@ -669,7 +677,7 @@ export default function WorkoutBuilderView({
       result = result.filter(ex => stripAccents(ex.name).includes(query));
     }
     return [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
-  }, [exercises, catFilter, subcatFilter, search, onlyFavorites, isFavorite]);
+  }, [exercises, kindFilter, catFilter, subcatFilter, search, onlyFavorites, isFavorite]);
 
   // Opciones de los desplegables de Categoría y Subcategoría (con una
   // categoría elegida, solo sus subcategorías; si no, todas agrupadas).
@@ -738,6 +746,15 @@ export default function WorkoutBuilderView({
               aria-label="Buscar ejercicio por nombre"
             />
           </div>
+
+          <SegmentedControl
+            size="sm"
+            className="bld__lib-kind"
+            ariaLabel="Tipo de ejercicio"
+            options={KIND_FILTER_OPTIONS}
+            value={kindFilter}
+            onChange={setKindFilter}
+          />
 
           <div className="bld__lib-filters">
             <FilterSelect

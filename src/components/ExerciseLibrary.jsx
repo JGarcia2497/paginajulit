@@ -12,6 +12,8 @@ import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PageHeader from './ui/PageHeader';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
+import SegmentedControl from './ui/SegmentedControl';
+import { KIND_FILTER_OPTIONS, matchesKindFilter, isCardioExercise, cardioMetricsText, exerciseKind, EXERCISE_KINDS } from '../utils/exerciseTypes';
 import './ExerciseLibrary.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -137,6 +139,14 @@ function ExerciseDetailModal({ exercise, categories, subcategories, favorite, on
 
           <div className="el__detail-info">
             <section>
+              <h3 className="el__detail-label">Tipo</h3>
+              <p className="el__detail-text">
+                {EXERCISE_KINDS.find(k => k.id === exerciseKind(exercise)).label}
+                {isCardioExercise(exercise) && <span className="el__detail-muted"> · se prescribe: {cardioMetricsText(exercise).toLowerCase()}</span>}
+              </p>
+            </section>
+
+            <section>
               <h3 className="el__detail-label">Categorías</h3>
               {exCats.length === 0 && orphanSubs.length === 0 ? (
                 <p className="el__detail-empty">Sin categoría.</p>
@@ -203,6 +213,7 @@ export default function ExerciseLibrary() {
 
   // Filtros
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState('all');
   const [selectedCatFilter, setSelectedCatFilter] = useState('Todas');
   const [selectedSubcatFilter, setSelectedSubcatFilter] = useState('Todas');
   const [sortOrder, setSortOrder] = useState('recent');
@@ -230,6 +241,12 @@ export default function ExerciseLibrary() {
       setExercises(dbExs);
       setCategories(sortByName(dbCats));
       setSubcategories(sortByName(dbSubs));
+
+      // Los ejercicios de antes de la fase 8 pasan a Fuerza (solo se añade
+      // ese campo). En segundo plano: si falla, siguen contando como Fuerza.
+      if (dbExs.some(ex => ex.kind !== 'strength' && ex.kind !== 'cardio')) {
+        storage.migrateExerciseKinds(dbExs).catch(err => console.error('No se pudo marcar el tipo de los ejercicios:', err));
+      }
     } catch (error) {
       console.error("Error loading library data:", error);
       setErrorMsg(error.message || String(error));
@@ -245,12 +262,13 @@ export default function ExerciseLibrary() {
   // Favoritos: de cada entrenador, en su perfil (ver useExerciseFavorites).
   const { isFavorite, toggleFavorite } = useExerciseFavorites(exercises);
 
-  const hasActiveFilters = search.trim() !== '' || selectedCatFilter !== 'Todas'
+  const hasActiveFilters = search.trim() !== '' || kindFilter !== 'all' || selectedCatFilter !== 'Todas'
     || selectedSubcatFilter !== 'Todas' || sortOrder !== 'recent' || onlyFavorites;
 
   // Limpiar filtros
   const handleClearFilters = () => {
     setSearch('');
+    setKindFilter('all');
     setSelectedCatFilter('Todas');
     setSelectedSubcatFilter('Todas');
     setSortOrder('recent');
@@ -301,6 +319,11 @@ export default function ExerciseLibrary() {
       result = result.filter(ex => isFavorite(ex.id));
     }
 
+    // Tipo: Fuerza o Cardio
+    if (kindFilter !== 'all') {
+      result = result.filter(ex => matchesKindFilter(ex, kindFilter));
+    }
+
     // 2. Filtro Categoría: el ejercicio puede tener varias, basta con que
     // incluya la elegida en el filtro.
     if (selectedCatFilter !== 'Todas') {
@@ -339,7 +362,7 @@ export default function ExerciseLibrary() {
     }
 
     return sorted;
-  }, [exercises, onlyFavorites, isFavorite, selectedCatFilter, selectedSubcatFilter, search, sortOrder, categories, subcategories]);
+  }, [exercises, onlyFavorites, isFavorite, kindFilter, selectedCatFilter, selectedSubcatFilter, search, sortOrder, categories, subcategories]);
 
   if (loading) {
     return <div className="el__placeholder"><p>Cargando biblioteca de ejercicios...</p></div>;
@@ -389,6 +412,14 @@ export default function ExerciseLibrary() {
             </button>
           )}
         </div>
+
+        <SegmentedControl
+          className="el__finder-kind"
+          ariaLabel="Tipo de ejercicio"
+          options={KIND_FILTER_OPTIONS}
+          value={kindFilter}
+          onChange={setKindFilter}
+        />
 
         <FilterSelect
           className="el__finder-filter"
@@ -472,8 +503,12 @@ export default function ExerciseLibrary() {
             const catName = catNames.length > 0
               ? catNames[0] + (catNames.length > 1 ? ` +${catNames.length - 1}` : '')
               : 'Sin categoría';
-            const shownSubs = subNames.slice(0, MAX_CARD_SUBCATEGORIES);
-            const hiddenSubs = subNames.length - shownSubs.length;
+            // En los de cardio, la parte gris de la línea dice qué se puede
+            // prescribir ("Tiempo · vatios · cadencia") en vez de las
+            // subcategorías (que siguen en el title y en el detalle).
+            const cardio = isCardioExercise(ex);
+            const shownSubs = cardio ? [cardioMetricsText(ex)] : subNames.slice(0, MAX_CARD_SUBCATEGORIES);
+            const hiddenSubs = cardio ? 0 : subNames.length - shownSubs.length;
             const fav = isFavorite(ex.id);
 
             return (
@@ -513,7 +548,7 @@ export default function ExerciseLibrary() {
                     </button>
                   </h3>
 
-                  <p className="el__card-cats" title={[...catNames, ...subNames].join(' · ')}>
+                  <p className="el__card-cats" title={[...catNames, ...subNames, cardio ? `Cardio: ${cardioMetricsText(ex).toLowerCase()}` : ''].filter(Boolean).join(' · ')}>
                     <span className="el__card-cat-bar" style={{ background: categoryColor(exCats[0]?.id, categories) }} aria-hidden="true" />
                     <strong className="el__card-cat">{catName}</strong>
                     {shownSubs.length > 0 && (

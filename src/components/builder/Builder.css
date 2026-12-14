@@ -156,8 +156,8 @@
 .bld__lib-name { max-width: 100%; font-size: 12.5px; line-height: 16px; font-weight: 600; color: var(--gray-900); white-space: normal; overflow-wrap: anywhere; }
 .bld__lib-detail { display: flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 2px; font-size: 11px; line-height: 14px; color: var(--gray-500); overflow: hidden; white-space: nowrap; }
 .bld__lib-cat-bar { flex-shrink: 0; width: 3px; height: 12px; border-radius: 2px; }
-.bld__lib-cat { flex-shrink: 0; max-width: 70%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--gray-700); }
-.bld__lib-subs { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: -5px; white-space: pre; }
+.bld__lib-cat { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--gray-700); }
+.bld__lib-subs { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: -5px; white-space: pre; }
 .bld__add {
   flex-shrink: 0;
   display: inline-flex;
@@ -686,3 +686,6 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
   .bld__block, .bld__lib-card { transition: none; }
   .bld__overlay { transform: none; }
 }
+
+/* Fase 8: filtro Todos / Fuerza / Cardio del panel de ejercicios */
+.bld__lib-kind { display: flex; width: 100%; }

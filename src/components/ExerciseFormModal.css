@@ -428,3 +428,18 @@ textarea.exf__input { min-height: 0; }
   .exf__col, .exf__cats { flex: none; }
   .exf__cats-list { flex: none; overflow: visible; }
 }
+
+/* Fase 8: Tipo (Fuerza / Cardio) y qué se prescribe en los de cardio */
+.exf__kind { display: flex; }
+.exf__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.exf__metrics-label {
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+  margin-right: 2px;
+}

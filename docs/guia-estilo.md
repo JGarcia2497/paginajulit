@@ -102,6 +102,7 @@ Igual en la web, el portal del deportista y el PDF:
 |---|---|
 | Cabecera de cada pantalla | `ui/PageHeader.jsx` (`ph__btn`, `ph__btn--ghost`, `ph--bar`) |
 | Filtro de lista (categoría, cliente, grupo...) | `ui/FilterSelect.jsx`. **Nada de `<select>` nativos para filtros** |
+| Filtro de 2-4 opciones fijas (Todos / Fuerza / Cardio) | `ui/SegmentedControl.jsx` (misma altura que `FilterSelect`; `size="sm"` en el constructor) |
 | Desplegable con buscador en un formulario | `ui/FilterSelect.jsx` con `className="fsel--field"`, `clearable={false}` y, si hace falta, `renderOption` (iniciales, etiquetas en pequeño) |
 | Elegir uno o varios días | `assign/DayPicker.jsx` (mini calendario con festivos, hoy y puntos) |
 | Asignar sesiones | `WorkoutAssignmentModal.jsx`: se abre siempre la misma ventana, con lo que venga ya elegido |
