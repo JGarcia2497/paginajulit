@@ -3,3 +3,17 @@
   flex-shrink: 0;
   color: var(--gray-500);
 }
+
+/* Etiqueta discreta de la lista de sesiones */
+.skind-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--gray-500);
+  white-space: nowrap;
+}
+.skind-tag__dot { width: 6px; height: 6px; border-radius: 50%; }

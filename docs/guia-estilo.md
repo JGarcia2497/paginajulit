@@ -69,9 +69,12 @@ acaso".
   dosis · intensidad en texto ("1000 m · Z3"). Mismo alto de fila y misma
   letra que el resto del constructor.
 - **Tipo de sesión** (Fuerza, Cardio, Mixto): se calcula con `sessionKind()`
-  de `blockTypes.js`, pero **no se enseña como etiqueta ni chip** en ningún
-  sitio. Solo es opción del filtro "Tipo" de la lista de sesiones y, en los
-  calendarios de Hoy y Agenda, un icono gris pequeño (`SessionKindIcon`).
+  de `blockTypes.js`. En la lista de sesiones se enseña como etiqueta
+  discreta (`SessionKindTag`: punto de color de 6 px + texto gris de 11 px,
+  sin borde ni fondo) en la misma línea que el nombre, sin sumar altura a la
+  tarjeta. Además es opción del filtro "Tipo" y, en los calendarios de Hoy y
+  Agenda, un icono gris pequeño (`SessionKindIcon`). En el resto de sitios
+  (constructor, vista previa, portal, PDF) no se enseña.
 
 ## 3. Rejillas y listas
 
@@ -128,7 +131,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Bloque de una sesión | Tarjeta blanca con barrita (`.block-bar` + `blockToneVars`) |
 | Franja por zonas (Cardio continuo e Intervalos) | `ui/ZoneStrip.jsx` + `blockZoneSegments()` (48 px de alto) |
 | Barrita de una estación del Mixto (Cardio/Fuerza) | `.station-bar` (`index.css`) + `stationKind()` |
-| Icono del tipo de sesión en calendarios | `ui/SessionKind.jsx` (`SessionKindIcon`) |
+| Tipo de sesión en la lista / icono en calendarios | `ui/SessionKind.jsx` (`SessionKindTag` / `SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
 | Calendario de sesiones (Hoy y Agenda) | `calendar/SessionCalendar.jsx` |
 | Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |

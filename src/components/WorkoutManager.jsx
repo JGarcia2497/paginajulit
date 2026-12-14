@@ -18,6 +18,7 @@ import './WorkoutManager.css';
 import './WorkoutList.css';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
 import FilterSelect from './ui/FilterSelect';
+import { SessionKindTag } from './ui/SessionKind';
 import { SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 
 // Filtro por tipo de sesión (calculado según sus bloques)
@@ -336,13 +337,16 @@ export default function WorkoutManager() {
           <div className="wl__main-text">
             {/* La tarjeta entera responde al ratón; con teclado se usa este
                 botón (Tab + Enter). */}
-            <button
-              type="button"
-              className="wl__name"
-              onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
-            >
-              {w.name}
-            </button>
+            <div className="wl__name-row">
+              <button
+                type="button"
+                className="wl__name"
+                onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
+              >
+                {w.name}
+              </button>
+              <SessionKindTag kind={sessionKind(w.blocks)} />
+            </div>
             {/* En tarjetas la línea de etiquetas siempre ocupa su sitio, para que
                 descripción, fecha y acciones queden a la misma altura en todas. */}
             {chips.length === 0 && view === 'grid' && <div className="wl__chips" aria-hidden="true" />}
