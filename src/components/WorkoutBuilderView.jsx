@@ -15,7 +15,7 @@ import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
 import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 import {
   DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
-  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, normalizeContinuous, intervalTotalText, entryDoseText, entryIntensityText
+  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, normalizeContinuous, continuousWorkText, continuousMainText, continuousTotalText, intervalTotalText, entryDoseText, entryIntensityText
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import TagSelector from './builder/TagSelector';
@@ -312,15 +312,34 @@ function IntervalsEditor({ block, onChange }) {
 /* Cardio continuo: calentamiento opcional antes de los ejercicios. */
 function ContinuousEditor({ block, onChange }) {
   const c = normalizeContinuous(block.continuous);
+  const set = (field) => (e) => onChange(field, e.target.value === '' ? null : Number(e.target.value));
   return (
-    <div className="bld__ex bld__ex--static bld__warm" role="group" aria-label={`Calentamiento de ${block.name || 'el cardio continuo'}`}>
-      <div className="bld__ex-row">
-        <span className="bld__ex-name">Calentamiento</span>
-        <label className="bld__f">
-          <span className="sr-only">Minutos de calentamiento</span>
-          <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.warmupMin ?? ''} onChange={e => onChange('warmupMin', e.target.value === '' ? null : Number(e.target.value))} />
-          <span>min</span>
-        </label>
+    <div className="bld__cardio" role="group" aria-label={`Estructura de ${block.name || 'el cardio continuo'}`}>
+      <label className="bld__cf">
+        <span>Calentamiento</span>
+        <span className="bld__unit-input">
+          <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.warmupMin ?? ''} onChange={set('warmupMin')} />
+          <em>min</em>
+        </span>
+      </label>
+      <div className="bld__cf bld__cf--calc" aria-live="polite">
+        <span>Trabajo</span>
+        <strong>{continuousWorkText(block) || '—'}</strong>
+      </div>
+      <div className="bld__cf bld__cf--calc" aria-live="polite">
+        <span>Parte principal</span>
+        <strong>{continuousMainText(block) || '—'}</strong>
+      </div>
+      <label className="bld__cf">
+        <span>Vuelta a la calma</span>
+        <span className="bld__unit-input">
+          <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.cooldownMin ?? ''} onChange={set('cooldownMin')} />
+          <em>min</em>
+        </span>
+      </label>
+      <div className="bld__cf bld__cf--total" aria-live="polite">
+        <span>Total</span>
+        <strong>{continuousTotalText(block) || '—'}</strong>
       </div>
     </div>
   );
@@ -1252,6 +1271,9 @@ export default function WorkoutBuilderView({
                       <IntervalsEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'intervals', field, value)} />
                     </>
                   )}
+                  {type.layout === 'continuous' && (
+                    <ContinuousEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'continuous', field, value)} />
+                  )}
                   {type.layout === 'mixed' && (
                     <>
                       <MixedEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'mixed', field, value)} />
@@ -1259,9 +1281,6 @@ export default function WorkoutBuilderView({
                     </>
                   )}
 
-                  {type.layout === 'continuous' && (
-                    <ContinuousEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'continuous', field, value)} />
-                  )}
                   <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
                   <DropList id={`list:${block.id}`} data={{ type: 'container', blockId: block.id }}>
                   {({ setNodeRef: setListRef, isOver }) => (

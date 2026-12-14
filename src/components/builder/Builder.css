@@ -754,11 +754,5 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 .bld__zstrip { margin: 0 0 8px; }
 .bld__zstrip--after { margin: 8px 0 0; }
 
-/* Calentamiento del cardio continuo: fila con el aspecto de un ejercicio */
-.bld__ex--static, .bld__ex--static .bld__ex-row { cursor: auto; }
-.bld__warm { margin-bottom: 6px; }
-.bld__warm .bld__ex-name { flex: 1 1 auto; }
-.bld__warm .bld__f { text-transform: none; font-size: 0.75rem; }
+.bld__cf--calc strong { height: 30px; display: inline-flex; align-items: center; font-size: 0.875rem; font-weight: 600; color: var(--gray-700); font-variant-numeric: tabular-nums; }
 .bld__help { margin: -2px 0 8px; }
-.bld__warm .bld__f { flex: 0 0 auto; }
-.bld__warm .bld__f input { width: 72px; flex: 0 0 72px; }

@@ -161,16 +161,65 @@ export const MIXED_FORMATS = [
 
 export const DEFAULT_MIXED = { format: 'rounds', durationMin: null, restSec: 60 };
 
-/* Cardio continuo: calentamiento opcional (minutos), antes de los ejercicios.
-   Va en `block.continuous.warmupMin`. */
+/* Cardio continuo: calentamiento y vuelta a la calma opcionales (minutos),
+   antes y después de los ejercicios. Van en `block.continuous`. */
 export function normalizeContinuous(cfg) {
-  return { warmupMin: num(cfg?.warmupMin) };
+  return { warmupMin: num(cfg?.warmupMin), cooldownMin: num(cfg?.cooldownMin) };
 }
 
-/** Líneas de estructura del cardio continuo (solo el calentamiento). */
+/** Lo que dura una serie del cardio continuo (suma de sus ejercicios):
+ *  segundos y metros, según la dosis de cada uno. */
+export function continuousWork(block) {
+  let seconds = 0;
+  let meters = 0;
+  (block?.exercises || []).filter(isCardioEntry).forEach(ex => {
+    const s = doseSeconds(ex.doseUnit, ex.doseValue);
+    const m = doseMeters(ex.doseUnit, ex.doseValue);
+    if (s !== null) seconds += s;
+    if (m !== null) meters += m;
+  });
+  return { seconds, meters };
+}
+
+function totalsText({ seconds, meters }, approx) {
+  const parts = [];
+  if (seconds) parts.push(formatDuration(seconds));
+  if (meters) parts.push(formatMeters(meters));
+  return parts.length ? `${approx ? '≈ ' : ''}${parts.join(' + ')}` : '';
+}
+
+/** Trabajo de una serie: "30 min" */
+export function continuousWorkText(block) {
+  return totalsText(continuousWork(block), false);
+}
+
+/** Parte principal (todas las series): "60 min" */
+export function continuousMainText(block) {
+  const n = Number(block?.rounds) || 1;
+  const w = continuousWork(block);
+  return totalsText({ seconds: w.seconds * n, meters: w.meters * n }, false);
+}
+
+/** Total del bloque con calentamiento y vuelta a la calma: "≈ 75 min" */
+export function continuousTotalText(block) {
+  const c = normalizeContinuous(block?.continuous);
+  const n = Number(block?.rounds) || 1;
+  const w = continuousWork(block);
+  return totalsText({
+    seconds: w.seconds * n + ((c.warmupMin || 0) + (c.cooldownMin || 0)) * 60,
+    meters: w.meters * n
+  }, true);
+}
+
+/** Líneas de estructura del cardio continuo (calentamiento y vuelta a la calma). */
 export function continuousStructureLines(block) {
   const c = normalizeContinuous(block?.continuous);
-  return c.warmupMin ? [`Calentamiento ${formatDuration(c.warmupMin * 60)}`] : [];
+  const lines = [];
+  if (c.warmupMin) lines.push(`Calentamiento ${formatDuration(c.warmupMin * 60)}`);
+  if (c.cooldownMin) lines.push(`Vuelta a la calma ${formatDuration(c.cooldownMin * 60)}`);
+  const total = continuousTotalText(block);
+  if (lines.length && total) lines.push(`Total ${total}`);
+  return lines;
 }
 
 export function normalizeIntervals(cfg) {
@@ -340,6 +389,8 @@ export function blockZoneSegments(block) {
           [ex.exerciseName, entryDoseText(ex), entryIntensityText(ex)].filter(Boolean).join(' · ')));
       });
     }
+    const cool = normalizeContinuous(block.continuous).cooldownMin;
+    if (cool) out.push(segment(cool * 60, 1, `Vuelta a la calma · ${formatDuration(cool * 60)}`));
     return out;
   }
 

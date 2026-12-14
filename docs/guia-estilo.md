@@ -63,8 +63,9 @@ acaso".
   colores de `src/utils/cardioZones.js`. Son barras rellenas, sin contorno.
   La franja solo existe en **Cardio continuo e Intervalos**, y va **debajo de
   los ejercicios** del bloque (primero el ejercicio, después el gráfico con las
-  series o el formato). El cardio continuo lleva el calentamiento como una fila
-  con aspecto de ejercicio (`.bld__warm`), que sale en Z1 al principio de la franja; el Mixto no la
+  series o el formato). El cardio continuo tiene el mismo panel que Intervalos
+  (Calentamiento, Trabajo, Parte principal, Vuelta a la calma y Total); el
+  calentamiento y la vuelta a la calma salen en Z1 al principio y al final; el Mixto no la
   lleva (nada de barras o bloques grises).
 - **Estaciones del Mixto**: cada una es una fila simple como un ejercicio de
   fuerza: número, barrita pequeña (`.station-bar`, 4×18 px) del color de su

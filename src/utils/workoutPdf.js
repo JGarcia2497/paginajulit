@@ -113,7 +113,10 @@ function structureLines(block) {
     return [intervalStructureLines(block).join(' · ') + (total ? ` · Total ${total}` : '')];
   }
   if (layout === 'mixed') return [mixedStructureText(block)].filter(Boolean);
-  if (layout === 'continuous') return continuousStructureLines(block);
+  if (layout === 'continuous') {
+    const l = continuousStructureLines(block).join(' · ').replace('≈', 'aprox.');
+    return l ? [l] : [];
+  }
   return [];
 }
 

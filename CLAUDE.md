@@ -149,7 +149,8 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   `cadence` (todo en `src/utils/cardioZones.js`, colores de zonas incluidos).
   Cardio continuo e Intervalos solo admiten ejercicios de cardio (el
   constructor lo impide al añadir, arrastrar y cambiar el tipo del bloque). El
-  cardio continuo guarda su calentamiento opcional en `block.continuous.warmupMin`.
+  cardio continuo guarda calentamiento y vuelta a la calma opcionales en
+  `block.continuous` (`warmupMin`, `cooldownMin`).
   En todos los bloques de cardio el orden es: ejercicios y, debajo, estructura +
   franja; el Mixto añade el desplegable `FormatHelp` (EMOM, AMRAP...) y el PDF
   lo escribe siempre.
