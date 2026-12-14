@@ -5,7 +5,7 @@ import { extractYouTubeId } from './youtubeHelpers';
 import { getBlockType, roundsText, formatIntensity } from './blockTypes';
 import {
   isCardioEntry, entryDoseText, entryIntensityText, cadenceText, formatDose, formatCardioIntensity,
-  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, continuousStructureLines, blockZoneSegments, stationKind
+  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, mixedFormatHelp, continuousStructureLines, blockZoneSegments, stationKind
 } from './cardioZones';
 
 /* PDF de una sesión: tabla compacta con miniaturas, con el mismo aspecto
@@ -117,13 +117,22 @@ function structureLines(block) {
   return [];
 }
 
+// Explicación escrita del formato (solo bloques mixtos); en el PDF no hay desplegables.
+function helpLines(doc, block, w) {
+  if (layoutOf(block) !== 'mixed') return [];
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7.4);
+  return doc.splitTextToSize(mixedFormatHelp(block), w - 4);
+}
+
 function structureHeight(doc, block, w) {
   if (!layoutOf(block)) return 0;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
   const lines = structureLines(block).flatMap(l => doc.splitTextToSize(l, w - 4));
+  const help = helpLines(doc, block, w);
   const segs = blockZoneSegments(block);
-  return (lines.length ? lines.length * STRUCT_LINE + 1.5 : 0) + (segs.length ? STRIP_H + 2.5 : 0);
+  return (lines.length ? lines.length * STRUCT_LINE + 1.5 : 0) + (help.length ? help.length * 3.3 + 1.5 : 0) + (segs.length ? STRIP_H + 2.5 : 0);
 }
 
 /* Estructura y franja por zonas: barras rellenas del color de su zona,
@@ -136,6 +145,13 @@ function drawStructure(doc, x, y, w, block) {
   let cy = y + 1;
   lines.forEach(line => { cy += STRUCT_LINE; doc.text(line, x + 2, cy - 0.6); });
   if (lines.length) cy += 1.5;
+
+  const help = helpLines(doc, block, w);
+  if (help.length) {
+    doc.setTextColor(...GRAY_500);
+    help.forEach(line => { cy += 3.3; doc.text(line, x + 2, cy - 0.6); });
+    cy += 1.5;
+  }
 
   const segs = blockZoneSegments(block);
   if (segs.length) {
@@ -282,7 +298,7 @@ function measureBlock(doc, block, exercisesById, cols) {
   const rowsH = rows.reduce((n, r) => n + r.m.height, 0);
   const emptyH = rows.length === 0 ? 7 : 0;
   const structH = structureHeight(doc, block, usableW(doc));
-  return { rows, height: HEAD_H + structH + COLS_H + rowsH + emptyH + 1.5 };
+  return { rows, structH, height: HEAD_H + structH + COLS_H + rowsH + emptyH + 1.5 };
 }
 
 function drawImage(doc, x, y, imageData) {
@@ -346,8 +362,6 @@ function drawBlockHead(doc, x, y, w, block, tone, cols, continued) {
   doc.line(x, y + HEAD_H, x + w, y + HEAD_H);
 
   y += HEAD_H;
-  // Bloques de cardio: estructura y franja por zonas (solo la primera vez)
-  if (layoutOf(block) && !continued) y = drawStructure(doc, x, y, w, block);
 
   // Columnas
   doc.setFont('helvetica', 'bold');
@@ -439,7 +453,7 @@ function drawBlock(doc, y, block, exercisesById) {
   const x = MX, w = usableW(doc);
   const cols = columns(doc);
   const tone = getBlockType(block.type).tone;
-  const { rows, height } = measureBlock(doc, block, exercisesById, cols);
+  const { rows, structH, height } = measureBlock(doc, block, exercisesById, cols);
   const bottom = pageH(doc) - FOOTER_H;
   const fresh = bottom - TOP;
 
@@ -465,6 +479,13 @@ function drawBlock(doc, y, block, exercisesById) {
     }
     y = drawRow(doc, x, y, w, row, cols, i === rows.length - 1);
   });
+
+  // Bloques de cardio: después de los ejercicios, la estructura (series o
+  // formato), su explicación y la franja por zonas.
+  if (structH > 0) {
+    if (y + structH > bottom) { doc.addPage(); y = TOP; }
+    y = drawStructure(doc, x, y + 1, w, block);
+  }
 
   // Sin contorno: los bloques se separan por espacio
   return y + 1.5 + BLOCK_GAP;

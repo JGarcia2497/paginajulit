@@ -29,6 +29,7 @@ import FilterSelect from './ui/FilterSelect';
 import { categoryColor } from '../utils/categoryColors';
 import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import SegmentedControl from './ui/SegmentedControl';
+import FormatHelp from './ui/FormatHelp';
 import { KIND_FILTER_OPTIONS, matchesKindFilter, isCardioExercise, cardioMetricsText, cardioMetricsOf } from '../utils/exerciseTypes';
 import './builder/Builder.css';
 
@@ -312,14 +313,15 @@ function IntervalsEditor({ block, onChange }) {
 function ContinuousEditor({ block, onChange }) {
   const c = normalizeContinuous(block.continuous);
   return (
-    <div className="bld__cardio bld__cardio--continuous" role="group" aria-label={`Estructura de ${block.name || 'el cardio continuo'}`}>
-      <label className="bld__cf">
-        <span>Calentamiento</span>
-        <span className="bld__unit-input">
+    <div className="bld__ex bld__ex--static bld__warm" role="group" aria-label={`Calentamiento de ${block.name || 'el cardio continuo'}`}>
+      <div className="bld__ex-row">
+        <span className="bld__ex-name">Calentamiento</span>
+        <label className="bld__f">
+          <span className="sr-only">Minutos de calentamiento</span>
           <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.warmupMin ?? ''} onChange={e => onChange('warmupMin', e.target.value === '' ? null : Number(e.target.value))} />
-          <em>min</em>
-        </span>
-      </label>
+          <span>min</span>
+        </label>
+      </div>
     </div>
   );
 }
@@ -1248,16 +1250,18 @@ export default function WorkoutBuilderView({
                   {type.layout === 'intervals' && (
                     <>
                       <IntervalsEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'intervals', field, value)} />
-                      <ZoneStrip className="bld__zstrip" segments={blockZoneSegments(withNames(block))} />
                     </>
                   )}
+                  {type.layout === 'mixed' && (
+                    <>
+                      <MixedEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'mixed', field, value)} />
+                      <FormatHelp block={block} className="bld__help" />
+                    </>
+                  )}
+
                   {type.layout === 'continuous' && (
                     <ContinuousEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'continuous', field, value)} />
                   )}
-                  {type.layout === 'mixed' && (
-                    <MixedEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'mixed', field, value)} />
-                  )}
-
                   <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
                   <DropList id={`list:${block.id}`} data={{ type: 'container', blockId: block.id }}>
                   {({ setNodeRef: setListRef, isOver }) => (
@@ -1428,7 +1432,7 @@ export default function WorkoutBuilderView({
                   )}
                   </DropList>
                   </SortableContext>
-                  {type.layout === 'continuous' && (
+                  {(type.layout === 'continuous' || type.layout === 'intervals') && (
                     <ZoneStrip className="bld__zstrip bld__zstrip--after" segments={blockZoneSegments(withNames(block))} />
                   )}
                 </section>

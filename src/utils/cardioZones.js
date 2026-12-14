@@ -251,6 +251,23 @@ export function intervalStructureLines(block) {
   return lines;
 }
 
+/** Explicación escrita del formato de un bloque mixto (para el desplegable
+ *  de la app y el texto fijo del PDF). */
+export function mixedFormatHelp(block) {
+  const m = normalizeMixed(block?.mixed);
+  const min = m.durationMin ? formatDuration(m.durationMin * 60) : '';
+  if (m.format === 'time') {
+    return `Por tiempo: haces todas las estaciones, en orden, las veces que indican las rondas, y el objetivo es terminar lo más rápido posible${min ? ` (límite de ${min})` : ''}. Anota cuánto has tardado.`;
+  }
+  if (m.format === 'amrap') {
+    return `AMRAP (tantas rondas como puedas): durante ${min || 'el tiempo indicado'} repites el circuito de estaciones todas las veces que puedas, sin parar el reloj. Al final cuenta las rondas completas y las repeticiones de la ronda en curso.`;
+  }
+  if (m.format === 'emom') {
+    return `EMOM (cada minuto en el minuto): durante ${min || 'el tiempo indicado'}, al empezar cada minuto haces el trabajo que toca y descansas lo que te sobre hasta el siguiente minuto. Si no te da tiempo a terminar, baja la carga.`;
+  }
+  return `Por rondas: haces todas las estaciones en orden y eso es una ronda. Repites las rondas indicadas${m.restSec ? `, con ${formatDuration(m.restSec)} de descanso entre rondas` : ''}.`;
+}
+
 /** "Por rondas · 3 rondas · descanso 60 s", "AMRAP 20 min"... */
 export function mixedStructureText(block) {
   const m = normalizeMixed(block?.mixed);

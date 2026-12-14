@@ -61,8 +61,10 @@ acaso".
 - **Zonas de cardio** (Z1 azul claro, Z2 turquesa, Z3 amarillo, Z4 naranja,
   Z5 rojo): solo en la franja por zonas (`ui/ZoneStrip.jsx`), con los
   colores de `src/utils/cardioZones.js`. Son barras rellenas, sin contorno.
-  La franja solo existe en **Cardio continuo e Intervalos** (el cardio continuo
-  puede llevar un calentamiento en minutos, que sale en Z1 al principio); el Mixto no la
+  La franja solo existe en **Cardio continuo e Intervalos**, y va **debajo de
+  los ejercicios** del bloque (primero el ejercicio, después el gráfico con las
+  series o el formato). El cardio continuo lleva el calentamiento como una fila
+  con aspecto de ejercicio (`.bld__warm`), que sale en Z1 al principio de la franja; el Mixto no la
   lleva (nada de barras o bloques grises).
 - **Estaciones del Mixto**: cada una es una fila simple como un ejercicio de
   fuerza: número, barrita pequeña (`.station-bar`, 4×18 px) del color de su
@@ -135,6 +137,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Columnas de ancho ajustable | `builder/PanelResizer.jsx` (el tirador del constructor) |
 | Bloque de una sesión | Tarjeta blanca con barrita (`.block-bar` + `blockToneVars`) |
 | Franja por zonas (Cardio continuo e Intervalos) | `ui/ZoneStrip.jsx` + `blockZoneSegments()` (48 px de alto) |
+| Explicación desplegable del formato del Mixto (en el PDF, escrita) | `ui/FormatHelp.jsx` + `mixedFormatHelp()` |
 | Barrita de una estación del Mixto (Cardio/Fuerza) | `.station-bar` (`index.css`) + `stationKind()` |
 | Tipo de sesión en la lista / icono en calendarios | `ui/SessionKind.jsx` (`SessionKindTag` / `SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |

@@ -4,6 +4,7 @@ import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { roundsText, formatIntensity, blockToneVars, getBlockType } from '../utils/blockTypes';
+import FormatHelp from './ui/FormatHelp';
 import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, continuousStructureLines, blockZoneSegments, stationKind } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
@@ -92,6 +93,7 @@ function CardioStructure({ block }) {
     <div className="wpv__cardio">
       {lines.length > 0 && <p className="wpv__cardio-lines">{lines.join(' · ')}</p>}
       {layout !== 'mixed' && <ZoneStrip segments={blockZoneSegments(block)} />}
+      {layout === 'mixed' && <FormatHelp block={block} />}
     </div>
   );
 }
@@ -164,9 +166,6 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
                     <span className="wpv__block-rounds">· {roundsText(block)}</span>
                     {block.description && <span className="wpv__block-desc">{block.description}</span>}
                   </div>
-                  {getBlockType(block.type).layout && (
-                    <CardioStructure block={{ ...block, exercises: (block.exercises || []).map(e => ({ ...e, exerciseName: exercisesById.get(String(e.exerciseId))?.name || '' })) }} />
-                  )}
                   {(block.exercises || []).map((ex, ei) => {
                     const exUid = ex.id || `${block.id}-${ei}`;
                     exerciseCounter += 1;
@@ -182,6 +181,9 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
                       />
                     );
                   })}
+                  {getBlockType(block.type).layout && (
+                    <CardioStructure block={{ ...block, exercises: (block.exercises || []).map(e => ({ ...e, exerciseName: exercisesById.get(String(e.exerciseId))?.name || '' })) }} />
+                  )}
                 </div>
               );
             })

@@ -6,6 +6,7 @@ import {
   mixedStructureText, mixedUsesRounds, continuousStructureLines, blockZoneSegments, stationKind
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
+import FormatHelp from './ui/FormatHelp';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDate, toDateKey } from '../utils/dateUtils';
@@ -257,13 +258,6 @@ function CardioBlockLogger({ snapBlock, logged, readOnly, onChange, index }) {
         {snapBlock?.description && <span className="cp__logger-block-desc">{snapBlock.description}</span>}
       </div>
 
-      {lines.length > 0 && (
-        <ul className="cp__cardio-lines">
-          {lines.map(l => <li key={l}>{l}</li>)}
-        </ul>
-      )}
-      {layout !== 'mixed' && <ZoneStrip className="cp__cardio-strip" segments={blockZoneSegments(snapBlock)} />}
-
       <ol className={`cp__cardio-exs ${layout === 'mixed' ? 'cp__cardio-exs--numbered' : ''}`}>
         {(snapBlock?.exercises || []).map((ex, i) => {
           const text = cardioEntryText(ex, layout);
@@ -284,6 +278,15 @@ function CardioBlockLogger({ snapBlock, logged, readOnly, onChange, index }) {
           );
         })}
       </ol>
+
+      {lines.length > 0 && (
+        <ul className="cp__cardio-lines">
+          {lines.map(l => <li key={l}>{l}</li>)}
+        </ul>
+      )}
+      {layout !== 'mixed' && <ZoneStrip className="cp__cardio-strip" segments={blockZoneSegments(snapBlock)} />}
+      {layout === 'mixed' && <div className="cp__cardio-help"><FormatHelp block={snapBlock} /></div>}
+
 
       {reps.length > 0 && (
         <div className="cp__reps">

@@ -150,6 +150,9 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   Cardio continuo e Intervalos solo admiten ejercicios de cardio (el
   constructor lo impide al añadir, arrastrar y cambiar el tipo del bloque). El
   cardio continuo guarda su calentamiento opcional en `block.continuous.warmupMin`.
+  En todos los bloques de cardio el orden es: ejercicios y, debajo, estructura +
+  franja; el Mixto añade el desplegable `FormatHelp` (EMOM, AMRAP...) y el PDF
+  lo escribe siempre.
   La franja por zonas es solo de Cardio continuo e Intervalos; en el Mixto
   cada estación lleva una barrita pequeña Cardio/Fuerza (`.station-bar`).
   El tipo de sesión (Fuerza rojo/Mixto azul/Cardio verde) lo elige el entrenador (`kindOverride`, se copia al `plannedSnapshot`) o se calcula con `sessionKind(blocks, override)` y se
