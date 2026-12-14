@@ -43,6 +43,8 @@ acaso".
     su nombre al pasar el ratón.
   - Fin de semana en una línea de días: fondo gris muy suave (`--gray-50`).
   - Cabecera de pantalla (`PageHeader`): azul claro `--accent-soft`.
+  - Portal del deportista: las series de intervalos y rondas del mixto ya
+    hechas se rellenan de verde (`--green`) al marcarlas.
 - **El vacío no se pinta casilla a casilla.** Si a un cliente le falta
   algo (nada programado), el aviso va una sola vez en su fila, pequeño y
   con la acción ("Nada programado · Asignar").

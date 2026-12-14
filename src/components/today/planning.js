@@ -1,4 +1,5 @@
 import { assignmentState } from '../../utils/sessionStatus';
+import { sessionKind } from '../../utils/blockTypes';
 import { addDaysKey, clientFullName } from './todayUtils';
 
 // Planificación de los próximos 28 días para la pantalla Hoy: seguimiento
@@ -17,6 +18,7 @@ export function assignmentToEvent(a, clientName, todayKey) {
     type: 'workout',
     date,
     title: a.plannedSnapshot?.name || 'Sesión',
+    kind: sessionKind(a.plannedSnapshot?.blocks),
     clientId: a.clientId,
     clientName,
     status: a.status,

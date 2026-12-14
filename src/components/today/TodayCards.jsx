@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
-import { discomfortSummary, hasDiscomfort } from '../../utils/workoutResult';
+import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
 
 /* Tarjetas de la derecha de la pantalla Hoy. Cada una con sus estados de
@@ -95,7 +95,11 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
 
   const val = (v) => (v !== null && v !== undefined && v !== '' ? v : '—');
   const r = item.result;
-  const detail = [`RPE ${val(r.feedbackRpe)}`, `RIR ${val(r.feedbackRir)}`].join(' · ');
+  // Cardio: tiempo, distancia y FC además del RPE (el RIR solo si lo hay).
+  const cardio = cardioTotalsText(r.cardioTotals);
+  const detail = cardio
+    ? [`RPE ${val(r.feedbackRpe)}`, cardio, r.feedbackRir != null && r.feedbackRir !== '' ? `RIR ${r.feedbackRir}` : ''].filter(Boolean).join(' · ')
+    : [`RPE ${val(r.feedbackRpe)}`, `RIR ${val(r.feedbackRir)}`].join(' · ');
   const pain = hasDiscomfort(r) ? discomfortSummary(r) : '';
 
   return (

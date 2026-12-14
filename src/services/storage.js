@@ -2,6 +2,7 @@ import { sessionService } from './session.js';
 import { firestoreService } from './firestoreService.js';
 import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivateAssignmentTx, saveResultTx, reviewResult } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
+import { sessionKind } from '../utils/blockTypes.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
   // Catálogos Normalizados V4
@@ -1403,6 +1404,7 @@ export const storage = {
           type: 'workout',
           date: scheduledDate,
           title: wa.plannedSnapshot?.name || 'Entrenamiento',
+          kind: sessionKind(wa.plannedSnapshot?.blocks),
           clientId: wa.clientId,
           clientName: getClientName(wa.clientId),
           ...getCoachInfo(wa.clientId),

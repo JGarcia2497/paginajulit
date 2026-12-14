@@ -540,3 +540,6 @@ button.tcal__more:hover {
   -webkit-box-orient: vertical;
   line-height: 1.25;
 }
+
+/* Fase 8: icono pequeño del tipo de sesión (Fuerza, Cardio, Mixto) */
+.tcal__chip-kind { display: inline-block; vertical-align: -1px; margin-right: 3px; }

@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SESSION_STATES, SESSION_STATE_ORDER, isReschedulable } from '../../utils/sessionStatus';
 import { WEEKDAYS_SHORT, visibleDays, eventState, STATE_LABELS, formatMonth, formatShortDay, formatLongDay, parseKey } from '../today/todayUtils';
 import './SessionCalendar.css';
+import { SessionKindIcon } from '../ui/SessionKind';
 
 /* Calendario de sesiones de todos los deportistas (Hoy y Agenda).
    Semana o mes, flechas y botón Hoy. Cada sesión es un chip (deportista,
@@ -81,7 +82,10 @@ export default function SessionCalendar({
         aria-haspopup="menu"
       >
         <span className="tcal__chip-name">{ev.clientName}</span>
-        <span className="tcal__chip-title">{ev.title}</span>
+        <span className="tcal__chip-title">
+          {ev.kind && <SessionKindIcon kind={ev.kind} size={11} className="tcal__chip-kind" />}
+          {ev.title}
+        </span>
         <span className="tcal__chip-state">
           {STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}
         </span>

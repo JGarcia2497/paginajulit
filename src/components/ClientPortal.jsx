@@ -1,5 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { roundsText, formatIntensity, blockToneVars } from '../utils/blockTypes';
+import { roundsText, formatIntensity, blockToneVars, getBlockType, sessionKind } from '../utils/blockTypes';
+import { Check } from 'lucide-react';
+import {
+  isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText,
+  mixedStructureText, mixedUsesRounds, blockZoneSegments
+} from '../utils/cardioZones';
+import ZoneStrip from './ui/ZoneStrip';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { formatDate, toDateKey } from '../utils/dateUtils';
@@ -8,7 +14,7 @@ import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
-import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf } from '../utils/workoutResult';
+import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf, EMPTY_CARDIO_SUMMARY, cardioTotalsFromBlocks } from '../utils/workoutResult';
 
 // Rest Timer Component
 function RestTimer() {
@@ -174,6 +180,154 @@ function SetCard({ set: s, readOnly, expanded, onChange }) {
   );
 }
 
+/* ── Cardio (fase 8) ── */
+
+// Datos del final de un bloque de cardio (y de la sesión libre de cardio):
+// campos grandes, pensados para rellenarlos con el pulgar en el móvil.
+function CardioSummaryFields({ value, onChange, readOnly, idPrefix, showRounds = false, rpeLabel = 'Esfuerzo del bloque (RPE 1-10)' }) {
+  const v = value || EMPTY_CARDIO_SUMMARY;
+  const show = (x, unit = '') => (x !== null && x !== undefined && x !== '' ? `${String(x).replace('.', ',')}${unit}` : '—');
+  const field = (key, label, unit, inputMode = 'numeric', step = '1') => (
+    <div className="cp__set-field cp__set-field--big cp__cardio-field">
+      <label htmlFor={`${idPrefix}-${key}`}>{label}</label>
+      {readOnly ? <strong>{show(v[key], unit ? ` ${unit}` : '')}</strong> : (
+        <input
+          id={`${idPrefix}-${key}`}
+          type="number"
+          inputMode={inputMode}
+          step={step}
+          min="0"
+          className="cp__set-input cp__set-input--big"
+          placeholder="—"
+          value={v[key] ?? ''}
+          onChange={e => onChange({ ...v, [key]: e.target.value === '' ? null : Number(e.target.value) })}
+        />
+      )}
+    </div>
+  );
+  return (
+    <div className="cp__cardio-summary">
+      <div className="cp__cardio-grid">
+        {field('timeMin', 'Tiempo total (min)', 'min', 'decimal', 'any')}
+        {field('distanceKm', 'Distancia (km)', 'km', 'decimal', 'any')}
+        {field('hrAvg', 'FC media (ppm)', '')}
+        {field('hrMax', 'FC máxima (ppm)', '')}
+        {showRounds && field('roundsDone', 'Rondas hechas', '')}
+      </div>
+      <div className="el__field">
+        <span className="el__label" id={`${idPrefix}-rpe`}>{rpeLabel}</span>
+        {readOnly ? <strong className="cp__cardio-rpe">{show(v.rpe)}</strong> : (
+          <RatingPicker value={v.rpe ?? ''} onChange={x => onChange({ ...v, rpe: Number(x) })} min={1} max={10} labelId={`${idPrefix}-rpe`} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Qué hay que hacer en cada ejercicio o estación de un bloque de cardio.
+function cardioEntryText(ex, layout) {
+  if (isCardioEntry(ex)) {
+    const parts = layout === 'intervals' ? [] : [entryDoseText(ex), entryIntensityText(ex)];
+    return [...parts, cadenceText(ex)].filter(Boolean).join(' · ');
+  }
+  const reps = (ex.plannedReps ?? '').toString().trim();
+  const load = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '' ? ` @ ${ex.loadValue} kg` : '';
+  return [reps ? `${/^\d+$/.test(reps) ? `${reps} reps` : reps}${load}` : '', formatIntensity(ex)].filter(Boolean).join(' · ');
+}
+
+/* Bloque de cardio en el portal: estructura, franja por zonas, ejercicios,
+   las repeticiones para marcar (intervalos: series; mixto: rondas; las
+   hechas en verde) y, al final, tiempo, distancia, FC y RPE del bloque. */
+function CardioBlockLogger({ snapBlock, logged, readOnly, onChange, index }) {
+  const layout = getBlockType(snapBlock?.type).layout;
+  const lines = layout === 'intervals'
+    ? [...intervalStructureLines(snapBlock), intervalTotalText(snapBlock) && `Total ${intervalTotalText(snapBlock)}`].filter(Boolean)
+    : layout === 'mixed' ? [mixedStructureText(snapBlock)] : [];
+  const reps = logged.reps || [];
+  const repWord = layout === 'mixed' ? 'Ronda' : 'Serie';
+  const done = reps.filter(Boolean).length;
+  const showRounds = layout === 'mixed' && !mixedUsesRounds(snapBlock?.mixed);
+
+  return (
+    <div className="cp__logger-block-card" style={blockToneVars(snapBlock?.type)}>
+      <div className="cp__logger-block-title">
+        <span className="block-bar" aria-hidden="true" />
+        <span className="cp__logger-block-name">{snapBlock?.name || `Bloque ${index + 1}`}</span>
+        <span className="cp__logger-block-rounds">· {roundsText(snapBlock)}</span>
+        {snapBlock?.description && <span className="cp__logger-block-desc">{snapBlock.description}</span>}
+      </div>
+
+      {lines.length > 0 && (
+        <ul className="cp__cardio-lines">
+          {lines.map(l => <li key={l}>{l}</li>)}
+        </ul>
+      )}
+      <ZoneStrip className="cp__cardio-strip" segments={blockZoneSegments(snapBlock)} />
+
+      <ol className={`cp__cardio-exs ${layout === 'mixed' ? 'cp__cardio-exs--numbered' : ''}`}>
+        {(snapBlock?.exercises || []).map((ex, i) => {
+          const text = cardioEntryText(ex, layout);
+          return (
+            <li key={ex.id || i} className="cp__cardio-ex">
+              {layout === 'mixed' && <span className="cp__cardio-ex-num">{i + 1}</span>}
+              <div className="cp__cardio-ex-main">
+                <strong>{ex.exerciseName || 'Ejercicio'}</strong>
+                {text && <span className="cp__cardio-ex-dose">{text}</span>}
+                {ex.instructions && <span className="cp__logger-instructions">{ex.instructions}</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      {reps.length > 0 && (
+        <div className="cp__reps">
+          <span className="cp__reps-head">
+            {layout === 'mixed' ? 'Rondas' : 'Series'} hechas: <strong>{done}/{reps.length}</strong>
+          </span>
+          <div className="cp__reps-grid" role="group" aria-label={`${layout === 'mixed' ? 'Rondas' : 'Series'} de ${snapBlock?.name || 'este bloque'}`}>
+            {reps.map((on, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`cp__rep ${on ? 'cp__rep--done' : ''}`}
+                aria-pressed={on}
+                aria-label={`${repWord} ${i + 1}${on ? ', hecha' : ''}`}
+                disabled={readOnly}
+                onClick={() => onChange({ ...logged, reps: reps.map((x, j) => (j === i ? !x : x)) })}
+              >
+                {on ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : i + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <CardioSummaryFields
+        idPrefix={`cb-${logged.blockId}`}
+        value={logged.summary}
+        readOnly={readOnly}
+        showRounds={showRounds}
+        onChange={summary => onChange({ ...logged, summary })}
+      />
+    </div>
+  );
+}
+
+// Bloque del resultado para un bloque de cardio de la sesión.
+function newCardioLoggedBlock(b) {
+  const layout = getBlockType(b.type).layout;
+  const n = Math.min(60, Number(b.rounds) || 1);
+  const withReps = layout === 'intervals' || (layout === 'mixed' && mixedUsesRounds(b.mixed));
+  return {
+    blockId: b.id,
+    kind: 'cardio',
+    reps: withReps ? Array.from({ length: n }, () => false) : [],
+    summary: { ...EMPTY_CARDIO_SUMMARY },
+    exercises: []
+  };
+}
+
 // Workout Execution Logger Modal
 function WorkoutLoggerModal({
   assignment,
@@ -236,7 +390,13 @@ function WorkoutLoggerModal({
         setDiscArea(existing.discomfortArea || '');
         setDiscSide(existing.discomfortSide || '');
         setDiscIntensity(existing.discomfortIntensity ? String(existing.discomfortIntensity) : '');
-        setLoggedBlocks(existing.loggedBlocks || []);
+        // Un bloque de cardio sin su parte en el resultado (no debería
+        // pasar) se completa para poder rellenarlo.
+        const snapBlocksExisting = assignment.plannedSnapshot?.blocks || [];
+        setLoggedBlocks((existing.loggedBlocks || []).map(lb => {
+          const sb = snapBlocksExisting.find(x => x.id === lb.blockId);
+          return sb && getBlockType(sb.type).layout && lb.kind !== 'cardio' ? newCardioLoggedBlock(sb) : lb;
+        }));
       } else {
         // Inicializar nuevo resultado desde plannedSnapshot de la asignación
         setStartedAt(new Date().toISOString());
@@ -245,7 +405,7 @@ function WorkoutLoggerModal({
         setFeedbackNotes('');
 
         const snapBlocks = assignment.plannedSnapshot?.blocks || [];
-        const initialBlocks = snapBlocks.map(b => ({
+        const initialBlocks = snapBlocks.map(b => getBlockType(b.type).layout ? newCardioLoggedBlock(b) : ({
           blockId: b.id,
           // Un mismo ejercicio (mismo exerciseId) puede repetirse varias
           // veces dentro de un bloque -p. ej. 3 series de Front Squat como
@@ -346,6 +506,9 @@ function WorkoutLoggerModal({
       }),
       loggedBlocks: loggedBlocks
     };
+    // Cardio: tiempo, distancia y FC de la sesión (lo que enseña Hoy)
+    const totals = cardioTotalsFromBlocks(loggedBlocks);
+    if (totals) payload.cardioTotals = totals;
 
     if (resultId) {
       payload.id = resultId;
@@ -399,6 +562,18 @@ function WorkoutLoggerModal({
             // ver esto.
             loggedBlocks.map((b, bIdx) => {
               const snapBlock = assignment.plannedSnapshot?.blocks?.find(bl => bl.id === b.blockId);
+              if (b.kind === 'cardio') {
+                return (
+                  <CardioBlockLogger
+                    key={b.blockId}
+                    index={bIdx}
+                    snapBlock={snapBlock}
+                    logged={b}
+                    readOnly={readOnly}
+                    onChange={next => setLoggedBlocks(prev => prev.map(x => (x.blockId === b.blockId ? next : x)))}
+                  />
+                );
+              }
               return (
                 <div key={b.blockId} className="cp__logger-block-card" style={blockToneVars(snapBlock?.type)}>
                   {/* Barrita del color del tipo · nombre · "· 3 series" y la
@@ -505,10 +680,13 @@ function WorkoutLoggerModal({
                 <RatingPicker value={feedbackRpe} onChange={setFeedbackRpe} min={1} max={10} labelId="fb-rpe-label" />
               </div>
 
-              <div className="el__field">
-                <span className="el__label" id="fb-rir-label">RIR promedio (repeticiones en reserva)</span>
-                <RatingPicker value={feedbackRir} onChange={setFeedbackRir} min={0} max={5} labelId="fb-rir-label" />
-              </div>
+              {/* El RIR no tiene sentido en una sesión solo de cardio */}
+              {sessionKind(assignment.plannedSnapshot?.blocks) !== 'cardio' && (
+                <div className="el__field">
+                  <span className="el__label" id="fb-rir-label">RIR promedio (repeticiones en reserva)</span>
+                  <RatingPicker value={feedbackRir} onChange={setFeedbackRir} min={0} max={5} labelId="fb-rir-label" />
+                </div>
+              )}
 
               <div className="el__field">
                 <label className="el__label">Comentarios o dolores percibidos</label>
@@ -622,7 +800,9 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
   const [duration, setDuration] = useState('');
   const [distance, setDistance] = useState('');
   const [rpe, setRpe] = useState('');
+  const [cardio, setCardio] = useState({ ...EMPTY_CARDIO_SUMMARY });
   const [errorMsg, setErrorMsg] = useState('');
+  const isCardio = activityType === 'cardio';
 
   const FREE_SESSION_ACTIVITY_TYPES = [
     { id: 'fuerza', label: 'Fuerza / Musculación' },
@@ -638,7 +818,23 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
       return;
     }
 
-    const payload = {
+    const payload = isCardio ? {
+      // Sesión libre de cardio: los mismos datos que un bloque de cardio
+      clientId,
+      workoutAssignmentId: null,
+      status: 'submitted',
+      freeSessionTitle: title.trim(),
+      freeSessionActivityType: activityType,
+      durationMinutes: cardio.timeMin ?? null,
+      distanceLoggedMeters: cardio.distanceKm !== null ? Math.round(cardio.distanceKm * 1000) : null,
+      feedbackRpe: cardio.rpe ?? null,
+      cardioTotals: {
+        timeMin: cardio.timeMin ?? null,
+        distanceKm: cardio.distanceKm ?? null,
+        hrAvg: cardio.hrAvg ?? null,
+        hrMax: cardio.hrMax ?? null
+      }
+    } : {
       clientId,
       workoutAssignmentId: null, // Sin asignación
       status: 'submitted',
@@ -693,6 +889,10 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
             </select>
           </div>
 
+          {isCardio ? (
+            <CardioSummaryFields idPrefix="free" value={cardio} onChange={setCardio} rpeLabel="Esfuerzo percibido (RPE 1-10)" />
+          ) : (
+          <>
           <div className="cp__grid-2">
             <div className="el__form-group">
               <label className="el__label">Duración (minutos)</label>
@@ -731,6 +931,8 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
             />
             <span className="el__helper-text">Percepción subjetiva de esfuerzo.</span>
           </div>
+          </>
+          )}
 
         </div>
 

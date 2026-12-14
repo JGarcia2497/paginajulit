@@ -3,6 +3,10 @@ import { storage } from '../services/storage';
 import { formatDate } from './dateUtils';
 import { extractYouTubeId } from './youtubeHelpers';
 import { getBlockType, roundsText, formatIntensity } from './blockTypes';
+import {
+  isCardioEntry, entryDoseText, entryIntensityText, cadenceText, formatDose, formatCardioIntensity,
+  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments
+} from './cardioZones';
 
 /* PDF de una sesión: tabla compacta con miniaturas, con el mismo aspecto
    que la web. Colores calcados de src/index.css (--accent, --accent-soft,
@@ -56,6 +60,105 @@ function formatReps(ex) {
 
 function formatRest(ex) {
   return ex.restSeconds ? `${ex.restSeconds} s` : '—';
+}
+
+/* ── Cardio (fase 8) ──
+   Misma tabla; cambian los nombres de las columnas según el bloque y, en
+   los de cardio, debajo de la cabecera van la estructura (intervalos,
+   formato del mixto) y la franja por zonas, sin contornos. */
+const STRIP_H = 11;         // franja por zonas (≈ 48 px)
+const STRUCT_LINE = 3.6;
+
+const layoutOf = (block) => getBlockType(block?.type).layout || null;
+
+function columnLabels(layout) {
+  if (layout === 'mixed') return ['ESTACIÓN', 'DOSIS', 'INTENSIDAD', 'TIPO', 'NOTAS'];
+  if (layout) return ['EJERCICIO', 'DURACIÓN', 'INTENSIDAD', 'CADENCIA', 'NOTAS'];
+  return ['EJERCICIO', 'REPS', 'INTENSIDAD', 'DESCANSO', 'NOTAS'];
+}
+
+// Texto de las columnas Reps/Dosis, Intensidad y la tercera (Descanso,
+// Cadencia o Tipo) de un ejercicio.
+function rowCells(ex, block) {
+  const layout = layoutOf(block);
+  if (isCardioEntry(ex)) {
+    if (layout === 'intervals') {
+      const c = normalizeIntervals(block.intervals);
+      const n = Number(block.rounds) || 1;
+      const work = formatDose(c.workUnit, c.workValue);
+      return {
+        dose: work ? `${n} × ${work}` : '—',
+        intensity: [formatCardioIntensity(c.workIntensityType, c.workIntensityValue), formatCardioIntensity(c.recIntensityType, c.recIntensityValue)].filter(Boolean).join(' / '),
+        third: cadenceText(ex) || '—',
+      };
+    }
+    return {
+      dose: entryDoseText(ex) || '—',
+      intensity: entryIntensityText(ex),
+      third: layout === 'mixed' ? 'Cardio' : (cadenceText(ex) || '—'),
+    };
+  }
+  return {
+    dose: formatReps(ex),
+    intensity: formatIntensity(ex),
+    third: layout === 'mixed' ? 'Fuerza' : layout ? '—' : formatRest(ex),
+  };
+}
+
+function structureLines(block) {
+  const layout = layoutOf(block);
+  if (layout === 'intervals') {
+    // La fuente del PDF no tiene "≈": se escribe "aprox.".
+    const total = intervalTotalText(block).replace('≈', 'aprox.');
+    return [intervalStructureLines(block).join(' · ') + (total ? ` · Total ${total}` : '')];
+  }
+  if (layout === 'mixed') return [mixedStructureText(block)].filter(Boolean);
+  return [];
+}
+
+function structureHeight(doc, block, w) {
+  if (!layoutOf(block)) return 0;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  const lines = structureLines(block).flatMap(l => doc.splitTextToSize(l, w - 4));
+  const segs = blockZoneSegments(block);
+  return (lines.length ? lines.length * STRUCT_LINE + 1.5 : 0) + (segs.length ? STRIP_H + 2.5 : 0);
+}
+
+/* Estructura y franja por zonas: barras rellenas del color de su zona,
+   ancho según su tiempo y alto según la zona, sobre una línea gris. */
+function drawStructure(doc, x, y, w, block) {
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  doc.setTextColor(...GRAY_600);
+  const lines = structureLines(block).flatMap(l => doc.splitTextToSize(l, w - 4));
+  let cy = y + 1;
+  lines.forEach(line => { cy += STRUCT_LINE; doc.text(line, x + 2, cy - 0.6); });
+  if (lines.length) cy += 1.5;
+
+  const segs = blockZoneSegments(block);
+  if (segs.length) {
+    const gap = 0.4;
+    const innerW = w - 4 - gap * (segs.length - 1);
+    const total = segs.reduce((n, sg) => n + sg.seconds, 0) || 1;
+    const minW = 0.6;
+    const extra = segs.reduce((n, sg) => n + Math.max(0, minW - innerW * sg.seconds / total), 0);
+    const scale = Math.max(0.1, (innerW - extra) / innerW);
+    const bottom = cy + STRIP_H;
+    let bx = x + 2;
+    segs.forEach(sg => {
+      const bw = Math.max(minW, innerW * sg.seconds / total * scale);
+      const bh = STRIP_H * sg.height;
+      doc.setFillColor(...hex(sg.color));
+      doc.rect(bx, bottom - bh, bw, bh, 'F');
+      bx += bw + gap;
+    });
+    doc.setDrawColor(...GRAY_200);
+    doc.setLineWidth(0.2);
+    doc.line(x + 2, bottom, x + w - 2, bottom);
+    cy = bottom + 2.5;
+  }
+  return cy;
 }
 
 // Texto recortado con "…" para que quepa en una línea de `maxW` mm.
@@ -145,8 +248,10 @@ function drawHeader(doc, snap, { clientName, scheduledAt }) {
 }
 
 /* ── Medidas de un ejercicio (para saber la altura de cada fila) ── */
-function measureRow(doc, ex, info, cols) {
-  const name = ex.exerciseName || info?.name || 'Ejercicio';
+function measureRow(doc, ex, info, cols, block, index) {
+  const cells = rowCells(ex, block);
+  const baseName = ex.exerciseName || info?.name || 'Ejercicio';
+  const name = layoutOf(block) === 'mixed' ? `${index + 1}. ${baseName}` : baseName;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.3);
   const nameW = cols.exercise - THUMB_W - 5 - (info?.videoUrl ? 4 : 0);
@@ -158,21 +263,24 @@ function measureRow(doc, ex, info, cols) {
   const notesLines = notes ? doc.splitTextToSize(notes, cols.notes - 4) : [];
 
   doc.setFontSize(7.8);
-  const repsLines = doc.splitTextToSize(formatReps(ex), cols.reps - 3).slice(0, 2);
+  const repsLines = doc.splitTextToSize(cells.dose, cols.reps - 3).slice(0, 2);
+  doc.setFont('helvetica', 'bold');
+  const intensityLines = cells.intensity ? doc.splitTextToSize(cells.intensity, cols.intensity - 3).slice(0, 2) : [];
 
-  const textLines = Math.max(nameLines.length, notesLines.length, repsLines.length, 1);
+  const textLines = Math.max(nameLines.length, notesLines.length, repsLines.length, intensityLines.length, 1);
   const height = Math.max(THUMB_H, textLines * LINE + 0.6) + ROW_PAD * 2;
-  return { name, nameLines, notesLines, repsLines, height };
+  return { name, nameLines, notesLines, repsLines, intensityLines, third: cells.third, height };
 }
 
 function measureBlock(doc, block, exercisesById, cols) {
-  const rows = (block.exercises || []).map(ex => {
+  const rows = (block.exercises || []).map((ex, i) => {
     const info = exercisesById.get(String(ex.exerciseId));
-    return { ex, info, m: measureRow(doc, ex, info, cols) };
+    return { ex, info, m: measureRow(doc, ex, info, cols, block, i) };
   });
   const rowsH = rows.reduce((n, r) => n + r.m.height, 0);
   const emptyH = rows.length === 0 ? 7 : 0;
-  return { rows, height: HEAD_H + COLS_H + rowsH + emptyH + 1.5 };
+  const structH = structureHeight(doc, block, usableW(doc));
+  return { rows, height: HEAD_H + structH + COLS_H + rowsH + emptyH + 1.5 };
 }
 
 function drawImage(doc, x, y, imageData) {
@@ -235,21 +343,25 @@ function drawBlockHead(doc, x, y, w, block, tone, cols, continued) {
   doc.setLineWidth(0.2);
   doc.line(x, y + HEAD_H, x + w, y + HEAD_H);
 
-  // Columnas
   y += HEAD_H;
+  // Bloques de cardio: estructura y franja por zonas (solo la primera vez)
+  if (layoutOf(block) && !continued) y = drawStructure(doc, x, y, w, block);
+
+  // Columnas
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6);
   doc.setTextColor(...GRAY_500);
   cx = x - 1;
-  [['EJERCICIO', cols.exercise], ['REPS', cols.reps], ['INTENSIDAD', cols.intensity], ['DESCANSO', cols.rest], ['NOTAS', cols.notes]]
-    .forEach(([label, cw]) => { doc.text(label, cx + 2, y + 3.4); cx += cw; });
+  const labels = columnLabels(layoutOf(block));
+  [cols.exercise, cols.reps, cols.intensity, cols.rest, cols.notes]
+    .forEach((cw, i) => { doc.text(labels[i], cx + 2, y + 3.4); cx += cw; });
   doc.setDrawColor(...GRAY_200);
   doc.setLineWidth(0.15);
   doc.line(x, y + COLS_H, x + w, y + COLS_H);
   return y + COLS_H;
 }
 
-function drawRow(doc, x, y, w, { ex, info, m }, cols, isLast) {
+function drawRow(doc, x, y, w, { info, m }, cols, isLast) {
   let cx = x - 1;
   const top = y + ROW_PAD;
   const textY = top + 2.6;
@@ -276,22 +388,21 @@ function drawRow(doc, x, y, w, { ex, info, m }, cols, isLast) {
   m.repsLines.forEach((line, i) => doc.text(line, cx + 2, textY + i * LINE));
   cx += cols.reps;
 
-  // Intensidad (RPE / RIR)
-  const intensity = formatIntensity(ex);
-  if (intensity) {
+  // Intensidad (RPE / RIR, o zona, % FC máx, ritmo, vatios en cardio)
+  if (m.intensityLines.length) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...ACCENT_TEXT);
-    doc.text(intensity, cx + 2, textY);
+    m.intensityLines.forEach((line, i) => doc.text(line, cx + 2, textY + i * LINE));
   } else {
     doc.setTextColor(...GRAY_300);
     doc.text('—', cx + 2, textY);
   }
   cx += cols.intensity;
 
-  // Descanso
+  // Descanso (o cadencia, o Cardio/Fuerza en el mixto)
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...GRAY_600);
-  doc.text(formatRest(ex), cx + 2, textY);
+  doc.text(fitText(doc, m.third, cols.rest - 3), cx + 2, textY);
   cx += cols.rest;
 
   // Notas (ámbar oscuro) o "—"

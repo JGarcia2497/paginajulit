@@ -1,6 +1,8 @@
 import { TriangleAlert, CircleCheck } from 'lucide-react';
 import { formatDateTime } from '../utils/dateUtils';
 import { discomfortSummary, hasDiscomfort, toJsDate, isReviewed } from '../utils/workoutResult';
+
+const num = (v) => (v !== null && v !== undefined && v !== '' ? String(v).replace('.', ',') : null);
 import './ResultSummary.css';
 
 /* Lo que el deportista contó de una sesión (RPE, RIR, comentario, molestia)
@@ -17,6 +19,12 @@ export default function ResultSummary({ result, showReview = true, compact = fal
         <div><dt>RPE</dt><dd>{val(result.feedbackRpe)}</dd></div>
         <div><dt>RIR</dt><dd>{val(result.feedbackRir)}</dd></div>
         {result.durationMinutes ? <div><dt>Duración</dt><dd>{result.durationMinutes} min</dd></div> : null}
+        {/* Cardio (fase 8): lo que apuntó el deportista al final de los bloques */}
+        {num(result.cardioTotals?.timeMin) && <div><dt>Tiempo</dt><dd>{num(result.cardioTotals.timeMin)} min</dd></div>}
+        {num(result.cardioTotals?.distanceKm) && <div><dt>Distancia</dt><dd>{num(result.cardioTotals.distanceKm)} km</dd></div>}
+        {(num(result.cardioTotals?.hrAvg) || num(result.cardioTotals?.hrMax)) && (
+          <div><dt>FC media/máx</dt><dd>{num(result.cardioTotals.hrAvg) || '—'}/{num(result.cardioTotals.hrMax) || '—'}</dd></div>
+        )}
       </dl>
 
       {result.feedbackNotes && (
