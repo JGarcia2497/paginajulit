@@ -61,9 +61,10 @@ acaso".
 - **Zonas de cardio** (Z1 azul claro, Z2 turquesa, Z3 amarillo, Z4 naranja,
   Z5 rojo): solo en la franja por zonas (`ui/ZoneStrip.jsx`), con los
   colores de `src/utils/cardioZones.js`. Son barras rellenas, sin contorno.
-- **Tipo de sesión** (Fuerza, Cardio, Mixto): chip blanco con punto de 8 px
-  (`SessionKindChip`) o icono gris pequeño (`SessionKindIcon`), de
-  `ui/SessionKind.jsx`; se calcula con `sessionKind()` de `blockTypes.js`.
+- **Tipo de sesión** (Fuerza, Cardio, Mixto): se calcula con `sessionKind()`
+  de `blockTypes.js`, pero **no se enseña como etiqueta ni chip** en ningún
+  sitio. Solo es opción del filtro "Tipo" de la lista de sesiones y, en los
+  calendarios de Hoy y Agenda, un icono gris pequeño (`SessionKindIcon`).
 
 ## 3. Rejillas y listas
 
@@ -119,7 +120,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Columnas de ancho ajustable | `builder/PanelResizer.jsx` (el tirador del constructor) |
 | Bloque de una sesión | Tarjeta blanca con barrita (`.block-bar` + `blockToneVars`) |
 | Franja por zonas de un bloque de cardio | `ui/ZoneStrip.jsx` + `blockZoneSegments()` (48 px de alto) |
-| Tipo de sesión (Fuerza / Cardio / Mixto) | `ui/SessionKind.jsx` |
+| Icono del tipo de sesión en calendarios | `ui/SessionKind.jsx` (`SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
 | Calendario de sesiones (Hoy y Agenda) | `calendar/SessionCalendar.jsx` |
 | Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |

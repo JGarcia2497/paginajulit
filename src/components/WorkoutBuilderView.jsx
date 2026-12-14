@@ -12,13 +12,12 @@ import ExerciseFormModal from './ExerciseFormModal';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
-import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, sessionKind } from '../utils/blockTypes';
+import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber } from '../utils/blockTypes';
 import {
   DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
   DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, intervalTotalText, entryDoseText, entryIntensityText
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
-import { SessionKindChip } from './ui/SessionKind';
 import TagSelector from './builder/TagSelector';
 import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
@@ -1057,10 +1056,7 @@ export default function WorkoutBuilderView({
         <div className="bld__main" ref={setColumnRef}>
           <section className="bld__card bld__meta" aria-label="Datos de la sesión">
             <div className="bld__field bld__field--name">
-              <label className="bld__label bld__label--kind" htmlFor="wb-name">
-                Nombre de la sesión *
-                {workoutForm.blocks.length > 0 && <SessionKindChip kind={sessionKind(workoutForm.blocks)} />}
-              </label>
+              <label className="bld__label" htmlFor="wb-name">Nombre de la sesión *</label>
               <input
                 id="wb-name"
                 type="text"

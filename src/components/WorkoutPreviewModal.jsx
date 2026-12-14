@@ -3,10 +3,9 @@ import { storage } from '../services/storage';
 import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
-import { roundsText, formatIntensity, blockToneVars, getBlockType, sessionKind } from '../utils/blockTypes';
+import { roundsText, formatIntensity, blockToneVars, getBlockType } from '../utils/blockTypes';
 import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
-import { SessionKindChip } from './ui/SessionKind';
 import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
 
 // Objetivo de la serie con el mismo criterio que el PDF: si son reps
@@ -133,7 +132,7 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
     <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
       <div className="el__modal wpv__modal" onClick={e => e.stopPropagation()}>
         <div className="el__modal-header">
-          <h2 className="el__modal-title wpv__title">{workout.name} <SessionKindChip kind={sessionKind(workout.blocks)} /></h2>
+          <h2 className="el__modal-title">{workout.name}</h2>
           <button className="el__modal-close" onClick={onClose} aria-label="Cerrar vista previa">✕</button>
         </div>
 

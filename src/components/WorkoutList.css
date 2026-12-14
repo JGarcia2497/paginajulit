@@ -339,6 +339,4 @@
 }
 
 /* Fase 8: tipo de sesión (chip junto al nombre y filtro) */
-.wl__name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.wl__name-row .wl__name { min-width: 0; }
 .wl__kind-filter { width: 120px; }

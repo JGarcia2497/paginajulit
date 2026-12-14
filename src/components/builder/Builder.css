@@ -691,7 +691,6 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 .bld__lib-kind { display: flex; width: 100%; }
 
 /* ── Fase 8: cardio ── */
-.bld__label--kind { display: flex; align-items: center; gap: 8px; }
 
 /* Dos controles pegados (cantidad + unidad, tipo + valor) */
 .bld__pair { display: flex; }

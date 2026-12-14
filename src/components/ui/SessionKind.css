@@ -1,29 +1,4 @@
-/* ─── Tipo de sesión: chip y icono ─── */
-.skind {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--gray-200);
-  border-radius: 999px;
-  background: var(--white);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--gray-600);
-  white-space: nowrap;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.skind__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
+/* ─── Tipo de sesión: icono pequeño de los calendarios ─── */
 .skind-icon {
   flex-shrink: 0;
   color: var(--gray-500);
