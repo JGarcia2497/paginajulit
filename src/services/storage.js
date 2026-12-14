@@ -4,6 +4,7 @@ import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivat
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
+import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
   // Catálogos Normalizados V4
@@ -676,6 +677,81 @@ export const storage = {
     // Por ahora usamos escritura directa asumiendo que el admin puede.
     await firestoreService.deleteDocument('workout_assignments', String(id));
     return true;
+  },
+
+  // CICLOS (fase 9): tablas de ejercicios × apariciones reutilizables.
+  // Ver utils/cycles.js.
+  getCycles: async () => getCollection('cycles'),
+  getCycleById: async (id) => firestoreService.getDocument('cycles', String(id)),
+  saveCycle: async (cycle) => {
+    const orgId = sessionService.getOrgId();
+    if (!orgId) throw new Error('No active organization');
+    const now = new Date().toISOString();
+    const saved = { ...normalizeCycle(cycle), id: cycle.id || generateUUID(), orgId, updatedAt: now };
+    if (!cycle.id) saved.createdAt = now;
+    saved.version = (Number(cycle.version) || 0) + 1;
+    // Firestore rechaza undefined: se limpia el ciclo entero antes de guardar.
+    const clean = JSON.parse(JSON.stringify(saved));
+    await firestoreService.setDocument('cycles', String(saved.id), clean, false);
+    return clean;
+  },
+  deleteCycle: async (id) => firestoreService.deleteDocument('cycles', String(id)),
+  duplicateCycle: async (id) => {
+    const original = await storage.getCycleById(id);
+    if (!original) throw new Error('Ciclo no encontrado');
+    const { id: _id, createdAt: _c, updatedAt: _u, version: _v, ...rest } = original;
+    return storage.saveCycle({
+      ...normalizeCycle(rest),
+      name: `${original.name} (copia)`,
+      rows: normalizeCycle(rest).rows.map(r => ({ ...r, id: generateUUID() }))
+    });
+  },
+  // Asignaciones (de cualquier cliente) que llevan un bloque de este ciclo.
+  getCycleAssignments: async (cycleId) => {
+    const all = await storage.getWorkoutAssignments();
+    return all.filter(a => Array.isArray(a.cycleIds) && a.cycleIds.includes(String(cycleId)));
+  },
+  // Cuántas veces ha tenido asignado un cliente este ciclo (sin contar las
+  // canceladas): la aparición que le toca es esa cifra + 1.
+  countClientCycleUses: async (clientId, cycleId) => {
+    const list = await storage.getWorkoutAssignments(clientId);
+    return list.filter(a => a.status !== 'cancelled' && Array.isArray(a.cycleIds) && a.cycleIds.includes(String(cycleId))).length;
+  },
+  // "Actualizar sesiones aún no hechas": rehace, con el ciclo ya editado, el
+  // bloque de ciclo de las asignaciones que no se han empezado (pendientes o
+  // perdidas). Nunca toca las hechas, en curso ni canceladas. Devuelve
+  // { updated, skipped }.
+  refreshCycleAssignments: async (cycle, assignments) => {
+    const exercises = await storage.getExercises();
+    const nameById = new Map(exercises.map(e => [String(e.id), e.name]));
+    const marksCache = new Map();
+    let updated = 0;
+    let skipped = 0;
+    for (const a of assignments) {
+      const fresh = await firestoreService.getDocument('workout_assignments', String(a.id));
+      if (!fresh || !['pending', 'missed', undefined, null].includes(fresh.status)) { skipped += 1; continue; }
+      let markMap = marksCache.get(fresh.clientId);
+      if (!markMap) {
+        markMap = (await storage.getClientMarkData(fresh.clientId)).map;
+        marksCache.set(fresh.clientId, markMap);
+      }
+      let changed = false;
+      const blocks = (fresh.plannedSnapshot?.blocks || []).map(b => {
+        if (b.cycleRef?.cycleId !== cycle.id) return b;
+        const occ = occurrenceAt(cycle, b.cycleRef.occurrence);
+        if (!occ) return b;
+        changed = true;
+        const { exercises: exs } = appearanceExercises(cycle, occ.index, { markMap, exerciseNameById: nameById, newId: generateUUID });
+        return { ...b, name: cycle.name, exercises: exs, cycleRef: { ...b.cycleRef, week: occ.week, session: occ.session, cycleVersion: cycle.version || 1 } };
+      });
+      if (!changed) { skipped += 1; continue; }
+      await firestoreService.setDocument('workout_assignments', String(a.id), {
+        plannedSnapshot: { ...fresh.plannedSnapshot, blocks },
+        updatedAt: new Date().toISOString()
+      });
+      updated += 1;
+    }
+    return { updated, skipped };
   },
 
   // PROGRAMAS DE ENTRENAMIENTO (Fase 6)

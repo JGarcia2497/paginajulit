@@ -1,13 +1,14 @@
 import { NavLink } from 'react-router-dom';
-import { Dumbbell, CalendarRange } from 'lucide-react';
+import { Dumbbell, CalendarRange, Repeat } from 'lucide-react';
 import { confirmDiscardUnsaved } from '../utils/unsavedChanges';
 
 const SUBTABS = [
   { id: 'sessions', label: 'Sesiones', Icon: Dumbbell },
+  { id: 'cycles', label: 'Ciclos', Icon: Repeat },
   { id: 'programs', label: 'Programas', Icon: CalendarRange },
 ];
 
-/* Subpestañas de Entrenamientos (Sesiones / Programas), pensadas para ir
+/* Subpestañas de Entrenamientos (Sesiones / Ciclos / Programas), pensadas para ir
    dentro de la cabecera azul (PageHeader). Rutas absolutas: viven dentro de
    /coach/workouts/*. */
 export default function TrainingTabs() {

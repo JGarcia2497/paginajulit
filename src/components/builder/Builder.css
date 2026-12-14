@@ -756,3 +756,7 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 
 .bld__cf--calc strong { height: 30px; display: inline-flex; align-items: center; font-size: 0.875rem; font-weight: 600; color: var(--gray-700); font-variant-numeric: tabular-nums; }
 .bld__help { margin: -2px 0 8px; }
+
+/* Tarjeta de la biblioteca sin arrastre (editor de ciclos). */
+.bld__lib-card--static { cursor: default; }
+.bld__lib-card--static:active { cursor: default; }

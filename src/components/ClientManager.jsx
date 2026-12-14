@@ -64,7 +64,8 @@ function ClientDetail({
   const [inviteCopied, setInviteCopied] = useState(false);
   const [savingCoach, setSavingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
-  const [activeTab, setActiveTab] = useState('info');
+  // ?pestana=marcas abre la ficha directamente en Marcas (enlace de la vista previa de ciclos).
+  const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana') === 'marcas' ? 'marks' : 'info'));
   const [notes, setNotes] = useState([]);
   const [newNoteText, setNewNoteText] = useState('');
   const [editingNoteId, setEditingNoteId] = useState(null);

@@ -57,6 +57,7 @@ beforeEach(async () => {
     // Marcas (1RM): una por cliente de orgA.
     await db.collection('client_marks').doc('marks_A').set({ orgId: 'orgA', clientId: 'clientDocA', exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 100, date: '2026-01-10', source: 'coach' });
     await db.collection('client_marks').doc('marks_A2').set({ orgId: 'orgA', clientId: 'clientDocA2', exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 80, date: '2026-01-10', source: 'coach' });
+    await db.collection('cycles').doc('cycleA').set({ orgId: 'orgA', name: 'Ciclo A', weeks: 4, perWeek: 3, rows: [] });
     await db.collection('workouts').doc('workoutA').set({ orgId: 'orgA', name: 'Workout A' });
     await db.collection('workout_assignments').doc('assignmentA').set({ orgId: 'orgA', clientId: 'clientDocA' });
     await db.collection('workout_results').doc('resultA').set({ orgId: 'orgA', clientId: 'clientDocA' });
@@ -300,6 +301,40 @@ describe('Firestore Security Rules', () => {
     it('Una marca no se cambia de deportista', async () => {
       await assertFails(getDb('coachA').collection('client_marks').doc('marks_A').update({ clientId: 'clientDocA2' }));
       await assertSucceeds(getDb('coachA').collection('client_marks').doc('marks_A').update({ value: 105 }));
+    });
+  });
+
+  // ── Ciclos ──
+  describe('Ciclos', () => {
+    it('Entrenador y owner de la organización los leen y escriben', async () => {
+      for (const uid of ['coachA', 'ownerA']) {
+        const db = getDb(uid);
+        await assertSucceeds(db.collection('cycles').where('orgId', '==', 'orgA').get());
+        await assertSucceeds(db.collection('cycles').doc('cycleA').get());
+        await assertSucceeds(db.collection('cycles').doc(`nuevo_${uid}`).set({ orgId: 'orgA', name: 'Nuevo', weeks: 4, perWeek: 3, rows: [] }));
+        await assertSucceeds(db.collection('cycles').doc('cycleA').update({ name: 'Editado' }));
+      }
+      await assertSucceeds(getDb('coachA').collection('cycles').doc('cycleA').delete());
+    });
+
+    it('Otra organización no los ve ni los toca', async () => {
+      const db = getDb('coachB');
+      await assertFails(db.collection('cycles').doc('cycleA').get());
+      await assertFails(db.collection('cycles').where('orgId', '==', 'orgA').get());
+      await assertFails(db.collection('cycles').doc('x').set({ orgId: 'orgA', name: 'x' }));
+      await assertFails(db.collection('cycles').doc('cycleA').update({ name: 'x' }));
+      await assertFails(db.collection('cycles').doc('cycleA').delete());
+    });
+
+    it('No se puede mover un ciclo a otra organización', async () => {
+      await assertFails(getDb('coachA').collection('cycles').doc('cycleA').update({ orgId: 'orgB' }));
+    });
+
+    it('El deportista y quien no ha entrado no los leen ni los escriben', async () => {
+      for (const db of [getDb('clientA'), getDb('pendingUser'), getUnauthDb()]) {
+        await assertFails(db.collection('cycles').doc('cycleA').get());
+        await assertFails(db.collection('cycles').doc('y').set({ orgId: 'orgA', name: 'y' }));
+      }
     });
   });
 

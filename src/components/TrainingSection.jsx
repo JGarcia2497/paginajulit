@@ -3,10 +3,11 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import './TrainingSection.css';
 
 const WorkoutManager = lazy(() => import('./WorkoutManager'));
+const CycleManager = lazy(() => import('./CycleManager'));
 const ProgramManager = lazy(() => import('./ProgramManager'));
 
-/* Entrenamientos: dos subpestañas con su propia ruta
-   (/coach/workouts/sessions y /coach/workouts/programs). Las pestañas van
+/* Entrenamientos: tres subpestañas con su propia ruta
+   (/coach/workouts/sessions, /cycles y /programs). Las pestañas van
    dentro de la cabecera azul de cada una (TrainingTabs). */
 export default function TrainingSection() {
   return (
@@ -14,6 +15,7 @@ export default function TrainingSection() {
       <Routes>
         <Route index element={<Navigate to="/coach/workouts/sessions" replace />} />
         <Route path="sessions" element={<WorkoutManager />} />
+        <Route path="cycles" element={<CycleManager />} />
         <Route path="programs" element={<ProgramManager />} />
         <Route path="*" element={<Navigate to="/coach/workouts/sessions" replace />} />
       </Routes>

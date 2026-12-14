@@ -2,15 +2,13 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { toast } from '../utils/toast';
-import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, Dumbbell, Plus, Search, Tags, GripVertical, Star } from 'lucide-react';
+import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
-import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
-import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
+import { sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
-import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
 import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 import {
@@ -23,58 +21,13 @@ import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useStoredState } from '../hooks/useStoredState';
-import { useExerciseFavorites } from '../hooks/useExerciseFavorites';
 import PanelResizer from './builder/PanelResizer';
-import FilterSelect from './ui/FilterSelect';
-import { categoryColor } from '../utils/categoryColors';
-import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
+import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
+import ExercisePreviewModal from './builder/ExercisePreviewModal';
 import SegmentedControl from './ui/SegmentedControl';
 import FormatHelp from './ui/FormatHelp';
-import { KIND_FILTER_OPTIONS, matchesKindFilter, isCardioExercise, cardioMetricsText, cardioMetricsOf } from '../utils/exerciseTypes';
+import { isCardioExercise, cardioMetricsOf } from '../utils/exerciseTypes';
 import './builder/Builder.css';
-
-function stripAccents(str) {
-  if (!str) return '';
-  return str.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-}
-
-// Miniatura del ejercicio (en su fila del bloque y en la biblioteca): con
-// solo texto, distinguir ejercicios parecidos (p. ej. "Sentadilla" y
-// "Sentadilla Goblet") obligaba a leer el nombre entero.
-// Línea bajo el nombre en el panel de ejercicios: barrita del color de la
-// categoría principal, la categoría en negrita y las subcategorías en gris.
-function LibCategoryLine({ ex, categories, subcategories }) {
-  const cats = getExerciseCategoryIds(ex)
-    .map(id => categories.find(c => String(c.id) === id))
-    .filter(Boolean);
-  const allSubs = getExerciseSubcategoryNames(ex, subcategories);
-  // En los de cardio, la parte gris dice qué se puede prescribir.
-  const subs = isCardioExercise(ex) ? [cardioMetricsText(ex)] : allSubs;
-  if (cats.length === 0 && subs.length === 0) {
-    return <span className="bld__lib-detail">Sin categoría</span>;
-  }
-  return (
-    <span className="bld__lib-detail" title={[...cats.map(c => c.name), ...allSubs, isCardioExercise(ex) ? `Cardio: ${cardioMetricsText(ex).toLowerCase()}` : ''].filter(Boolean).join(' · ')}>
-      {cats[0] && <span className="bld__lib-cat-bar" style={{ background: categoryColor(cats[0].id, categories) }} aria-hidden="true" />}
-      {cats.length > 0 && <strong className="bld__lib-cat">{cats.map(c => c.name).join(' · ')}</strong>}
-      {subs.length > 0 && <span className="bld__lib-subs">{(cats.length ? ' · ' : '') + subs.join(' · ')}</span>}
-    </span>
-  );
-}
-
-function ExerciseThumb({ image, videoUrl, className = 'bld__thumb' }) {
-  const [imgError, setImgError] = useState(false);
-  const src = (!imgError && image) ? image : (!imgError ? getYouTubeThumbnail(videoUrl) : null);
-
-  if (!src) {
-    return (
-      <span className={`${className} bld__thumb--empty`} aria-hidden="true">
-        <Dumbbell size={16} strokeWidth={1.75} />
-      </span>
-    );
-  }
-  return <img src={src} alt="" className={className} loading="lazy" onError={() => setImgError(true)} />;
-}
 
 // Las rutinas antiguas guardaban por separado el tempo y las notas del
 // entrenador. Ahora hay un único texto de instrucciones, que es lo que lee el
@@ -406,11 +359,6 @@ export default function WorkoutBuilderView({
   const [libraryState, setLibraryState] = useState('loading'); // loading | ready | error
 
   // Filtros de la biblioteca (columna izquierda)
-  const [search, setSearch] = useState('');
-  const [kindFilter, setKindFilter] = useState('all');
-  const [catFilter, setCatFilter] = useState('all');
-  const [subcatFilter, setSubcatFilter] = useState('all');
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   // Ancho del panel de ejercicios: ajustable con el tirador y recordado.
   const gridRef = useRef(null);
@@ -964,35 +912,6 @@ export default function WorkoutBuilderView({
   }
 
   // --- Biblioteca ---
-  const { isFavorite } = useExerciseFavorites(exercises);
-  const filteredLibrary = useMemo(() => {
-    let result = exercises;
-    if (onlyFavorites) {
-      result = result.filter(ex => isFavorite(ex.id));
-    }
-    if (kindFilter !== 'all') {
-      result = result.filter(ex => matchesKindFilter(ex, kindFilter));
-    }
-    if (catFilter !== 'all') {
-      result = result.filter(ex => getExerciseCategoryIds(ex).includes(String(catFilter)));
-    }
-    if (subcatFilter !== 'all') {
-      result = result.filter(ex => getExerciseSubcategoryIds(ex).includes(String(subcatFilter)));
-    }
-    if (search.trim()) {
-      const query = stripAccents(search);
-      result = result.filter(ex => stripAccents(ex.name).includes(query));
-    }
-    return [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
-  }, [exercises, kindFilter, catFilter, subcatFilter, search, onlyFavorites, isFavorite]);
-
-  // Opciones de los desplegables de Categoría y Subcategoría (con una
-  // categoría elegida, solo sus subcategorías; si no, todas agrupadas).
-  const filterOptions = useMemo(
-    () => buildCategoryFilterOptions(categories, subcategories, catFilter === 'all' ? null : catFilter),
-    [categories, subcategories, catFilter]
-  );
-
   const exerciseById = useMemo(() => new Map(exercises.map(e => [String(e.id), e])), [exercises]);
   // Para el title de cada barra de la franja por zonas.
   const withNames = (block) => ({
@@ -1034,105 +953,23 @@ export default function WorkoutBuilderView({
       >
       <div className="bld__grid" ref={gridRef} style={{ '--lib-w': `${libWidth}px` }}>
         {/* ══ IZQUIERDA: EJERCICIOS ══ */}
-        <aside className="bld__lib" aria-labelledby="bld-lib-title">
-          <div className="bld__lib-head">
-            <h2 id="bld-lib-title" className="bld__lib-title">Ejercicios</h2>
-            <div className="bld__lib-actions">
-              <button type="button" className="bld__mini-btn" onClick={() => setShowCatalogModal(true)} title="Categorías de ejercicios" aria-label="Gestionar categorías de ejercicios">
-                <Tags size={15} strokeWidth={2} aria-hidden="true" />
-              </button>
-              <button type="button" className="bld__mini-btn bld__mini-btn--primary" onClick={() => setShowFormModal(true)}>
-                <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
-                Crear
-              </button>
-            </div>
-          </div>
-
-          <div className="bld__lib-search">
-            <Search size={15} strokeWidth={2} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Buscar por nombre…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              aria-label="Buscar ejercicio por nombre"
-            />
-          </div>
-
-          <SegmentedControl
-            size="sm"
-            className="bld__lib-kind"
-            ariaLabel="Tipo de ejercicio"
-            options={KIND_FILTER_OPTIONS}
-            value={kindFilter}
-            onChange={setKindFilter}
-          />
-
-          <div className="bld__lib-filters">
-            <FilterSelect
-              size="sm"
-              placeholder="Categoría"
-              ariaLabel="Filtrar por categoría"
-              searchPlaceholder="Buscar categoría…"
-              value={catFilter === 'all' ? null : catFilter}
-              options={filterOptions.categoryOptions}
-              onChange={v => { setCatFilter(v == null ? 'all' : String(v)); setSubcatFilter('all'); }}
-            />
-            <FilterSelect
-              size="sm"
-              placeholder="Subcategoría"
-              ariaLabel="Filtrar por subcategoría"
-              searchPlaceholder="Buscar subcategoría…"
-              value={subcatFilter === 'all' ? null : subcatFilter}
-              options={filterOptions.subcategoryFilter.options}
-              groups={filterOptions.subcategoryFilter.groups}
-              onChange={v => setSubcatFilter(v == null ? 'all' : String(v))}
-              disabled={filterOptions.subcategoryFilter.options.length === 0}
-            />
-            <button
-              type="button"
-              className={`bld__lib-fav ${onlyFavorites ? 'bld__lib-fav--on' : ''}`}
-              onClick={() => setOnlyFavorites(v => !v)}
-              aria-pressed={onlyFavorites}
-              aria-label="Solo favoritos"
-              title="Mostrar solo tus ejercicios favoritos"
-            >
-              <Star size={15} strokeWidth={2.25} fill={onlyFavorites ? 'currentColor' : 'none'} aria-hidden="true" />
-            </button>
-          </div>
-
-          <ul className="bld__lib-list" aria-label="Ejercicios disponibles">
-            {libraryState === 'loading' && <li className="bld__lib-state">Cargando ejercicios…</li>}
-            {libraryState === 'error' && (
-              <li className="bld__lib-state bld__lib-state--error">
-                No se pudieron cargar los ejercicios.
-                <button type="button" className="bld__mini-btn" onClick={loadLibraryData}>Reintentar</button>
-              </li>
-            )}
-            {libraryState === 'ready' && filteredLibrary.length === 0 && (
-              <li className="bld__lib-state">{exercises.length === 0 ? 'Aún no hay ejercicios: crea el primero.' : onlyFavorites && !exercises.some(ex => isFavorite(ex.id)) ? 'Aún no tienes favoritos: márcalos con la estrella en Ejercicios.' : 'Ningún ejercicio coincide con el filtro.'}</li>
-            )}
-            {libraryState === 'ready' && filteredLibrary.map(ex => (
-              <LibraryDraggable key={ex.id} id={`lib:${ex.id}`} data={{ type: 'library', exerciseId: ex.id }}>
-                {({ setNodeRef, listeners, isDragging }) => (
-                  <li ref={setNodeRef} {...listeners} className={`bld__lib-card ${isDragging ? 'bld__lib-card--dragging' : ''}`}>
-                    <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} className="bld__thumb bld__thumb--lib" />
-                    <button type="button" className="bld__lib-info" onClick={() => setPreviewEx(ex)} title="Ver el ejercicio">
-                      <span className="bld__lib-name">
-                        {isFavorite(ex.id) && <Star className="bld__lib-star" size={12} strokeWidth={2.25} fill="currentColor" aria-label="Favorito" />}
-                        {ex.name}
-                      </span>
-                      <LibCategoryLine ex={ex} categories={categories} subcategories={subcategories} />
-                    </button>
-                    <button type="button" className="bld__add" onClick={() => anadirEjercicio(ex)} aria-label={`Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`} title="Añadir al bloque seleccionado">
-                      <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-                    </button>
-                  </li>
-                )}
-              </LibraryDraggable>
-            ))}
-          </ul>
-        </aside>
+        <ExercisePanel
+          exercises={exercises}
+          categories={categories}
+          subcategories={subcategories}
+          state={libraryState}
+          onReload={loadLibraryData}
+          onAdd={anadirEjercicio}
+          onPreview={setPreviewEx}
+          onCreate={() => setShowFormModal(true)}
+          onManageCategories={() => setShowCatalogModal(true)}
+          addLabel={ex => `Añadir ${ex.name}${activeBlock ? ` a ${activeBlock.name}` : ''}`}
+          wrapCard={(ex, render) => (
+            <LibraryDraggable key={ex.id} id={`lib:${ex.id}`} data={{ type: 'library', exerciseId: ex.id }}>
+              {render}
+            </LibraryDraggable>
+          )}
+        />
 
         <PanelResizer
           value={libWidth}
@@ -1502,38 +1339,7 @@ export default function WorkoutBuilderView({
       </DndContext>
 
       {/* Vista del ejercicio: si tiene vídeo de YouTube se reproduce aquí. */}
-      {previewEx && (
-        <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-label={previewEx.name} {...overlayCloseProps(() => setPreviewEx(null))}>
-          <div className="el__modal" style={{ maxWidth: '720px' }} onClick={e => e.stopPropagation()}>
-            <div className="el__modal-header">
-              <h2 className="el__modal-title">{previewEx.name}</h2>
-              <button className="el__modal-close" onClick={() => setPreviewEx(null)} aria-label="Cerrar">✕</button>
-            </div>
-            <div className="el__modal-body" style={{ padding: '0 24px 24px', fontSize: '0.8125rem', color: 'var(--gray-600)', lineHeight: '1.5' }}>
-              {getYouTubeEmbedUrl(previewEx.videoUrl) ? (
-                <div className={`el__video-aspect wb__preview-video ${isYouTubeShorts(previewEx.videoUrl) ? 'el__video-aspect--vertical' : ''}`}>
-                  <iframe
-                    src={`${getYouTubeEmbedUrl(previewEx.videoUrl)}&autoplay=1`}
-                    title={`Vídeo de ${previewEx.name}`}
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              ) : previewEx.image && (
-                <img src={previewEx.image} alt={previewEx.name} className="wb__preview-img" />
-              )}
-              <p><strong>Descripción:</strong> {previewEx.description || 'Sin descripción.'}</p>
-              {previewEx.technicalInstructions && <p style={{ marginTop: '8px' }}><strong>Instrucciones técnicas:</strong> {previewEx.technicalInstructions}</p>}
-              {previewEx.videoUrl && !getYouTubeEmbedUrl(previewEx.videoUrl) && (
-                <p style={{ marginTop: '8px' }}>
-                  <a href={previewEx.videoUrl} target="_blank" rel="noopener noreferrer">Ver vídeo</a>
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {previewEx && <ExercisePreviewModal exercise={previewEx} onClose={() => setPreviewEx(null)} />}
 
       {showFormModal && (
         <ExerciseFormModal

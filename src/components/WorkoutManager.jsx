@@ -18,6 +18,7 @@ import './WorkoutManager.css';
 import './WorkoutList.css';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
 import FilterSelect from './ui/FilterSelect';
+import { buildFolderSections } from '../utils/folderSections';
 import { SessionKindTag } from './ui/SessionKind';
 import { SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 
@@ -197,68 +198,11 @@ export default function WorkoutManager() {
     return true;
   };
 
-  // Secciones del panel de grupos: Todos · un desplegable por grupo (con sus
-  // subgrupos) · subgrupos sueltos · Clientes (desplegable) · Sin etiquetar.
-  const folderSections = useMemo(() => {
-    const countFor = (id) => workouts.filter(w => workoutTaggedWith(w, id, subgroups)).length;
-    const secs = [{ key: 'all', label: 'Todos', count: workouts.length }];
-    // Un grupo sin subgrupos es una opción normal, sin desplegable vacío.
-    const groupSection = (g) => {
-      const children = subgroups
-        .filter(sg => String(sg.categoryId) === String(g.id))
-        .map(sg => ({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }));
-      return children.length > 0
-        ? { id: `g-${g.id}`, key: `g:${g.id}`, label: g.name, count: countFor(g.id), children }
-        : { key: `g:${g.id}`, label: g.name, count: countFor(g.id) };
-    };
-
-    // Solo los clientes que tienen algún entrenamiento etiquetado
-    const nameOf = (id) => {
-      const c = clients.find(cl => String(cl.id) === String(id));
-      return c ? `${c.firstName} ${c.lastName}` : null;
-    };
-    const taggedClientIds = [...new Set(workouts.flatMap(w => getTagIds(w).clientIds))]
-      .filter(id => nameOf(id))
-      .sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'es'));
-    const clientItems = taggedClientIds.map(id => ({
-      key: `c:${id}`,
-      label: nameOf(id),
-      count: workouts.filter(w => getTagIds(w).clientIds.includes(id)).length
-    }));
-
-    // Si existe un grupo que se llama "Clientes", el desplegable de
-    // deportistas se funde con él para que no salgan dos "Clientes".
-    const isClientesName = (n) => stripAccents(String(n || '').trim()) === 'clientes';
-    const clientesGroup = groups.find(g => isClientesName(g.name));
-
-    groups.forEach(g => {
-      if (g === clientesGroup) return;
-      secs.push(groupSection(g));
-    });
-    const groupIdSet = new Set(groups.map(g => String(g.id)));
-    subgroups
-      .filter(sg => !groupIdSet.has(String(sg.categoryId)))
-      .forEach(sg => secs.push({ key: `g:${sg.id}`, label: sg.name, count: countFor(sg.id) }));
-
-    if (clientesGroup) {
-      const base = groupSection(clientesGroup);
-      const children = [...(base.children || []), ...clientItems];
-      secs.push(children.length > 0
-        ? { ...base, id: `g-${clientesGroup.id}`, children }
-        : base);
-    } else if (clientItems.length > 0) {
-      secs.push({ id: 'clients', label: 'Clientes', children: clientItems });
-    }
-    secs.push({
-      key: 'none',
-      label: 'Sin etiquetar',
-      count: workouts.filter(w => {
-        const t = getTagIds(w);
-        return t.groupIds.length === 0 && t.subgroupIds.length === 0 && t.clientIds.length === 0;
-      }).length
-    });
-    return secs;
-  }, [workouts, groups, subgroups, clients]);
+  // Secciones del panel de grupos (ver utils/folderSections.js)
+  const folderSections = useMemo(
+    () => buildFolderSections(workouts, groups, subgroups, clients),
+    [workouts, groups, subgroups, clients]
+  );
 
   const folderLabel = (() => {
     if (folder === 'all') return 'Todas las sesiones';

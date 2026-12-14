@@ -1,0 +1,80 @@
+/* Editor de ciclos: se apoya en builder/Builder.css (.bld__*). */
+.cyb__meta {
+  padding: 8px 10px 10px;
+  display: grid;
+  grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr) 90px 150px;
+  gap: 6px 12px;
+  align-items: end;
+}
+.cyb__desc, .cyb__meta > .tsel { grid-column: 1 / -1; }
+.cyb__num input { font-variant-numeric: tabular-nums; }
+.cyb__track {
+  grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.8125rem; font-weight: 500; color: var(--gray-700); cursor: pointer; width: fit-content;
+}
+.cyb__track input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+.cyb__bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cyb__bar .cyb__client { min-width: 240px; }
+
+/* Generador de reglas: una sola fila de controles de 32 px */
+.cyr { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 8px 10px; }
+.cyr__title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 600; color: var(--gray-800); margin-right: 4px; }
+.cyr .cyr__type { width: 190px; }
+.cyr .cyr__target { width: 190px; }
+.cyr .fsel__trigger { height: 32px; min-height: 32px; }
+.cyr__num { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--gray-600); }
+.cyr__num input {
+  width: 64px; height: 32px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+  font: inherit; font-size: 0.875rem; background: var(--white); color: var(--gray-900); font-variant-numeric: tabular-nums;
+}
+.cyr__weeks { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.cyr__week {
+  height: 32px; min-width: 38px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+  background: var(--white); color: var(--gray-700); font: inherit; font-size: 0.8125rem; cursor: pointer;
+}
+.cyr__week--on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.cyr__btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); color: var(--gray-700);
+  font: inherit; font-size: 0.8125rem; font-weight: 500; cursor: pointer;
+}
+.cyr__btn:hover:not(:disabled) { background: var(--gray-50); border-color: var(--gray-300); }
+.cyr__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.cyr__btn--primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+.cyr__btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Aviso de ciclo ya asignado */
+.cym__overlay {
+  position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(17, 24, 39, 0.45);
+}
+.cym {
+  width: min(520px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column;
+  background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+}
+.cym__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 6px; }
+.cym__title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--gray-900); }
+.cym__close { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--gray-500); cursor: pointer; }
+.cym__close:hover { background: var(--gray-100); }
+.cym__body { padding: 4px 16px 8px; overflow-y: auto; font-size: 0.875rem; color: var(--gray-700); line-height: 1.45; }
+.cym__body p { margin: 0 0 8px; }
+.cym__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--gray-100); border-radius: var(--radius-sm); }
+.cym__list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 56px; gap: 8px; align-items: center; min-height: 36px; padding: 4px 10px; border-bottom: 1px solid var(--gray-100); font-size: 0.8125rem; }
+.cym__list li:last-child { border-bottom: 0; }
+.cym__who { font-weight: 600; color: var(--gray-900); overflow-wrap: anywhere; }
+.cym__muted { color: var(--gray-500); font-variant-numeric: tabular-nums; }
+.cym__foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 14px; justify-content: flex-end; }
+.cym__btn {
+  height: 36px; padding: 0 14px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white);
+  color: var(--gray-700); font: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer;
+}
+.cym__btn:hover:not(:disabled) { background: var(--gray-50); }
+.cym__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.cym__btn--primary:hover:not(:disabled) { background: var(--accent-dark); }
+.cym__btn:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 1000px) {
+  .cyb__meta { grid-template-columns: 1fr 1fr; }
+  .cyb__name, .cyb__objective { grid-column: 1 / -1; }
+}

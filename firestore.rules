@@ -288,6 +288,19 @@ service cloud.firestore {
       allow create, update, delete: if isCoach();
     }
 
+    // ── Ciclos (Entrenamientos › Ciclos) ──
+    // Plantillas reutilizables (ejercicios × apariciones). Solo las gestionan
+    // entrenador u owner de la organización; el deportista no las lee: ve el
+    // contenido concreto en la copia (plannedSnapshot) de su sesión asignada.
+    match /cycles/{cycleId} {
+      allow read: if isCoach() && belongsToOrganization(resource.data.orgId);
+      allow create: if isCoach() && belongsToOrganization(request.resource.data.orgId);
+      allow update: if isCoach()
+        && belongsToOrganization(resource.data.orgId)
+        && request.resource.data.orgId == resource.data.orgId;
+      allow delete: if isCoach() && belongsToOrganization(resource.data.orgId);
+    }
+
     match /exercises/{exerciseId} {
       allow read: if isAuthenticated();
       allow create, update, delete: if isCoach();
