@@ -163,6 +163,12 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   para abrir las sesiones antiguas. Cada bloque
   guarda `type` y `description`, que se copian al `plannedSnapshot` de la
   asignación (portal y PDF los leen de ahí).
+- Ciclos (fase 9): colección `cycles` (`utils/cycles.js`, editor en `CycleBuilderView`)
+  y Marcas 1RM en `client_marks` (`utils/marks.js`). El bloque "Ciclo" de una
+  sesión (`type: 'cycle'`, `cycleId`) se convierte al asignar en ejercicios
+  concretos de la aparición que toca a cada cliente (`cycleRef` en el bloque y
+  `cycleIds` en la asignación); `storage.buildCycleSnapshotBlock`. El modal de
+  asignar enseña la aparición de cada cliente y deja corregirla.
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
 - Iconos: `lucide-react` (de línea), no emojis.

@@ -21,7 +21,9 @@ function formatObjetivo(ex, layout) {
   const reps = (ex.plannedReps ?? '').toString().trim();
   const repsPart = /^\d+$/.test(reps) ? `${reps} reps` : (reps || '—');
   const hasLoad = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '';
-  const base = hasLoad ? `${repsPart} @ ${ex.loadValue} kg` : repsPart;
+  const pct = !hasLoad && ex.loadPercent ? `${String(ex.loadPercent).replace('.', ',')} % 1RM` : '';
+  const sets = ex.fromCycle && Number(ex.plannedSets) > 0 ? `${ex.plannedSets} × ` : '';
+  const base = `${sets}${repsPart}${hasLoad ? ` @ ${ex.loadValue} kg` : (pct ? ` @ ${pct}` : '')}`;
   const intensity = formatIntensity(ex);
   return intensity ? `${base} · ${intensity}` : base;
 }

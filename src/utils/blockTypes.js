@@ -1,3 +1,5 @@
+import { occurrenceText, occurrenceLabel } from './cycles.js';
+
 /* Tipos de bloque del constructor de sesiones.
    Para añadir uno nuevo basta con
    añadirlo a esta lista: el menú "+ Añadir bloque debajo", la etiqueta de
@@ -17,6 +19,10 @@
    - layout: cómo se edita y se dibuja el bloque. 'continuous', 'intervals'
      y 'mixed' son los de cardio (ver utils/cardioZones.js); sin layout, el
      bloque de siempre (ejercicios con reps, carga y descanso).
+   - cycle (fase 9): el bloque "Ciclo" no lleva ejercicios propios: guarda
+     `cycleId` y, al asignar la sesión, el contenido concreto de la
+     aparición que le toca al deportista (`cycleRef`: ciclo, aparición,
+     semana y sesión). Su "serie" es el texto "Semana 2 · sesión A".
    - roundsWord: cómo se llaman sus repeticiones ("series"; en el mixto,
      "rondas", como en Hyrox). */
 export const BLOCK_TYPES = [
@@ -55,6 +61,19 @@ export const BLOCK_TYPES = [
     roundsLabel: 'Series',
     family: 'strength',
     tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA', bar: '#F97316' },
+  },
+  // ── Ciclo (fase 9) ──
+  {
+    id: 'cycle',
+    label: 'Ciclo',
+    description: 'Ejercicios de un ciclo, según la aparición',
+    defaultName: 'Ciclo',
+    nameBase: 'Ciclo',
+    numbering: 'ciclo',
+    defaultRounds: 1,
+    roundsLabel: 'Series',
+    family: 'strength',
+    tone: { fg: '#075985', bg: '#F0F9FF', border: '#BAE6FD', bar: '#0EA5E9' },
   },
   // ── Cardio (fase 8) ──
   {
@@ -139,6 +158,12 @@ export function formatIntensity(ex) {
 export function roundsText(block) {
   const n = Number(block?.rounds) || 1;
   const type = getBlockType(block?.type);
+  // Bloque de ciclo: "Semana 2 · sesión A" (o, en la plantilla, la aparición de ejemplo).
+  if (type.id === 'cycle') {
+    const r = block?.cycleRef;
+    if (r?.week) return occurrenceText(r.week, r.session);
+    return `Aparición de ejemplo: ${occurrenceLabel(1, 0)}`;
+  }
   if (type.layout === 'mixed') {
     const f = block?.mixed?.format;
     const min = Number(block?.mixed?.durationMin) || 0;

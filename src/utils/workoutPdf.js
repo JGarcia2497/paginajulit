@@ -55,7 +55,9 @@ function formatReps(ex) {
   const reps = (ex.plannedReps ?? '').toString().trim();
   const repsPart = /^\d+$/.test(reps) ? `${reps} reps` : (reps || '—');
   const hasLoad = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '';
-  return hasLoad ? `${repsPart} @ ${ex.loadValue} kg` : repsPart;
+  const pct = !hasLoad && ex.loadPercent ? `${String(ex.loadPercent).replace('.', ',')} % 1RM` : '';
+  const sets = ex.fromCycle && Number(ex.plannedSets) > 0 ? `${ex.plannedSets} × ` : '';
+  return hasLoad ? `${sets}${repsPart} @ ${ex.loadValue} kg` : (pct ? `${sets}${repsPart} @ ${pct}` : `${sets}${repsPart}`);
 }
 
 function formatRest(ex) {

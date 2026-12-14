@@ -760,3 +760,9 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 /* Tarjeta de la biblioteca sin arrastre (editor de ciclos). */
 .bld__lib-card--static { cursor: default; }
 .bld__lib-card--static:active { cursor: default; }
+
+/* Bloque "Ciclo" (fase 9): nombre del ciclo y, debajo en gris, la aparición de ejemplo */
+.bld__cycle-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
+.bld__cycle-name { font-size: 0.9375rem; font-weight: 600; color: var(--gray-800); overflow-wrap: anywhere; }
+.bld__cycle-example { font-size: 0.8125rem; color: var(--gray-500); }
+.bld__cycle-select { flex: 0 0 220px; max-width: 100%; }

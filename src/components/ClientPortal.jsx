@@ -233,7 +233,7 @@ function cardioEntryText(ex, layout) {
     return [...parts, cadenceText(ex)].filter(Boolean).join(' · ');
   }
   const reps = (ex.plannedReps ?? '').toString().trim();
-  const load = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '' ? ` @ ${ex.loadValue} kg` : '';
+  const load = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '' ? ` @ ${ex.loadValue} kg` : (ex.loadPercent ? ` @ ${String(ex.loadPercent).replace('.', ',')} % 1RM` : '');
   return [reps ? `${/^\d+$/.test(reps) ? `${reps} reps` : reps}${load}` : '', formatIntensity(ex)].filter(Boolean).join(' · ');
 }
 

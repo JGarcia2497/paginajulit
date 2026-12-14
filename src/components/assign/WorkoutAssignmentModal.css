@@ -49,6 +49,7 @@
   min-height: 0;
   overflow-y: auto;
   display: grid;
+  grid-auto-rows: min-content;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
   padding: 16px 20px;
@@ -445,4 +446,47 @@
   .wa__foot .el__btn--primary {
     flex: 2;
   }
+}
+
+/* Fase 9: aparición del ciclo de cada cliente (misma altura de fila y letra que los bloques de arriba) */
+.wa__cycles {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wa__cycles-state { margin: 0; font-size: 0.8125rem; color: var(--gray-500); }
+.wa__cyc-table { display: flex; flex-direction: column; gap: 4px; }
+.wa__cyc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px 190px;
+  gap: 12px;
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 12px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+.wa__cyc-row--head {
+  min-height: 28px;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+.wa__cyc-client { display: flex; flex-direction: column; font-weight: 600; color: var(--gray-800); overflow-wrap: anywhere; }
+.wa__cyc-sub { font-size: 0.75rem; font-weight: 400; color: var(--gray-500); }
+.wa__cyc-occ { display: flex; align-items: center; gap: 8px; }
+.wa__cyc-occ .wa__weeks { height: 32px; }
+.wa__cyc-label { font-size: 0.8125rem; color: var(--gray-700); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wa__cyc-kg { font-size: 0.8125rem; color: var(--gray-700); font-variant-numeric: tabular-nums; }
+.wa__cyc-kg--warn { color: var(--orange); }
+
+@media (max-width: 768px) {
+  .wa__cyc-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 12px; }
+  .wa__cyc-row--head { display: none; }
+  .wa__cyc-kg { grid-column: 1 / -1; }
 }

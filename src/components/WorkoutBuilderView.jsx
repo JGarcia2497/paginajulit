@@ -22,6 +22,8 @@ import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTION
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useStoredState } from '../hooks/useStoredState';
 import PanelResizer from './builder/PanelResizer';
+import FilterSelect from './ui/FilterSelect';
+import { occurrenceLabel } from '../utils/cycles';
 import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
 import ExercisePreviewModal from './builder/ExercisePreviewModal';
 import SegmentedControl from './ui/SegmentedControl';
@@ -112,7 +114,9 @@ function normalizarBloque(b) {
     description: b.description || '',
     order: b.order || 1,
     rounds: Number(b.rounds) || 1,
-    exercises: (b.exercises || []).map(normalizarEjercicio),
+    exercises: b.type === 'cycle' ? [] : (b.exercises || []).map(normalizarEjercicio),
+    // Bloque de ciclo (fase 9): el ciclo elegido. El contenido sale del ciclo al asignar.
+    ...(b.type === 'cycle' ? { cycleId: b.cycleId || null, cycleName: b.cycleName || '' } : {}),
     // Estructura de los bloques de cardio (solo en su tipo)
     ...(b.type === 'intervals' ? { intervals: normalizeIntervals(b.intervals) } : {}),
     ...(b.type === 'cardio_continuous' ? { continuous: continuousConMigracion(b) } : {}),
@@ -130,6 +134,7 @@ function bloqueNuevo(type, blocks = []) {
     order: 1,
     rounds: type.defaultRounds,
     exercises: [],
+    ...(type.id === 'cycle' ? { cycleId: null, cycleName: '' } : {}),
     ...(type.id === 'intervals' ? { intervals: { ...DEFAULT_INTERVALS } } : {}),
     ...(type.id === 'cardio_continuous' ? { continuous: { ...normalizeContinuous(null), workIntensityType: 'zone' } } : {}),
     ...(type.id === 'mixed' ? { mixed: { ...DEFAULT_MIXED } } : {})
@@ -413,10 +418,13 @@ export default function WorkoutBuilderView({
   // Grupos y clientes para las etiquetas
   const [groupCatalog, setGroupCatalog] = useState({ groups: [], subgroups: [] });
   const [tagClients, setTagClients] = useState([]);
+  // Ciclos disponibles para el bloque "Ciclo" (fase 9)
+  const [cycleList, setCycleList] = useState([]);
 
   useEffect(() => {
     loadGroupCatalog().then(setGroupCatalog).catch(err => console.error('Error cargando grupos', err));
     storage.getClients().then(setTagClients).catch(err => console.error('Error cargando clientes', err));
+    storage.getCycles().then(list => setCycleList(list)).catch(err => console.error('Error cargando ciclos', err));
   }, []);
 
   async function loadLibraryData() {
@@ -516,6 +524,17 @@ export default function WorkoutBuilderView({
     }));
   };
 
+  // Bloque de ciclo: al elegir el ciclo, el bloque toma su nombre.
+  const handleChooseCycle = (blockId, cycleId) => {
+    const c = cycleList.find(x => String(x.id) === String(cycleId));
+    if (!c) return;
+    setFormError('');
+    setWorkoutForm(prev => ({
+      ...prev,
+      blocks: prev.blocks.map(b => (b.id === blockId ? { ...b, cycleId: c.id, cycleName: c.name, name: c.name } : b))
+    }));
+  };
+
   const handleUpdateBlockField = (blockId, field, value) => {
     setWorkoutForm(prev => ({
       ...prev,
@@ -573,6 +592,10 @@ export default function WorkoutBuilderView({
     const destino = blockId || activeBlockId || workoutForm.blocks[workoutForm.blocks.length - 1]?.id;
     if (!destino) {
       setFormError('Añade un bloque antes de meter ejercicios.');
+      return;
+    }
+    if (getBlockType(workoutForm.blocks.find(b => b.id === destino)?.type).id === 'cycle') {
+      setFormError('Un bloque de ciclo no lleva ejercicios sueltos: su contenido sale del ciclo. Añade otro bloque para los ejercicios.');
       return;
     }
     if (bloqueSoloCardio(workoutForm.blocks.find(b => b.id === destino)) && !isCardioExercise(exercise)) {
@@ -636,6 +659,7 @@ export default function WorkoutBuilderView({
     if (!movingId) return;
     // Un ejercicio que no es de cardio no entra en Cardio continuo ni Intervalos.
     const destBlock = workoutForm.blocks.find(b => b.id === targetBlockId);
+    if (getBlockType(destBlock?.type).id === 'cycle') return;
     const fromBlock = findBlockOf(workoutForm.blocks, movingId);
     const movingIsCardio = data.type === 'library'
       ? isCardioExercise(exerciseById.get(String(data.exerciseId)))
@@ -811,6 +835,10 @@ export default function WorkoutBuilderView({
       return;
     }
     for (const b of workoutForm.blocks) {
+      if (getBlockType(b.type).id === 'cycle') {
+        if (!b.cycleId) { setFormError(`Elige el ciclo del bloque "${b.name}".`); return; }
+        continue;
+      }
       if (b.exercises.length === 0) {
         setFormError(`El bloque "${b.name}" debe contener al menos un ejercicio.`);
         return;
@@ -875,6 +903,14 @@ export default function WorkoutBuilderView({
             return clean;
           })
         };
+        // Bloque de ciclo: sin ejercicios propios; el nombre es el del ciclo.
+        if (getBlockType(b.type).id === 'cycle') {
+          const c = cycleList.find(x => String(x.id) === String(b.cycleId));
+          out.exercises = [];
+          out.rounds = 1;
+          out.cycleName = c?.name || b.cycleName || '';
+          out.name = out.cycleName || out.name;
+        }
         // La estructura de cardio solo se guarda en su tipo de bloque.
         if (layout !== 'intervals') delete out.intervals;
         if (layout !== 'mixed') delete out.mixed;
@@ -1078,6 +1114,13 @@ export default function WorkoutBuilderView({
                       <GripVertical size={16} strokeWidth={2} />
                     </span>
                     <span className="block-bar" aria-hidden="true" />
+                    {type.id === 'cycle' ? (
+                      // Bloque de ciclo: el nombre es el del ciclo, con la aparición de ejemplo debajo.
+                      <div className="bld__cycle-title">
+                        <span className="bld__cycle-name">{cycleList.find(c => String(c.id) === String(block.cycleId))?.name || block.cycleName || 'Elige un ciclo'}</span>
+                        <span className="bld__cycle-example">Aparición de ejemplo: {occurrenceLabel(1, 0)}</span>
+                      </div>
+                    ) : (
                     <input
                       type="text"
                       className="bld__block-name"
@@ -1086,6 +1129,7 @@ export default function WorkoutBuilderView({
                       placeholder="Nombre del bloque"
                       aria-label="Nombre del bloque"
                     />
+                    )}
                     {/* Descripción del bloque: una línea (recortada) en la misma
                         cabecera; al escribir en ella se despliega entera. */}
                     <textarea
@@ -1096,8 +1140,22 @@ export default function WorkoutBuilderView({
                       placeholder="Descripción (opcional): la ve el deportista y sale en el PDF"
                       aria-label="Descripción del bloque"
                     />
+                    {type.id === 'cycle' && (
+                      <FilterSelect
+                        size="sm"
+                        className="bld__cycle-select"
+                        placeholder="Elige un ciclo"
+                        ariaLabel={`Ciclo del bloque ${block.name || bIdx + 1}`}
+                        searchPlaceholder="Buscar ciclo…"
+                        clearable={false}
+                        value={block.cycleId ? String(block.cycleId) : null}
+                        options={cycleList.map(c => ({ value: String(c.id), label: c.name || 'Sin nombre' }))}
+                        onChange={v => handleChooseCycle(block.id, v)}
+                      />
+                    )}
                     {/* El tipo no se enseña como etiqueta: el color del nombre
                         lo indica. Aquí se puede cambiar si hace falta. */}
+                    {type.id !== 'cycle' && (
                     <select
                       className="bld__type-select"
                       value={type.id}
@@ -1106,9 +1164,10 @@ export default function WorkoutBuilderView({
                       title="Tipo de bloque"
                     >
                       {/* Los bloques libres antiguos conservan su tipo, que no se ofrece en bloques nuevos */}
-                      {[...BLOCK_TYPES, ...(type.id === 'free' ? [type] : [])].map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                      {[...BLOCK_TYPES.filter(t => t.id !== 'cycle'), ...(type.id === 'free' ? [type] : [])].map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
-                    {(type.layout !== 'mixed' || mixedUsesRounds(block.mixed)) && (
+                    )}
+                    {type.id !== 'cycle' && (type.layout !== 'mixed' || mixedUsesRounds(block.mixed)) && (
                     <label className="bld__rounds">
                       <span>{type.roundsLabel}</span>
                       <input
@@ -1143,6 +1202,7 @@ export default function WorkoutBuilderView({
                     </>
                   )}
 
+                  {type.id !== 'cycle' && (
                   <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
                   <DropList id={`list:${block.id}`} data={{ type: 'container', blockId: block.id }}>
                   {({ setNodeRef: setListRef, isOver }) => (
@@ -1313,6 +1373,7 @@ export default function WorkoutBuilderView({
                   )}
                   </DropList>
                   </SortableContext>
+                  )}
                   {(type.layout === 'continuous' || type.layout === 'intervals') && (
                     <ZoneStrip className="bld__zstrip bld__zstrip--after" segments={blockZoneSegments(withNames(block))} />
                   )}

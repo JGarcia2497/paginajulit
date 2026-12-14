@@ -103,6 +103,18 @@ export const FREE_SESSION_ACTIVITY_TYPES = [
   { id: 'otro', label: 'Otra actividad' }
 ];
 
+// Memoria corta (segundos) de lecturas que se repiten al asignar muchas
+// sesiones de golpe (Marcas de un cliente, ciclos): una asignación por
+// cliente × día lanzaría las mismas consultas decenas de veces.
+const memoCache = new Map();
+function memo(key, ttlMs, fn) {
+  const hit = memoCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.promise;
+  const promise = fn().catch(err => { memoCache.delete(key); throw err; });
+  memoCache.set(key, { at: Date.now(), promise });
+  return promise;
+}
+
 // Helper para generar IDs únicos locales con fallback
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -616,7 +628,10 @@ export const storage = {
       throw new Error("Integridad: Toda asignación debe tener un workoutId válido.");
     }
 
-    let saved = { ...assign, orgId };
+    // cycleOccurrences ({ [id de bloque de ciclo]: nº de aparición, desde 0 })
+    // lo manda la ventana de asignar; no se guarda en la asignación.
+    const { cycleOccurrences, ...assignData } = assign;
+    let saved = { ...assignData, orgId };
 
     // Capturar snapshot profundo de ejercicios si no existe (al crear o editar)
     if (!saved.plannedSnapshot) {
@@ -634,7 +649,11 @@ export const storage = {
           // Bloque: tipo, nombre, descripción y series. Firestore rechaza
           // undefined, así que los campos que falten en plantillas antiguas
           // se guardan vacíos y los retirados no se copian.
-          blocks: (template.blocks || []).map(b => ({
+          blocks: await Promise.all((template.blocks || []).map(async b => (b.type === 'cycle'
+            // Bloque de ciclo (fase 9): se guarda el contenido concreto de la
+            // aparición que le toca a este deportista.
+            ? await storage.buildCycleSnapshotBlock(b, saved, exercises, cycleOccurrences?.[b.id])
+            : {
             id: b.id,
             type: b.type || 'free',
             name: b.name,
@@ -652,8 +671,10 @@ export const storage = {
                 exerciseName: exName
               };
             })
-          }))
+          }))),
         };
+        const cycleIds = [...new Set(saved.plannedSnapshot.blocks.map(b => b.cycleRef?.cycleId).filter(Boolean))];
+        if (cycleIds.length > 0) saved.cycleIds = cycleIds;
       }
     }
 
@@ -670,6 +691,38 @@ export const storage = {
     }
 
     return saved;
+  },
+
+  // Bloque de ciclo ya resuelto para un deportista: los ejercicios de la
+  // aparición `occurrence` (0 = la primera; si no se indica, las veces que ya
+  // tiene asignado el ciclo) con los kg calculados con su 1RM.
+  buildCycleSnapshotBlock: async (b, assign, exercises, occurrence) => {
+    const common = { id: b.id, type: 'cycle', name: b.cycleName || b.name, description: b.description || '', order: b.order, rounds: 0 };
+    const cycleRaw = b.cycleId ? await memo(`cycle:${b.cycleId}`, 15000, () => firestoreService.getDocument('cycles', String(b.cycleId))) : null;
+    if (!cycleRaw) {
+      return { ...common, exercises: [], cycleRef: { cycleId: String(b.cycleId || ''), cycleName: common.name, occurrence: Number(occurrence) || 0, missing: true } };
+    }
+    const cycle = normalizeCycle(cycleRaw);
+    const clientId = assign.clientId ? String(assign.clientId) : null;
+    const markMap = clientId ? await memo(`marks:${clientId}`, 15000, async () => (await storage.getClientMarkData(clientId)).map) : new Map();
+    const index = Number.isInteger(occurrence) ? occurrence : (clientId ? await storage.countClientCycleUses(clientId, cycle.id) : 0);
+    const nameById = new Map(exercises.map(e => [String(e.id), e.name]));
+    const { exercises: exs, occurrence: occ } = appearanceExercises(cycle, index, { markMap, exerciseNameById: nameById, newId: generateUUID });
+    return {
+      ...common,
+      name: cycle.name,
+      exercises: exs,
+      cycleRef: {
+        cycleId: String(cycle.id),
+        cycleName: cycle.name,
+        occurrence: index,
+        week: occ?.week ?? null,
+        session: occ?.session ?? null,
+        label: occ?.label ?? null,
+        cycleVersion: cycleRaw.version || 1,
+        ...(occ ? {} : { outOfRange: true })
+      }
+    };
   },
 
   deleteWorkoutAssignment: async (id) => {
