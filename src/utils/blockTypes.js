@@ -13,7 +13,7 @@
      "Bloque 2"...). Los tipos con el mismo `numbering` comparten la
      numeración (los dos de fuerza cuentan juntos como "Bloque N").
    - family: 'strength' | 'cardio' | 'mixed' | null. Decide el tipo de la
-     sesión (Fuerza, Cardio o Mixto); Preparación y Bloque libre no cuentan.
+     sesión (Fuerza, Cardio o Mixto); Preparación y los bloques libres antiguos no cuentan.
    - layout: cómo se edita y se dibuja el bloque. 'continuous', 'intervals'
      y 'mixed' son los de cardio (ver utils/cardioZones.js); sin layout, el
      bloque de siempre (ejercicios con reps, carga y descanso).
@@ -55,18 +55,6 @@ export const BLOCK_TYPES = [
     roundsLabel: 'Series',
     family: 'strength',
     tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA', bar: '#F97316' },
-  },
-  {
-    id: 'free',
-    label: 'Bloque libre',
-    description: 'Sin formato fijo',
-    defaultName: 'Bloque',
-    nameBase: 'Libre',
-    numbering: 'libre',
-    defaultRounds: 1,
-    roundsLabel: 'Series',
-    family: null,
-    tone: { fg: '#374151', bg: '#F3F4F6', border: '#E5E7EB', bar: '#9CA3AF' },
   },
   // ── Cardio (fase 8) ──
   {
@@ -111,10 +99,28 @@ export const BLOCK_TYPES = [
   },
 ];
 
-const BY_ID = new Map(BLOCK_TYPES.map(t => [t.id, t]));
+/* Tipo interno solo para las sesiones guardadas con "Bloque libre" (o sin
+   tipo): se abren y se editan igual, pero NO está en BLOCK_TYPES, así que no
+   se ofrece al crear bloques nuevos. */
+export const LEGACY_BLOCK_TYPES = [
+  {
+    id: 'free',
+    label: 'Bloque libre',
+    description: 'Sin formato fijo',
+    defaultName: 'Bloque',
+    nameBase: 'Libre',
+    numbering: 'libre',
+    defaultRounds: 1,
+    roundsLabel: 'Series',
+    family: null,
+    tone: { fg: '#374151', bg: '#F3F4F6', border: '#E5E7EB', bar: '#9CA3AF' },
+  },
+];
 
-/* Los bloques guardados antes de que existieran los tipos no tienen `type`:
-   se tratan como "Bloque libre". */
+const BY_ID = new Map([...BLOCK_TYPES, ...LEGACY_BLOCK_TYPES].map(t => [t.id, t]));
+
+/* Los bloques guardados antes de que existieran los tipos no tienen `type`
+   (o lo tienen "free"): se tratan con el tipo interno de los bloques libres. */
 export function getBlockType(typeId) {
   return BY_ID.get(typeId) || BY_ID.get('free');
 }

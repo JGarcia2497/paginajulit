@@ -147,7 +147,10 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   `block.intervals` / `block.mixed` y los ejercicios de cardio llevan
   `kind: 'cardio'`, `doseUnit/doseValue`, `cardioIntensityType/Value` y
   `cadence` (todo en `src/utils/cardioZones.js`, colores de zonas incluidos).
-  El tipo de sesión (Fuerza/Cardio/Mixto) se calcula con `sessionKind()`. Cada bloque
+  El tipo de sesión (Fuerza/Cardio/Mixto) se calcula con `sessionKind()` y no
+  se enseña como etiqueta (solo filtro de la lista e icono en calendarios).
+  "Bloque libre" ya no se ofrece: queda como tipo interno (`LEGACY_BLOCK_TYPES`)
+  para abrir las sesiones antiguas. Cada bloque
   guarda `type` y `description`, que se copian al `plannedSnapshot` de la
   asignación (portal y PDF los leen de ahí).
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,

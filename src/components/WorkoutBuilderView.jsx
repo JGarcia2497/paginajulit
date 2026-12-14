@@ -1157,7 +1157,8 @@ export default function WorkoutBuilderView({
                       aria-label={`Tipo del bloque ${block.name || bIdx + 1}`}
                       title="Tipo de bloque"
                     >
-                      {BLOCK_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                      {/* Los bloques libres antiguos conservan su tipo, que no se ofrece en bloques nuevos */}
+                      {[...BLOCK_TYPES, ...(type.id === 'free' ? [type] : [])].map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
                     {(type.layout !== 'mixed' || mixedUsesRounds(block.mixed)) && (
                     <label className="bld__rounds">
