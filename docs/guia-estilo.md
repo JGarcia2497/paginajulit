@@ -56,6 +56,12 @@ acaso".
   | Cancelada | gris `--gray-400`, **tachada** | La canceló el entrenador. No cuenta como perdida ni en la adherencia |
 
   Festivo: `HOLIDAY_COLOR` (`--red-soft`) del mismo archivo.
+- **Zonas de cardio** (Z1 azul claro, Z2 turquesa, Z3 amarillo, Z4 naranja,
+  Z5 rojo): solo en la franja por zonas (`ui/ZoneStrip.jsx`), con los
+  colores de `src/utils/cardioZones.js`. Son barras rellenas, sin contorno.
+- **Tipo de sesión** (Fuerza, Cardio, Mixto): chip blanco con punto de 8 px
+  (`SessionKindChip`) o icono gris pequeño (`SessionKindIcon`), de
+  `ui/SessionKind.jsx`; se calcula con `sessionKind()` de `blockTypes.js`.
 
 ## 3. Rejillas y listas
 
@@ -88,7 +94,8 @@ Igual en la web, el portal del deportista y el PDF:
 
 | Se dice | Nunca |
 |---|---|
-| **series** (las repeticiones de un bloque) | vueltas, rondas |
+| **series** (las repeticiones de un bloque, también las de unos intervalos) | vueltas, rondas |
+| **rondas**, solo en el bloque Mixto tipo Hyrox ("Por rondas", "3 rondas") | vueltas |
 | **Clientes** | jugadores, atletas (en menús y títulos) |
 | **sesión** | rutina, workout, evento |
 | **bloques por su nombre** ("Prep 1", "Bloque 2") | "Bloque de tipo..." |
@@ -109,6 +116,8 @@ Igual en la web, el portal del deportista y el PDF:
 | Categoría con sus subcategorías | `ui/CategoryMark.jsx` |
 | Columnas de ancho ajustable | `builder/PanelResizer.jsx` (el tirador del constructor) |
 | Bloque de una sesión | Tarjeta blanca con barrita (`.block-bar` + `blockToneVars`) |
+| Franja por zonas de un bloque de cardio | `ui/ZoneStrip.jsx` + `blockZoneSegments()` (48 px de alto) |
+| Tipo de sesión (Fuerza / Cardio / Mixto) | `ui/SessionKind.jsx` |
 | Estado de una sesión | `utils/sessionStatus.js` |
 | Calendario de sesiones (Hoy y Agenda) | `calendar/SessionCalendar.jsx` |
 | Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |

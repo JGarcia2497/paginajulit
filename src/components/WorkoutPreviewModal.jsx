@@ -3,13 +3,21 @@ import { storage } from '../services/storage';
 import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
-import { roundsText, formatIntensity, blockToneVars } from '../utils/blockTypes';
+import { roundsText, formatIntensity, blockToneVars, getBlockType, sessionKind } from '../utils/blockTypes';
+import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments } from '../utils/cardioZones';
+import ZoneStrip from './ui/ZoneStrip';
+import { SessionKindChip } from './ui/SessionKind';
 import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
 
 // Objetivo de la serie con el mismo criterio que el PDF: si son reps
 // numéricas se añade "reps", si el coach escribió otra cosa (rango, "AMRAP",
 // segundos...) se muestra tal cual.
-function formatObjetivo(ex) {
+function formatObjetivo(ex, layout) {
+  if (isCardioEntry(ex)) {
+    // En intervalos, la dosis va en la estructura del bloque.
+    const parts = layout === 'intervals' ? [] : [entryDoseText(ex), entryIntensityText(ex)];
+    return [...parts, cadenceText(ex)].filter(Boolean).join(' · ') || '—';
+  }
   const reps = (ex.plannedReps ?? '').toString().trim();
   const repsPart = /^\d+$/.test(reps) ? `${reps} reps` : (reps || '—');
   const hasLoad = ex.loadValue !== null && ex.loadValue !== undefined && ex.loadValue !== '';
@@ -44,7 +52,7 @@ function PreviewThumb({ exercise }) {
 /* Fila de ejercicio compacta: de un vistazo se ven número, imagen, nombre,
    objetivo y descanso, para saber qué hay dentro del entrenamiento sin
    abrirlo. Solo las notas del entrenador quedan plegadas tras la flecha. */
-function PreviewExerciseRow({ ex, n, exercise, expanded, onToggle }) {
+function PreviewExerciseRow({ ex, n, exercise, expanded, onToggle, layout }) {
   const hasNotes = !!(ex.instructions && ex.instructions.trim());
 
   return (
@@ -59,14 +67,31 @@ function PreviewExerciseRow({ ex, n, exercise, expanded, onToggle }) {
         <span className="wpv__exercise-num">{n}.</span>
         <PreviewThumb exercise={exercise} />
         <span className="wpv__exercise-name">{exercise?.name || 'Ejercicio'}</span>
-        <span className="wpv__exercise-stat wpv__exercise-stat--goal">{formatObjetivo(ex)}</span>
-        <span className="wpv__exercise-stat wpv__exercise-stat--rest"><Clock size={13} strokeWidth={2} aria-hidden="true" /> {formatDescanso(ex)}</span>
+        <span className="wpv__exercise-stat wpv__exercise-stat--goal">{formatObjetivo(ex, layout)}</span>
+        <span className="wpv__exercise-stat wpv__exercise-stat--rest">
+          {!isCardioEntry(ex) && layout !== 'mixed' && <><Clock size={13} strokeWidth={2} aria-hidden="true" /> {formatDescanso(ex)}</>}
+        </span>
         <span className={`wpv__chevron ${hasNotes ? '' : 'wpv__chevron--hidden'} ${expanded ? 'wpv__chevron--open' : ''}`} title={hasNotes ? 'Ver notas del entrenador' : undefined}><ChevronDown size={15} strokeWidth={2} aria-hidden="true" /></span>
       </button>
 
       {expanded && hasNotes && (
         <p className="wpv__exercise-notes">{ex.instructions.trim()}</p>
       )}
+    </div>
+  );
+}
+
+/* Bloques de cardio: estructura en texto (intervalos, formato del mixto) y
+   la franja por zonas. */
+function CardioStructure({ block }) {
+  const layout = getBlockType(block.type).layout;
+  const lines = layout === 'intervals'
+    ? [...intervalStructureLines(block), intervalTotalText(block) && `Total ${intervalTotalText(block)}`].filter(Boolean)
+    : layout === 'mixed' ? [mixedStructureText(block)] : [];
+  return (
+    <div className="wpv__cardio">
+      {lines.length > 0 && <p className="wpv__cardio-lines">{lines.join(' · ')}</p>}
+      <ZoneStrip segments={blockZoneSegments(block)} />
     </div>
   );
 }
@@ -108,7 +133,7 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
     <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => onClose())}>
       <div className="el__modal wpv__modal" onClick={e => e.stopPropagation()}>
         <div className="el__modal-header">
-          <h2 className="el__modal-title">{workout.name}</h2>
+          <h2 className="el__modal-title wpv__title">{workout.name} <SessionKindChip kind={sessionKind(workout.blocks)} /></h2>
           <button className="el__modal-close" onClick={onClose} aria-label="Cerrar vista previa">✕</button>
         </div>
 
@@ -139,6 +164,9 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
                     <span className="wpv__block-rounds">· {roundsText(block)}</span>
                     {block.description && <span className="wpv__block-desc">{block.description}</span>}
                   </div>
+                  {getBlockType(block.type).layout && (
+                    <CardioStructure block={{ ...block, exercises: (block.exercises || []).map(e => ({ ...e, exerciseName: exercisesById.get(String(e.exerciseId))?.name || '' })) }} />
+                  )}
                   {(block.exercises || []).map((ex, ei) => {
                     const exUid = ex.id || `${block.id}-${ei}`;
                     exerciseCounter += 1;
@@ -150,6 +178,7 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
                         exercise={exercisesById.get(String(ex.exerciseId))}
                         expanded={!!expanded[exUid]}
                         onToggle={() => toggleExercise(exUid)}
+                        layout={getBlockType(block.type).layout}
                       />
                     );
                   })}

@@ -141,7 +141,13 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   El tipo no se muestra como etiqueta: el bloque es una tarjeta blanca con
   el nombre en gris oscuro y una barrita vertical del color del tipo
   (`.block-bar` + `blockToneVars`, color `tone.bar`); el PDF hace lo mismo.
-  Las repeticiones de un bloque se llaman siempre "series". Cada bloque
+  Las repeticiones de un bloque se llaman siempre "series" (excepción: el
+  Mixto tipo Hyrox, "rondas"). Bloques de cardio (fase 8): Cardio continuo,
+  Intervalos y Mixto (`layout` en `blockTypes.js`); su estructura va en
+  `block.intervals` / `block.mixed` y los ejercicios de cardio llevan
+  `kind: 'cardio'`, `doseUnit/doseValue`, `cardioIntensityType/Value` y
+  `cadence` (todo en `src/utils/cardioZones.js`, colores de zonas incluidos).
+  El tipo de sesión (Fuerza/Cardio/Mixto) se calcula con `sessionKind()`. Cada bloque
   guarda `type` y `description`, que se copian al `plannedSnapshot` de la
   asignación (portal y PDF los leen de ahí).
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,

@@ -1,0 +1,15 @@
+/* ─── Franja por zonas (ZoneStrip) ─── */
+.zstrip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 100%;
+  padding: 0 1px;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.zstrip__bar {
+  flex-basis: 0;
+  min-width: 3px;
+  border-radius: 3px 3px 0 0;
+}

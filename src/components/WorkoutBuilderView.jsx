@@ -12,7 +12,13 @@ import ExerciseFormModal from './ExerciseFormModal';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
-import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber } from '../utils/blockTypes';
+import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, sessionKind } from '../utils/blockTypes';
+import {
+  DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
+  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, intervalTotalText, entryDoseText, entryIntensityText
+} from '../utils/cardioZones';
+import ZoneStrip from './ui/ZoneStrip';
+import { SessionKindChip } from './ui/SessionKind';
 import TagSelector from './builder/TagSelector';
 import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
@@ -24,7 +30,7 @@ import FilterSelect from './ui/FilterSelect';
 import { categoryColor } from '../utils/categoryColors';
 import { buildCategoryFilterOptions } from '../utils/categoryFilterOptions';
 import SegmentedControl from './ui/SegmentedControl';
-import { KIND_FILTER_OPTIONS, matchesKindFilter, isCardioExercise, cardioMetricsText } from '../utils/exerciseTypes';
+import { KIND_FILTER_OPTIONS, matchesKindFilter, isCardioExercise, cardioMetricsText, cardioMetricsOf } from '../utils/exerciseTypes';
 import './builder/Builder.css';
 
 function stripAccents(str) {
@@ -92,8 +98,10 @@ function migrarDescripcion(w) {
   return text;
 }
 
+const numOrNull = (v) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+
 function normalizarEjercicio(e, i) {
-  return {
+  const base = {
     id: e.id || generateUUID(),
     exerciseId: e.exerciseId,
     order: e.order || i + 1,
@@ -105,6 +113,32 @@ function normalizarEjercicio(e, i) {
     intensityValue: e.intensityValue === '' || e.intensityValue === undefined ? null : e.intensityValue,
     instructions: migrarInstrucciones(e)
   };
+  // Ejercicio de cardio (fase 8): duración o distancia, intensidad (zona,
+  // % FC máx, ritmo, vatios o RPE) y cadencia. Los de fuerza no llevan
+  // estos campos, así las sesiones de antes no cambian.
+  if (e.kind !== 'cardio') return base;
+  return {
+    ...base,
+    kind: 'cardio',
+    doseUnit: DOSE_UNITS.some(u => u.id === e.doseUnit) ? e.doseUnit : 'min',
+    doseValue: numOrNull(e.doseValue),
+    cardioIntensityType: CARDIO_INTENSITY_TYPES.some(t => t.id === e.cardioIntensityType) ? e.cardioIntensityType : '',
+    cardioIntensityValue: e.cardioIntensityValue === '' || e.cardioIntensityValue === undefined ? null : e.cardioIntensityValue,
+    cadence: numOrNull(e.cadence)
+  };
+}
+
+// Entrada nueva de un ejercicio de la biblioteca en un bloque.
+function entradaNueva(exercise, id) {
+  if (isCardioExercise(exercise)) {
+    const m = cardioMetricsOf(exercise);
+    return normalizarEjercicio({
+      id, exerciseId: exercise.id, kind: 'cardio', plannedReps: '', restSeconds: 0, instructions: '',
+      doseUnit: m.includes('time') || !m.includes('distance') ? 'min' : 'm',
+      doseValue: null, cardioIntensityType: 'zone', cardioIntensityValue: null, cadence: null
+    }, 0);
+  }
+  return normalizarEjercicio({ id, exerciseId: exercise?.id, plannedReps: '10', restSeconds: 90, instructions: '' }, 0);
 }
 
 function normalizarBloque(b) {
@@ -115,7 +149,10 @@ function normalizarBloque(b) {
     description: b.description || '',
     order: b.order || 1,
     rounds: Number(b.rounds) || 1,
-    exercises: (b.exercises || []).map(normalizarEjercicio)
+    exercises: (b.exercises || []).map(normalizarEjercicio),
+    // Estructura de los bloques de cardio (solo en su tipo)
+    ...(b.type === 'intervals' ? { intervals: normalizeIntervals(b.intervals) } : {}),
+    ...(b.type === 'mixed' ? { mixed: normalizeMixed(b.mixed) } : {})
   };
 }
 
@@ -128,7 +165,9 @@ function bloqueNuevo(type, blocks = []) {
     description: '',
     order: 1,
     rounds: type.defaultRounds,
-    exercises: []
+    exercises: [],
+    ...(type.id === 'intervals' ? { intervals: { ...DEFAULT_INTERVALS } } : {}),
+    ...(type.id === 'mixed' ? { mixed: { ...DEFAULT_MIXED } } : {})
   };
 }
 
@@ -157,7 +196,7 @@ function DragPreview({ info, blocks, exerciseById }) {
   if (info.type === 'exercise') {
     const ex = blocks.flatMap(b => b.exercises).find(e => e.id === info.exId);
     exerciseId = ex?.exerciseId;
-    target = formatIntensity(ex || {});
+    target = isCardioEntry(ex) ? [entryDoseText(ex), entryIntensityText(ex)].filter(Boolean).join(' · ') : formatIntensity(ex || {});
   }
   const original = exerciseById.get(String(exerciseId));
   return (
@@ -165,6 +204,141 @@ function DragPreview({ info, blocks, exerciseById }) {
       <ExerciseThumb image={original?.image} videoUrl={original?.videoUrl} />
       <strong>{original?.name || 'Ejercicio'}</strong>
       {target && <span className="bld__overlay-meta">{target}</span>}
+    </div>
+  );
+}
+
+/* ── Campos de cardio (fase 8) ──
+   Misma altura (30 px) que los de fuerza, para que una fila de cardio y una
+   de fuerza se vean iguales. */
+function DoseField({ unit, value, onUnit, onValue, label = 'Duración o distancia', units = DOSE_UNITS }) {
+  return (
+    <div className="bld__f bld__f--dose" role="group" aria-label={label}>
+      <div className="bld__pair">
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          placeholder="—"
+          value={value ?? ''}
+          onChange={e => onValue(e.target.value === '' ? null : Number(e.target.value))}
+          aria-label={`${label}: cantidad`}
+        />
+        <select value={unit} onChange={e => onUnit(e.target.value)} aria-label={`${label}: unidad`}>
+          {units.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+function CardioIntensityField({ type, value, onType, onValue, label = 'Intensidad' }) {
+  const t = CARDIO_INTENSITY_TYPES.find(x => x.id === type);
+  return (
+    <div className="bld__f bld__f--cint" role="group" aria-label={label}>
+      <div className="bld__pair">
+        <select
+          value={type || ''}
+          onChange={e => { onType(e.target.value); if (!e.target.value) onValue(null); }}
+          aria-label={`${label}: tipo`}
+        >
+          <option value="">—</option>
+          {CARDIO_INTENSITY_TYPES.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+        </select>
+        <input
+          type={type === 'pace' ? 'text' : 'number'}
+          inputMode={type === 'pace' ? 'text' : 'decimal'}
+          step="any"
+          placeholder={t?.placeholder || ''}
+          value={value ?? ''}
+          disabled={!type}
+          onChange={e => {
+            const v = e.target.value;
+            onValue(v === '' ? null : type === 'pace' ? v : Number(v));
+          }}
+          aria-label={t ? `${label}: ${t.label}` : 'Elige el tipo de intensidad primero'}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* Estructura de un bloque de intervalos: calentamiento, trabajo y
+   recuperación (con su intensidad), vuelta a la calma y total estimado. Las
+   series van en la cabecera del bloque. */
+function IntervalsEditor({ block, onChange }) {
+  const c = normalizeIntervals(block.intervals);
+  const total = intervalTotalText(block);
+  return (
+    <div className="bld__cardio" role="group" aria-label={`Estructura de ${block.name || 'los intervalos'}`}>
+      <label className="bld__cf">
+        <span>Calentamiento</span>
+        <span className="bld__unit-input">
+          <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.warmupMin ?? ''} onChange={e => onChange('warmupMin', e.target.value === '' ? null : Number(e.target.value))} />
+          <em>min</em>
+        </span>
+      </label>
+      <div className="bld__cf">
+        <span>Trabajo</span>
+        <span className="bld__cf-row">
+          <DoseField label="Trabajo" unit={c.workUnit} value={c.workValue} onUnit={v => onChange('workUnit', v)} onValue={v => onChange('workValue', v)} />
+          <CardioIntensityField label="Intensidad del trabajo" type={c.workIntensityType} value={c.workIntensityValue} onType={v => onChange('workIntensityType', v)} onValue={v => onChange('workIntensityValue', v)} />
+        </span>
+      </div>
+      <div className="bld__cf">
+        <span>Recuperación</span>
+        <span className="bld__cf-row">
+          <DoseField label="Recuperación" unit={c.recUnit} value={c.recValue} onUnit={v => onChange('recUnit', v)} onValue={v => onChange('recValue', v)} />
+          <CardioIntensityField label="Intensidad de la recuperación" type={c.recIntensityType} value={c.recIntensityValue} onType={v => onChange('recIntensityType', v)} onValue={v => onChange('recIntensityValue', v)} />
+        </span>
+      </div>
+      <label className="bld__cf">
+        <span>Vuelta a la calma</span>
+        <span className="bld__unit-input">
+          <input type="number" min="0" inputMode="decimal" placeholder="—" value={c.cooldownMin ?? ''} onChange={e => onChange('cooldownMin', e.target.value === '' ? null : Number(e.target.value))} />
+          <em>min</em>
+        </span>
+      </label>
+      <div className="bld__cf bld__cf--total" aria-live="polite">
+        <span>Total</span>
+        <strong>{total || '—'}</strong>
+      </div>
+    </div>
+  );
+}
+
+/* Formato del bloque mixto (Por rondas / Por tiempo / AMRAP / EMOM), su
+   tiempo y el descanso entre rondas. Las rondas van en la cabecera. */
+function MixedEditor({ block, onChange }) {
+  const m = normalizeMixed(block.mixed);
+  const usesRounds = mixedUsesRounds(m);
+  return (
+    <div className="bld__cardio" role="group" aria-label={`Formato de ${block.name || 'el bloque mixto'}`}>
+      <label className="bld__cf">
+        <span>Formato</span>
+        <select className="bld__cf-select" value={m.format} onChange={e => onChange('format', e.target.value)}>
+          {MIXED_FORMATS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+      </label>
+      {m.format !== 'rounds' && (
+        <label className="bld__cf">
+          <span>{m.format === 'time' ? 'Tiempo límite' : 'Duración'}</span>
+          <span className="bld__unit-input">
+            <input type="number" min="0" inputMode="decimal" placeholder="—" value={m.durationMin ?? ''} onChange={e => onChange('durationMin', e.target.value === '' ? null : Number(e.target.value))} />
+            <em>min</em>
+          </span>
+        </label>
+      )}
+      {usesRounds && (
+        <label className="bld__cf">
+          <span>Descanso entre rondas</span>
+          <span className="bld__unit-input">
+            <input type="number" min="0" inputMode="numeric" placeholder="—" value={m.restSec ?? ''} onChange={e => onChange('restSec', e.target.value === '' ? null : Number(e.target.value))} />
+            <em>s</em>
+          </span>
+        </label>
+      )}
     </div>
   );
 }
@@ -325,7 +499,10 @@ export default function WorkoutBuilderView({
       blocks: prev.blocks.map(b => {
         if (b.id !== blockId || b.type === typeId) return b;
         const keepName = autoNameNumber(b.name, b.type) === null;
-        return { ...b, type: typeId, name: keepName ? b.name : nextBlockName(prev.blocks, typeId, b.id) };
+        const next = { ...b, type: typeId, name: keepName ? b.name : nextBlockName(prev.blocks, typeId, b.id) };
+        if (typeId === 'intervals' && !next.intervals) next.intervals = { ...DEFAULT_INTERVALS };
+        if (typeId === 'mixed' && !next.mixed) next.mixed = { ...DEFAULT_MIXED };
+        return next;
       })
     }));
   };
@@ -334,6 +511,14 @@ export default function WorkoutBuilderView({
     setWorkoutForm(prev => ({
       ...prev,
       blocks: prev.blocks.map(b => b.id === blockId ? { ...b, [field]: value } : b)
+    }));
+  };
+
+  // Estructura de un bloque de cardio: key 'intervals' o 'mixed'.
+  const handleUpdateBlockConfig = (blockId, key, field, value) => {
+    setWorkoutForm(prev => ({
+      ...prev,
+      blocks: prev.blocks.map(b => b.id === blockId ? { ...b, [key]: { ...(b[key] || {}), [field]: value } } : b)
     }));
   };
 
@@ -378,7 +563,7 @@ export default function WorkoutBuilderView({
       setFormError('Añade un bloque antes de meter ejercicios.');
       return;
     }
-    const nuevo = normalizarEjercicio({ exerciseId: exercise.id, plannedReps: '10', restSeconds: 90, instructions: '' }, 0);
+    const nuevo = entradaNueva(exercise);
 
     setFormError('');
     setActiveBlockId(destino);
@@ -460,7 +645,7 @@ export default function WorkoutBuilderView({
       // A otro bloque (o primera vez que el de la librería entra en uno)
       const moving = from
         ? from.exercises.find(e => e.id === movingId)
-        : normalizarEjercicio({ id: movingId, exerciseId: data.exerciseId, plannedReps: '10', restSeconds: 90, instructions: '' }, 0);
+        : entradaNueva(exerciseById.get(String(data.exerciseId)) || { id: data.exerciseId }, movingId);
       let insertAt = target.exercises.length;
       if (overData.type === 'exercise') {
         const overIndex = target.exercises.findIndex(e => e.id === overData.exId);
@@ -604,14 +789,33 @@ export default function WorkoutBuilderView({
         setFormError(`El bloque "${b.name}" debe contener al menos un ejercicio.`);
         return;
       }
+      const bType = getBlockType(b.type);
       if (Number(b.rounds) < 1) {
-        setFormError(`El bloque "${b.name}" debe tener al menos una serie.`);
+        setFormError(`El bloque "${b.name}" debe tener al menos una ${bType.roundsWord ? bType.roundsWord[0] : 'serie'}.`);
+        return;
+      }
+      if (bType.layout === 'intervals' && !(Number(b.intervals?.workValue) > 0)) {
+        setFormError(`Indica cuánto dura el trabajo de cada serie en "${b.name}".`);
+        return;
+      }
+      if (bType.layout === 'mixed' && !mixedUsesRounds(b.mixed) && !(Number(b.mixed?.durationMin) > 0)) {
+        setFormError(`Indica los minutos del ${b.mixed.format.toUpperCase()} en "${b.name}".`);
         return;
       }
       for (const ex of b.exercises) {
         if (ex.restSeconds < 0) {
           setFormError('El descanso entre series no puede ser negativo.');
           return;
+        }
+        if (isCardioEntry(ex)) {
+          const cv = ex.cardioIntensityValue;
+          const ct = ex.cardioIntensityType;
+          const range = { zone: [1, 5, 'La zona'], hrmax: [30, 100, 'El % de FC máxima'], rpe: [1, 10, 'El RPE'] }[ct];
+          if (range && cv !== null && cv !== '' && (Number(cv) < range[0] || Number(cv) > range[1])) {
+            setFormError(`${range[2]} de un ejercicio del bloque "${b.name}" debe estar entre ${range[0]} y ${range[1]}.`);
+            return;
+          }
+          continue;
         }
         const v = ex.intensityValue;
         if (ex.intensityType && v !== null && (v < (ex.intensityType === 'rpe' ? 1 : 0) || v > 10)) {
@@ -626,17 +830,28 @@ export default function WorkoutBuilderView({
       description: workoutForm.description.trim(),
       estimatedDurationMinutes: Number(workoutForm.estimatedDurationMinutes) || 45,
       tags: workoutForm.tags,
-      blocks: workoutForm.blocks.map(b => ({
-        ...b,
-        name: b.name.trim() || getBlockType(b.type).defaultName,
-        description: b.description.trim(),
-        // Sin valor, el tipo de intensidad no sirve de nada: se guarda vacío.
-        exercises: b.exercises.map(ex => (
-          ex.intensityType && ex.intensityValue !== null
-            ? ex
-            : { ...ex, intensityType: '', intensityValue: null }
-        ))
-      }))
+      blocks: workoutForm.blocks.map(b => {
+        const layout = getBlockType(b.type).layout;
+        const out = {
+          ...b,
+          name: b.name.trim() || getBlockType(b.type).defaultName,
+          description: b.description.trim(),
+          // Sin valor, el tipo de intensidad no sirve de nada: se guarda vacío.
+          exercises: b.exercises.map(ex => {
+            let clean = ex.intensityType && ex.intensityValue !== null
+              ? ex
+              : { ...ex, intensityType: '', intensityValue: null };
+            if (isCardioEntry(clean) && (clean.cardioIntensityValue === null || clean.cardioIntensityValue === '')) {
+              clean = { ...clean, cardioIntensityType: '', cardioIntensityValue: null };
+            }
+            return clean;
+          })
+        };
+        // La estructura de cardio solo se guarda en su tipo de bloque.
+        if (layout !== 'intervals') delete out.intervals;
+        if (layout !== 'mixed') delete out.mixed;
+        return out;
+      })
     };
 
     if (editingWorkout) {
@@ -687,6 +902,11 @@ export default function WorkoutBuilderView({
   );
 
   const exerciseById = useMemo(() => new Map(exercises.map(e => [String(e.id), e])), [exercises]);
+  // Para el title de cada barra de la franja por zonas.
+  const withNames = (block) => ({
+    ...block,
+    exercises: block.exercises.map(e => ({ ...e, exerciseName: exerciseById.get(String(e.exerciseId))?.name || '' }))
+  });
   const totalEjercicios = workoutForm.blocks.reduce((n, b) => n + b.exercises.length, 0);
   const activeBlock = workoutForm.blocks.find(b => b.id === activeBlockId);
 
@@ -837,7 +1057,10 @@ export default function WorkoutBuilderView({
         <div className="bld__main" ref={setColumnRef}>
           <section className="bld__card bld__meta" aria-label="Datos de la sesión">
             <div className="bld__field bld__field--name">
-              <label className="bld__label" htmlFor="wb-name">Nombre de la sesión *</label>
+              <label className="bld__label bld__label--kind" htmlFor="wb-name">
+                Nombre de la sesión *
+                {workoutForm.blocks.length > 0 && <SessionKindChip kind={sessionKind(workoutForm.blocks)} />}
+              </label>
               <input
                 id="wb-name"
                 type="text"
@@ -878,7 +1101,7 @@ export default function WorkoutBuilderView({
           {workoutForm.blocks.length === 0 && (
             <div className="bld__empty">
               <p>La sesión aún no tiene bloques.</p>
-              <span>Empieza con "Añadir bloque debajo" y elige el tipo: Preparación, Fuerza en circuito o Fuerza con un ejercicio.</span>
+              <span>Empieza con "Añadir bloque debajo" y elige el tipo: Preparación, Fuerza, Cardio continuo, Intervalos o Mixto.</span>
             </div>
           )}
 
@@ -940,6 +1163,7 @@ export default function WorkoutBuilderView({
                     >
                       {BLOCK_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
+                    {(type.layout !== 'mixed' || mixedUsesRounds(block.mixed)) && (
                     <label className="bld__rounds">
                       <span>{type.roundsLabel}</span>
                       <input
@@ -950,6 +1174,7 @@ export default function WorkoutBuilderView({
                         onChange={e => handleUpdateBlockField(block.id, 'rounds', Number(e.target.value) || 1)}
                       />
                     </label>
+                    )}
                     <div className="bld__tools">
                       <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, -1)} disabled={bIdx === 0} aria-label="Subir bloque" title="Subir bloque"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></button>
                       <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, 1)} disabled={bIdx === workoutForm.blocks.length - 1} aria-label="Bajar bloque" title="Bajar bloque"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></button>
@@ -957,6 +1182,16 @@ export default function WorkoutBuilderView({
                       <button type="button" className="bld__icon bld__icon--danger" onClick={() => handleDeleteBlock(block.id)} aria-label="Eliminar bloque" title="Eliminar bloque"><Trash2 size={15} strokeWidth={2} aria-hidden="true" /></button>
                     </div>
                   </header>
+
+                  {type.layout === 'intervals' && (
+                    <>
+                      <IntervalsEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'intervals', field, value)} />
+                      <ZoneStrip className="bld__zstrip" segments={blockZoneSegments(withNames(block))} />
+                    </>
+                  )}
+                  {type.layout === 'mixed' && (
+                    <MixedEditor block={block} onChange={(field, value) => handleUpdateBlockConfig(block.id, 'mixed', field, value)} />
+                  )}
 
                   <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
                   <DropList id={`list:${block.id}`} data={{ type: 'container', blockId: block.id }}>
@@ -976,6 +1211,9 @@ export default function WorkoutBuilderView({
                       // silencio y descuadraba la numeración).
                       const original = exerciseById.get(String(ex.exerciseId));
                       const isOrphan = libraryState === 'ready' && !original;
+                      const cardioEntry = isCardioEntry(ex);
+                      const showCadence = cardioEntry && (cardioMetricsOf(original || { kind: 'cardio' }).includes('cadence') || ex.cadence !== null);
+                      const setField = (field, value) => handleUpdateExerciseField(block.id, ex.id, field, value);
                       return (
                         <SortableBox key={ex.id} id={`ex:${ex.id}`} data={{ type: 'exercise', blockId: block.id, exId: ex.id }} reduceMotion={reduceMotion}>
                         {({ setNodeRef: setExRef, listeners: exListeners, isDragging: exDragging, style: exStyle }) => (
@@ -990,6 +1228,8 @@ export default function WorkoutBuilderView({
                           }
                         >
                           <div className="bld__ex-row">
+                            {/* Mixto: estaciones numeradas */}
+                            {type.layout === 'mixed' && <span className="bld__station" aria-label={`Estación ${exIdx + 1}`}>{exIdx + 1}</span>}
                             {original ? (
                               <button type="button" className="bld__ex-thumb" onClick={() => setPreviewEx(original)} aria-label={`Ver ${original.name}`}>
                                 <ExerciseThumb image={original.image} videoUrl={original.videoUrl} />
@@ -999,7 +1239,35 @@ export default function WorkoutBuilderView({
                               {isOrphan ? 'Ejercicio eliminado del catálogo' : (original?.name || 'Cargando…')}
                             </span>
 
-                            {!isOrphan && (
+                            {!isOrphan && cardioEntry && (
+                              <div className="bld__ex-fields">
+                                {/* En intervalos, duración e intensidad van en la
+                                    estructura del bloque: aquí solo la cadencia. */}
+                                {type.layout !== 'intervals' && (
+                                  <>
+                                    <DoseField unit={ex.doseUnit} value={ex.doseValue} onUnit={v => setField('doseUnit', v)} onValue={v => setField('doseValue', v)} />
+                                    <CardioIntensityField type={ex.cardioIntensityType} value={ex.cardioIntensityValue} onType={v => setField('cardioIntensityType', v)} onValue={v => setField('cardioIntensityValue', v)} />
+                                  </>
+                                )}
+                                {showCadence && (
+                                  <label className="bld__f bld__f--cad">
+                                    <span title="Cadencia (rpm)">Cad.</span>
+                                    <input type="number" min="0" inputMode="numeric" placeholder="—" value={ex.cadence ?? ''} onChange={e => setField('cadence', e.target.value === '' ? null : Number(e.target.value))} />
+                                  </label>
+                                )}
+                                <button
+                                  type="button"
+                                  className={`bld__notes-btn ${ex.instructions ? 'bld__notes-btn--on' : ''}`}
+                                  onClick={() => toggleInstructions(ex.id)}
+                                  aria-expanded={!!expandedInstructions[ex.id]}
+                                >
+                                  {ex.instructions ? 'Con notas' : 'Notas'}
+                                  <ChevronDown size={13} strokeWidth={2} aria-hidden="true" className={expandedInstructions[ex.id] ? 'bld__rot' : ''} />
+                                </button>
+                              </div>
+                            )}
+
+                            {!isOrphan && !cardioEntry && (
                               <div className="bld__ex-fields">
                                 <label className="bld__f bld__f--reps">
                                   <span>Reps</span>
@@ -1009,10 +1277,13 @@ export default function WorkoutBuilderView({
                                   <span title="Carga en kg">kg</span>
                                   <input type="number" placeholder="—" value={ex.loadValue ?? ''} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'loadValue', e.target.value ? Number(e.target.value) : null)} />
                                 </label>
-                                <label className="bld__f bld__f--rest">
-                                  <span title="Descanso en segundos">Desc. s</span>
-                                  <input type="number" min="0" value={ex.restSeconds} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'restSeconds', Number(e.target.value) || 0)} />
-                                </label>
+                                {/* En el mixto el descanso es del bloque (entre rondas) */}
+                                {type.layout !== 'mixed' && (
+                                  <label className="bld__f bld__f--rest">
+                                    <span title="Descanso en segundos">Desc. s</span>
+                                    <input type="number" min="0" value={ex.restSeconds} onChange={e => handleUpdateExerciseField(block.id, ex.id, 'restSeconds', Number(e.target.value) || 0)} />
+                                  </label>
+                                )}
                                 {/* Objetivo de intensidad: RPE (esfuerzo 1-10) o RIR
                                     (repeticiones en reserva). Lo ve el deportista. */}
                                 <div className="bld__f bld__f--int" role="group" aria-label="Intensidad objetivo">
@@ -1087,6 +1358,9 @@ export default function WorkoutBuilderView({
                   )}
                   </DropList>
                   </SortableContext>
+                  {(type.layout === 'continuous' || type.layout === 'mixed') && (
+                    <ZoneStrip className="bld__zstrip bld__zstrip--after" segments={blockZoneSegments(withNames(block))} />
+                  )}
                 </section>
                 )}
                 </SortableBox>

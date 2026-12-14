@@ -600,6 +600,9 @@ export const storage = {
             description: b.description || '',
             order: b.order,
             rounds: Number(b.rounds) || 1,
+            // Estructura de los bloques de cardio (fase 8), solo si la hay.
+            ...(b.intervals ? { intervals: b.intervals } : {}),
+            ...(b.mixed ? { mixed: b.mixed } : {}),
             exercises: (b.exercises || []).map(e => {
               const exName = exercises.find(ex => String(ex.id) === String(e.exerciseId))?.name || 'Ejercicio';
               return {

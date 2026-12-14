@@ -689,3 +689,66 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 
 /* Fase 8: filtro Todos / Fuerza / Cardio del panel de ejercicios */
 .bld__lib-kind { display: flex; width: 100%; }
+
+/* ── Fase 8: cardio ── */
+.bld__label--kind { display: flex; align-items: center; gap: 8px; }
+
+/* Dos controles pegados (cantidad + unidad, tipo + valor) */
+.bld__pair { display: flex; }
+.bld__pair > :first-child { border-radius: 6px 0 0 6px; }
+.bld__pair > :last-child { margin-left: -1px; border-radius: 0 6px 6px 0; }
+.bld__pair input:disabled { background: var(--gray-50); color: var(--gray-400); }
+.bld__f--dose input { width: 66px; }
+.bld__f--dose select { width: 54px; padding: 0 2px 0 6px; }
+.bld__f--cint select { width: 82px; padding: 0 2px 0 6px; }
+.bld__f--cint input { width: 56px; }
+.bld__f--cad input { width: 52px; }
+
+/* Número de estación (bloque mixto) */
+.bld__station {
+  flex-shrink: 0;
+  width: 22px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--gray-500);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Estructura del bloque (intervalos y mixto) */
+.bld__cardio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--gray-100);
+  border-radius: 8px;
+  background: var(--off-white);
+}
+.bld__cf { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bld__cf > span:first-child { font-size: 0.62rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.03em; }
+.bld__cf-row { display: flex; gap: 6px; }
+.bld__cf .bld__f { gap: 0; }
+.bld__cf input, .bld__cf select {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--gray-200);
+  border-radius: 6px;
+  background: var(--white);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gray-900);
+}
+.bld__cf input:focus, .bld__cf select:focus { outline: none; border-color: var(--accent); }
+.bld__cf-select { width: 120px; }
+.bld__unit-input { display: inline-flex; align-items: center; gap: 4px; }
+.bld__unit-input input { width: 56px; }
+.bld__unit-input em { font-style: normal; font-size: 0.75rem; color: var(--gray-500); }
+.bld__cf--total { margin-left: auto; }
+.bld__cf--total strong { height: 30px; display: inline-flex; align-items: center; font-size: 0.875rem; font-weight: 600; color: var(--gray-800); font-variant-numeric: tabular-nums; }
+
+.bld__zstrip { margin: 0 0 8px; }
+.bld__zstrip--after { margin: 8px 0 0; }

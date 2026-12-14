@@ -1,5 +1,5 @@
 /* Tipos de bloque del constructor de sesiones.
-   Para añadir uno nuevo (p. ej. los de cardio de la fase 8) basta con
+   Para añadir uno nuevo basta con
    añadirlo a esta lista: el menú "+ Añadir bloque debajo", la etiqueta de
    color del bloque, el portal y el PDF lo leen de aquí.
    - roundsLabel: cómo se llaman las repeticiones del bloque entero
@@ -11,7 +11,14 @@
      elegirlo.
    - nameBase + numbering: nombre automático del bloque nuevo ("Prep 1",
      "Bloque 2"...). Los tipos con el mismo `numbering` comparten la
-     numeración (los dos de fuerza cuentan juntos como "Bloque N"). */
+     numeración (los dos de fuerza cuentan juntos como "Bloque N").
+   - family: 'strength' | 'cardio' | 'mixed' | null. Decide el tipo de la
+     sesión (Fuerza, Cardio o Mixto); Preparación y Bloque libre no cuentan.
+   - layout: cómo se edita y se dibuja el bloque. 'continuous', 'intervals'
+     y 'mixed' son los de cardio (ver utils/cardioZones.js); sin layout, el
+     bloque de siempre (ejercicios con reps, carga y descanso).
+   - roundsWord: cómo se llaman sus repeticiones ("series"; en el mixto,
+     "rondas", como en Hyrox). */
 export const BLOCK_TYPES = [
   {
     id: 'preparation',
@@ -22,6 +29,7 @@ export const BLOCK_TYPES = [
     numbering: 'prep',
     defaultRounds: 1,
     roundsLabel: 'Series',
+    family: null,
     tone: { fg: '#065F46', bg: '#ECFDF5', border: '#A7F3D0', bar: '#10B981' },
   },
   {
@@ -33,6 +41,7 @@ export const BLOCK_TYPES = [
     numbering: 'fuerza',
     defaultRounds: 3,
     roundsLabel: 'Series',
+    family: 'strength',
     tone: { fg: '#3730A3', bg: '#EEF2FF', border: '#C7D2FE', bar: '#6366F1' },
   },
   {
@@ -44,6 +53,7 @@ export const BLOCK_TYPES = [
     numbering: 'fuerza',
     defaultRounds: 4,
     roundsLabel: 'Series',
+    family: 'strength',
     tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA', bar: '#F97316' },
   },
   {
@@ -55,7 +65,49 @@ export const BLOCK_TYPES = [
     numbering: 'libre',
     defaultRounds: 1,
     roundsLabel: 'Series',
+    family: null,
     tone: { fg: '#374151', bg: '#F3F4F6', border: '#E5E7EB', bar: '#9CA3AF' },
+  },
+  // ── Cardio (fase 8) ──
+  {
+    id: 'cardio_continuous',
+    label: 'Cardio continuo',
+    description: 'Tiempo o distancia a una intensidad',
+    defaultName: 'Cardio',
+    nameBase: 'Cardio',
+    numbering: 'cardio',
+    defaultRounds: 1,
+    roundsLabel: 'Series',
+    family: 'cardio',
+    layout: 'continuous',
+    tone: { fg: '#115E59', bg: '#F0FDFA', border: '#99F6E4', bar: '#14B8A6' },
+  },
+  {
+    id: 'intervals',
+    label: 'Intervalos',
+    description: 'Trabajo y recuperación, por series',
+    defaultName: 'Intervalos',
+    nameBase: 'Intervalos',
+    numbering: 'intervalos',
+    defaultRounds: 8,
+    roundsLabel: 'Series',
+    family: 'cardio',
+    layout: 'intervals',
+    tone: { fg: '#9A3412', bg: '#FFF7ED', border: '#FDBA74', bar: '#EA580C' },
+  },
+  {
+    id: 'mixed',
+    label: 'Mixto tipo Hyrox',
+    description: 'Estaciones de cardio y fuerza',
+    defaultName: 'Mixto',
+    nameBase: 'Mixto',
+    numbering: 'mixto',
+    defaultRounds: 3,
+    roundsLabel: 'Rondas',
+    roundsWord: ['ronda', 'rondas'],
+    family: 'mixed',
+    layout: 'mixed',
+    tone: { fg: '#5B21B6', bg: '#F5F3FF', border: '#DDD6FE', bar: '#8B5CF6' },
   },
 ];
 
@@ -76,10 +128,39 @@ export function formatIntensity(ex) {
 }
 
 /* "3 series", "1 serie": las repeticiones del bloque entero se llaman
-   siempre series, sea del tipo que sea. */
+   series (nunca vueltas). Única excepción, el mixto tipo Hyrox: "rondas".
+   En AMRAP y EMOM no hay número fijo: el formato y su tiempo. */
 export function roundsText(block) {
   const n = Number(block?.rounds) || 1;
-  return `${n} ${n === 1 ? 'serie' : 'series'}`;
+  const type = getBlockType(block?.type);
+  if (type.layout === 'mixed') {
+    const f = block?.mixed?.format;
+    const min = Number(block?.mixed?.durationMin) || 0;
+    if (f === 'amrap' || f === 'emom') return `${f.toUpperCase()}${min ? ` ${min} min` : ''}`;
+  }
+  const [one, many] = type.roundsWord || ['serie', 'series'];
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/* ── Tipo de sesión: Fuerza, Cardio o Mixto, según sus bloques ──
+   Solo cardio → Cardio; algún mixto, o cardio y fuerza juntos → Mixto; lo
+   demás (también las sesiones antiguas) → Fuerza. */
+export const SESSION_KINDS = {
+  strength: { id: 'strength', label: 'Fuerza', color: '#6366F1' },
+  cardio: { id: 'cardio', label: 'Cardio', color: '#14B8A6' },
+  mixed: { id: 'mixed', label: 'Mixto', color: '#8B5CF6' },
+};
+
+export function sessionKind(blocks) {
+  const families = new Set((blocks || []).map(b => getBlockType(b?.type).family).filter(Boolean));
+  if (families.has('mixed') || (families.has('cardio') && families.has('strength'))) return 'mixed';
+  if (families.has('cardio')) return 'cardio';
+  return 'strength';
+}
+
+/** ¿El bloque es de cardio (continuo, intervalos o mixto)? */
+export function isCardioBlock(block) {
+  return !!getBlockType(block?.type).layout;
 }
 
 /* Colores del tipo de un bloque como variables CSS (--type-bar para la

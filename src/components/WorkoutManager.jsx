@@ -17,6 +17,12 @@ import { catalogPath } from '../utils/catalogLinks';
 import './WorkoutManager.css';
 import './WorkoutList.css';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
+import FilterSelect from './ui/FilterSelect';
+import { SessionKindChip } from './ui/SessionKind';
+import { SESSION_KINDS, sessionKind } from '../utils/blockTypes';
+
+// Filtro por tipo de sesión (calculado según sus bloques)
+const KIND_OPTIONS = Object.values(SESSION_KINDS).map(k => ({ value: k.id, label: k.label }));
 
 function stripAccents(str) {
   if (!str) return '';
@@ -33,6 +39,7 @@ export default function WorkoutManager() {
 
   // Filtros
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState(null);
   const [sortOrder, setSortOrder] = useState('recent'); // 'recent' | 'name' | 'updated'
 
   // Listas compactas: por defecto solo se ven los primeros N, con opción
@@ -269,6 +276,10 @@ export default function WorkoutManager() {
       result = result.filter(w => workoutInFolder(w, folder));
     }
 
+    if (kindFilter) {
+      result = result.filter(w => sessionKind(w.blocks) === kindFilter);
+    }
+
     if (search.trim()) {
       const query = stripAccents(search);
       result = result.filter(w => {
@@ -286,7 +297,7 @@ export default function WorkoutManager() {
       sorted.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
     }
     return sorted;
-  }, [workouts, search, sortOrder, folder, subgroups]);
+  }, [workouts, search, sortOrder, folder, subgroups, kindFilter]);
 
   const visibleWorkouts = showAllWorkouts ? filteredWorkouts : filteredWorkouts.slice(0, WORKOUTS_PAGE_SIZE);
 
@@ -326,13 +337,16 @@ export default function WorkoutManager() {
           <div className="wl__main-text">
             {/* La tarjeta entera responde al ratón; con teclado se usa este
                 botón (Tab + Enter). */}
-            <button
-              type="button"
-              className="wl__name"
-              onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
-            >
-              {w.name}
-            </button>
+            <div className="wl__name-row">
+              <button
+                type="button"
+                className="wl__name"
+                onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
+              >
+                {w.name}
+              </button>
+              <SessionKindChip kind={sessionKind(w.blocks)} />
+            </div>
             {/* En tarjetas la línea de etiquetas siempre ocupa su sitio, para que
                 descripción, fecha y acciones queden a la misma altura en todas. */}
             {chips.length === 0 && view === 'grid' && <div className="wl__chips" aria-hidden="true" />}
@@ -461,6 +475,15 @@ export default function WorkoutManager() {
                   <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
                   Seleccionar todas
                 </label>
+                <FilterSelect
+                  size="sm"
+                  className="wl__kind-filter"
+                  placeholder="Tipo"
+                  ariaLabel="Filtrar por tipo de sesión"
+                  value={kindFilter}
+                  options={KIND_OPTIONS}
+                  onChange={v => { setKindFilter(v || null); setShowAllWorkouts(false); }}
+                />
                 <select
                   className="wl__sort"
                   value={sortOrder}
