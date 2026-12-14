@@ -214,3 +214,25 @@
   color: var(--gray-400);
   text-align: center;
 }
+
+/* Opciones con contenido propio (renderOption): pueden ocupar dos líneas. */
+.fsel__option--rich {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-weight: 400;
+}
+
+.fsel__option--rich.fsel__option--selected {
+  font-weight: 400;
+}
+
+/* Campo de formulario (no filtro): fondo blanco aunque haya algo elegido. */
+.fsel--field.fsel--has-value .fsel__trigger {
+  background: var(--white);
+  border-color: var(--gray-200);
+}
+
+.fsel--field .fsel__value {
+  color: var(--gray-900);
+  font-weight: 500;
+}

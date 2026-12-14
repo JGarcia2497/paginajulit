@@ -14,6 +14,14 @@ import './FilterSelect.css';
      elige, Escape o clic fuera cierra.
    - options: [{ value, label, group? }]; groups (opcional): [{ id, label,
      color }] para agrupar las opciones bajo cabeceras que no se pueden elegir.
+     Cada opción puede llevar `search` (texto extra por el que también se
+     encuentra, p. ej. sus etiquetas).
+   - renderOption(option) / renderValue(option): contenido propio de cada
+     opción de la lista y del botón (p. ej. iniciales en círculo, etiquetas
+     en pequeño). Sin ellas se pinta `label`.
+   - clearable (por defecto sí): la ✕ para quitar lo elegido. En un
+     formulario donde siempre hay que elegir algo, clearable={false}.
+   - listHeight: alto máximo de la lista (por defecto 280 px).
 
    El menú se pinta en <body> con posición fija, para que no lo recorte un
    panel con scroll (como el del constructor) y no se salga de la pantalla. */
@@ -37,6 +45,11 @@ export default function FilterSelect({
   size = 'md',
   className = '',
   disabled = false,
+  renderOption = null,
+  renderValue = null,
+  clearable = true,
+  listHeight = 280,
+  id,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -56,7 +69,7 @@ export default function FilterSelect({
   // Lista visible: filas de cabecera (no elegibles) y de opción.
   const { rows, selectable } = useMemo(() => {
     const q = normalize(query);
-    const matches = (o, groupLabel) => !q || normalize(o.label).includes(q) || normalize(groupLabel).includes(q);
+    const matches = (o, groupLabel) => !q || normalize(o.label).includes(q) || normalize(o.search).includes(q) || normalize(groupLabel).includes(q);
     const out = [];
     const sel = [];
     const push = (o) => { out.push({ type: 'option', option: o, index: sel.length }); sel.push(o); };
@@ -89,7 +102,7 @@ export default function FilterSelect({
     const spaceBelow = vh - r.bottom - MARGIN;
     const spaceAbove = r.top - MARGIN;
     const above = spaceBelow < 220 && spaceAbove > spaceBelow;
-    const maxHeight = Math.min(MENU_MAX_HEIGHT, (above ? spaceAbove : spaceBelow) - 4);
+    const maxHeight = Math.min(listHeight + (MENU_MAX_HEIGHT - 280), (above ? spaceAbove : spaceBelow) - 4);
     setPos({
       left,
       width,
@@ -195,9 +208,10 @@ export default function FilterSelect({
   const activeId = selectable[active] ? `${uid}-opt-${active}` : undefined;
 
   return (
-    <div ref={wrapRef} className={`fsel fsel--${size} ${selected ? 'fsel--has-value' : ''} ${className}`}>
+    <div ref={wrapRef} className={`fsel fsel--${size} ${selected ? 'fsel--has-value' : ''} ${selected && clearable ? 'fsel--clearable' : ''} ${className}`}>
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         className="fsel__trigger"
         aria-haspopup="listbox"
@@ -209,11 +223,11 @@ export default function FilterSelect({
         title={selected ? selected.label : undefined}
       >
         <span className={selected ? 'fsel__value' : 'fsel__placeholder'}>
-          {selected ? selected.label : placeholder}
+          {selected ? (renderValue ? renderValue(selected) : selected.label) : placeholder}
         </span>
-        {!selected && <ChevronDown className="fsel__chevron" size={size === 'sm' ? 14 : 15} strokeWidth={2.25} aria-hidden="true" />}
+        {!(selected && clearable) && <ChevronDown className="fsel__chevron" size={size === 'sm' ? 14 : 15} strokeWidth={2.25} aria-hidden="true" />}
       </button>
-      {selected && (
+      {selected && clearable && (
         <button
           type="button"
           className="fsel__clear"
@@ -248,7 +262,7 @@ export default function FilterSelect({
               onKeyDown={onSearchKey}
             />
           </div>
-          <ul ref={listRef} id={listId} className="fsel__list" role="listbox" aria-label={ariaLabel || placeholder}>
+          <ul ref={listRef} id={listId} className="fsel__list" style={{ maxHeight: listHeight }} role="listbox" aria-label={ariaLabel || placeholder}>
             {selectable.length === 0 && (
               <li className="fsel__empty" role="presentation">Sin resultados</li>
             )}
@@ -268,12 +282,13 @@ export default function FilterSelect({
                   row.option.group != null && groups ? 'fsel__option--grouped' : '',
                   row.option === selected ? 'fsel__option--selected' : '',
                   row.index === active ? 'fsel__option--active' : '',
+                  renderOption ? 'fsel__option--rich' : '',
                 ].join(' ')}
                 onMouseDown={e => e.preventDefault() /* no quitar el foco al buscador */}
                 onMouseEnter={() => setActive(row.index)}
                 onClick={() => choose(row.option)}
               >
-                <span className="fsel__option-label">{row.option.label}</span>
+                {renderOption ? renderOption(row.option) : <span className="fsel__option-label">{row.option.label}</span>}
               </li>
             ))}
           </ul>

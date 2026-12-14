@@ -1,0 +1,448 @@
+/* Ventana "Asignar sesión" (WorkoutAssignmentModal.jsx) */
+.el__modal.modal--wide.wa {
+  max-width: 1000px;
+}
+
+.wa__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid var(--gray-100);
+  flex-shrink: 0;
+}
+
+.wa__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.wa__close {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+
+.wa__close:hover {
+  background: var(--gray-50);
+  color: var(--gray-800);
+}
+
+.wa__form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wa__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 16px 20px;
+}
+
+.wa__col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wa__label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-800);
+}
+
+.wa__label--days {
+  margin-top: 8px;
+}
+
+.wa__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Control segmentado Cliente / Grupo */
+.wa__seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius-md);
+}
+
+.wa__seg-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--gray-600);
+  cursor: pointer;
+}
+
+.wa__seg-btn--on {
+  background: var(--white);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.wa__seg-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Opciones de los desplegables */
+.wa__opt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.wa__opt--client {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.wa__opt-name {
+  font-size: 0.875rem;
+  color: var(--gray-900);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa__opt-tags,
+.wa__opt-count {
+  font-size: 0.75rem;
+  color: var(--gray-500);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa__opt-count {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.wa__fsel .fsel__value .wa__opt-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa__avatar {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+/* Varias sesiones elegidas en Entrenamientos */
+.wa__fixed-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.wa__fixed-list li {
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  color: var(--gray-900);
+}
+
+.wa__fixed-list li + li {
+  border-top: 1px solid var(--gray-100);
+}
+
+/* Vista previa de la sesión elegida */
+.wa__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wa__preview-meta {
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+}
+
+.wa__blocks {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wa__block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+}
+
+.wa__block-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-800);
+}
+
+.wa__block-count {
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Repetir cada semana */
+.wa__repeat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  color: var(--gray-700);
+}
+
+.wa__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.wa__check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.wa__weeks {
+  width: 64px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wa__weeks:disabled {
+  background: var(--gray-50);
+  color: var(--gray-400);
+}
+
+.wa__summary {
+  font-size: 0.8125rem;
+  color: var(--gray-700);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa__foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--gray-100);
+  background: var(--white);
+}
+
+.wa__error {
+  margin-right: auto;
+  font-size: 0.8125rem;
+  color: var(--red);
+}
+
+/* ── Mini calendario (DayPicker.jsx) ── */
+.dpick {
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  max-width: 360px;
+}
+
+.dpick__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.dpick__month {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.dpick__month::first-letter {
+  text-transform: uppercase;
+}
+
+.dpick__nav {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--gray-600);
+  cursor: pointer;
+}
+
+.dpick__nav:hover {
+  background: var(--gray-50);
+}
+
+.dpick__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.dpick__wd {
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--gray-500);
+  padding: 2px 0;
+}
+
+.dpick__day {
+  position: relative;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--gray-800);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.dpick__day:hover {
+  background: var(--gray-50);
+}
+
+.dpick__day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dpick__day--outside,
+.dpick__day--past {
+  color: var(--gray-400);
+}
+
+.dpick__day--holiday {
+  background: var(--red-soft);
+}
+
+.dpick__day--today {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.dpick__day--selected,
+.dpick__day--selected:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--white);
+  font-weight: 600;
+}
+
+/* Ya tiene sesión ese día: punto debajo del número */
+.dpick__dot {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.dpick__day--selected .dpick__dot {
+  background: var(--white);
+}
+
+/* Móvil: una columna (la ventana ya es de pantalla completa) */
+@media (max-width: 640px) {
+  .wa__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 12px 16px;
+  }
+
+  .dpick {
+    max-width: none;
+  }
+
+  .dpick__day {
+    height: 40px;
+  }
+
+  .wa__summary {
+    white-space: normal;
+  }
+
+  .wa__foot .el__btn {
+    flex: 1;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .wa__foot .el__btn--primary {
+    flex: 2;
+  }
+}
