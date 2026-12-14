@@ -5,7 +5,7 @@ import { extractYouTubeId } from './youtubeHelpers';
 import { getBlockType, roundsText, formatIntensity } from './blockTypes';
 import {
   isCardioEntry, entryDoseText, entryIntensityText, cadenceText, formatDose, formatCardioIntensity,
-  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments
+  normalizeIntervals, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments, stationKind
 } from './cardioZones';
 
 /* PDF de una sesión: tabla compacta con miniaturas, con el mismo aspecto
@@ -72,13 +72,13 @@ const STRUCT_LINE = 3.6;
 const layoutOf = (block) => getBlockType(block?.type).layout || null;
 
 function columnLabels(layout) {
-  if (layout === 'mixed') return ['ESTACIÓN', 'DOSIS', 'INTENSIDAD', 'TIPO', 'NOTAS'];
+  if (layout === 'mixed') return ['ESTACIÓN', 'DOSIS', 'INTENSIDAD', 'CADENCIA', 'NOTAS'];
   if (layout) return ['EJERCICIO', 'DURACIÓN', 'INTENSIDAD', 'CADENCIA', 'NOTAS'];
   return ['EJERCICIO', 'REPS', 'INTENSIDAD', 'DESCANSO', 'NOTAS'];
 }
 
 // Texto de las columnas Reps/Dosis, Intensidad y la tercera (Descanso,
-// Cadencia o Tipo) de un ejercicio.
+// Cadencia) de un ejercicio.
 function rowCells(ex, block) {
   const layout = layoutOf(block);
   if (isCardioEntry(ex)) {
@@ -95,13 +95,13 @@ function rowCells(ex, block) {
     return {
       dose: entryDoseText(ex) || '—',
       intensity: entryIntensityText(ex),
-      third: layout === 'mixed' ? 'Cardio' : (cadenceText(ex) || '—'),
+      third: cadenceText(ex) || '—',
     };
   }
   return {
     dose: formatReps(ex),
     intensity: formatIntensity(ex),
-    third: layout === 'mixed' ? 'Fuerza' : layout ? '—' : formatRest(ex),
+    third: layout ? '—' : formatRest(ex),
   };
 }
 
@@ -269,7 +269,8 @@ function measureRow(doc, ex, info, cols, block, index) {
 
   const textLines = Math.max(nameLines.length, notesLines.length, repsLines.length, intensityLines.length, 1);
   const height = Math.max(THUMB_H, textLines * LINE + 0.6) + ROW_PAD * 2;
-  return { name, nameLines, notesLines, repsLines, intensityLines, third: cells.third, height };
+  const bar = layoutOf(block) === 'mixed' ? stationKind(ex).color : null;
+  return { name, nameLines, notesLines, repsLines, intensityLines, third: cells.third, bar, height };
 }
 
 function measureBlock(doc, block, exercisesById, cols) {
@@ -366,6 +367,12 @@ function drawRow(doc, x, y, w, { info, m }, cols, isLast) {
   const top = y + ROW_PAD;
   const textY = top + 2.6;
 
+  // Estación del mixto: barrita pequeña del color Cardio/Fuerza, a la izquierda
+  if (m.bar) {
+    doc.setFillColor(...hex(m.bar));
+    doc.rect(cx + 0.9, top + 1, 0.9, 4.5, 'F');
+  }
+
   // Ejercicio: miniatura, nombre (enlazado al vídeo) y ▶
   drawImage(doc, cx + 2, top, info?.imageData);
   const nx = cx + 2 + THUMB_W + 2.5;
@@ -399,7 +406,7 @@ function drawRow(doc, x, y, w, { info, m }, cols, isLast) {
   }
   cx += cols.intensity;
 
-  // Descanso (o cadencia, o Cardio/Fuerza en el mixto)
+  // Descanso (o cadencia en cardio)
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...GRAY_600);
   doc.text(fitText(doc, m.third, cols.rest - 3), cx + 2, textY);

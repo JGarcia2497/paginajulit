@@ -4,7 +4,7 @@ import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
 import './WorkoutPreviewModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { roundsText, formatIntensity, blockToneVars, getBlockType } from '../utils/blockTypes';
-import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments } from '../utils/cardioZones';
+import { isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText, mixedStructureText, blockZoneSegments, stationKind } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import { Clock, Dumbbell, ChevronDown, Copy, Pencil, Send, Layers } from 'lucide-react';
 
@@ -64,6 +64,7 @@ function PreviewExerciseRow({ ex, n, exercise, expanded, onToggle, layout }) {
         disabled={!hasNotes}
       >
         <span className="wpv__exercise-num">{n}.</span>
+        {layout === 'mixed' && <span className="station-bar" style={{ '--station-color': stationKind(ex).color }} role="img" aria-label={stationKind(ex).label} />}
         <PreviewThumb exercise={exercise} />
         <span className="wpv__exercise-name">{exercise?.name || 'Ejercicio'}</span>
         <span className="wpv__exercise-stat wpv__exercise-stat--goal">{formatObjetivo(ex, layout)}</span>
@@ -90,7 +91,7 @@ function CardioStructure({ block }) {
   return (
     <div className="wpv__cardio">
       {lines.length > 0 && <p className="wpv__cardio-lines">{lines.join(' · ')}</p>}
-      <ZoneStrip segments={blockZoneSegments(block)} />
+      {layout !== 'mixed' && <ZoneStrip segments={blockZoneSegments(block)} />}
     </div>
   );
 }

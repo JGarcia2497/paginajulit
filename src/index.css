@@ -1056,6 +1056,18 @@ textarea.el__input {
   background: var(--type-bar, var(--gray-400));
 }
 
+/* Barrita de una estación del Mixto: Cardio o Fuerza (como .block-bar, pero
+   del color de la clase de la estación). */
+.station-bar {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-block;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--station-color, var(--gray-400));
+}
+
 /* Aviso (sin bloquear) de que una fecha cae en festivo */
 .wa__holiday-warn {
   margin-top: 6px;

@@ -17,8 +17,15 @@ export const ZONES = [
   { id: 4, label: 'Z4', name: 'Fuerte', color: '#FB923C', height: 0.8 },
   { id: 5, label: 'Z5', name: 'Máxima', color: '#EF4444', height: 1 },
 ];
-// Estaciones de fuerza de un bloque mixto: barra gris baja (no es una zona).
-export const STRENGTH_BAR = { color: '#D1D5DB', height: 0.35 };
+// Estaciones de un bloque mixto: una barrita pequeña del color de su clase
+// (mismos colores que los tipos de bloque Cardio y Fuerza).
+export const STATION_KINDS = {
+  cardio: { label: 'Cardio', color: '#14B8A6' },
+  strength: { label: 'Fuerza', color: '#6366F1' },
+};
+export function stationKind(ex) {
+  return ex?.kind === 'cardio' ? STATION_KINDS.cardio : STATION_KINDS.strength;
+}
 export const ZONE_STRIP_HEIGHT = 48; // px
 
 export function zoneById(id) {
@@ -258,8 +265,8 @@ function segment(seconds, zone, label) {
   return {
     seconds: Math.max(1, seconds || 0),
     zone: z ? z.id : null,
-    color: z ? z.color : STRENGTH_BAR.color,
-    height: z ? z.height : STRENGTH_BAR.height,
+    color: z ? z.color : '#D1D5DB',
+    height: z ? z.height : 0.35,
     label,
   };
 }
@@ -305,24 +312,7 @@ export function blockZoneSegments(block) {
     return out;
   }
 
-  if (layout === 'mixed') {
-    const m = normalizeMixed(block.mixed);
-    const rounds = mixedUsesRounds(m) ? n : 1;
-    const entries = block.exercises || [];
-    for (let r = 0; r < rounds; r++) {
-      entries.forEach((ex, i) => {
-        const label = `${i + 1}. ${[ex.exerciseName, isCardioEntry(ex) ? entryDoseText(ex) : ex.plannedReps && `${ex.plannedReps} reps`].filter(Boolean).join(' · ')}`;
-        if (isCardioEntry(ex)) {
-          const zone = zoneOf(ex.cardioIntensityType, ex.cardioIntensityValue) || 3;
-          out.push(segment(entrySeconds(ex.doseUnit, ex.doseValue), zone, label));
-        } else {
-          out.push(segment(60, null, label));
-        }
-      });
-    }
-    return out;
-  }
-
+  // El Mixto no lleva franja: cada estación es una fila de texto (ver stationKind/stationText).
   return out;
 }
 

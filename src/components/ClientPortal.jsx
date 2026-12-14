@@ -3,7 +3,7 @@ import { roundsText, formatIntensity, blockToneVars, getBlockType, sessionKind }
 import { Check } from 'lucide-react';
 import {
   isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText,
-  mixedStructureText, mixedUsesRounds, blockZoneSegments
+  mixedStructureText, mixedUsesRounds, blockZoneSegments, stationKind
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import { storage, KEYS } from '../services/storage';
@@ -262,14 +262,19 @@ function CardioBlockLogger({ snapBlock, logged, readOnly, onChange, index }) {
           {lines.map(l => <li key={l}>{l}</li>)}
         </ul>
       )}
-      <ZoneStrip className="cp__cardio-strip" segments={blockZoneSegments(snapBlock)} />
+      {layout !== 'mixed' && <ZoneStrip className="cp__cardio-strip" segments={blockZoneSegments(snapBlock)} />}
 
       <ol className={`cp__cardio-exs ${layout === 'mixed' ? 'cp__cardio-exs--numbered' : ''}`}>
         {(snapBlock?.exercises || []).map((ex, i) => {
           const text = cardioEntryText(ex, layout);
           return (
             <li key={ex.id || i} className="cp__cardio-ex">
-              {layout === 'mixed' && <span className="cp__cardio-ex-num">{i + 1}</span>}
+              {layout === 'mixed' && (
+                <>
+                  <span className="cp__cardio-ex-num">{i + 1}</span>
+                  <span className="station-bar" style={{ '--station-color': stationKind(ex).color }} role="img" aria-label={stationKind(ex).label} />
+                </>
+              )}
               <div className="cp__cardio-ex-main">
                 <strong>{ex.exerciseName || 'Ejercicio'}</strong>
                 {text && <span className="cp__cardio-ex-dose">{text}</span>}

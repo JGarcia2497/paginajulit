@@ -15,7 +15,7 @@ import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
 import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber } from '../utils/blockTypes';
 import {
   DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
-  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, intervalTotalText, entryDoseText, entryIntensityText
+  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, intervalTotalText, entryDoseText, entryIntensityText
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import TagSelector from './builder/TagSelector';
@@ -1226,7 +1226,12 @@ export default function WorkoutBuilderView({
                         >
                           <div className="bld__ex-row">
                             {/* Mixto: estaciones numeradas */}
-                            {type.layout === 'mixed' && <span className="bld__station" aria-label={`Estación ${exIdx + 1}`}>{exIdx + 1}</span>}
+                            {type.layout === 'mixed' && (
+                              <>
+                                <span className="bld__station" aria-label={`Estación ${exIdx + 1}`}>{exIdx + 1}</span>
+                                <span className="station-bar" style={{ '--station-color': stationKind(ex).color }} title={stationKind(ex).label} role="img" aria-label={stationKind(ex).label} />
+                              </>
+                            )}
                             {original ? (
                               <button type="button" className="bld__ex-thumb" onClick={() => setPreviewEx(original)} aria-label={`Ver ${original.name}`}>
                                 <ExerciseThumb image={original.image} videoUrl={original.videoUrl} />
@@ -1355,7 +1360,7 @@ export default function WorkoutBuilderView({
                   )}
                   </DropList>
                   </SortableContext>
-                  {(type.layout === 'continuous' || type.layout === 'mixed') && (
+                  {type.layout === 'continuous' && (
                     <ZoneStrip className="bld__zstrip bld__zstrip--after" segments={blockZoneSegments(withNames(block))} />
                   )}
                 </section>

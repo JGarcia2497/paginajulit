@@ -147,6 +147,8 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   `block.intervals` / `block.mixed` y los ejercicios de cardio llevan
   `kind: 'cardio'`, `doseUnit/doseValue`, `cardioIntensityType/Value` y
   `cadence` (todo en `src/utils/cardioZones.js`, colores de zonas incluidos).
+  La franja por zonas es solo de Cardio continuo e Intervalos; en el Mixto
+  cada estación lleva una barrita pequeña Cardio/Fuerza (`.station-bar`).
   El tipo de sesión (Fuerza/Cardio/Mixto) se calcula con `sessionKind()` y no
   se enseña como etiqueta (solo filtro de la lista e icono en calendarios).
   "Bloque libre" ya no se ofrece: queda como tipo interno (`LEGACY_BLOCK_TYPES`)
