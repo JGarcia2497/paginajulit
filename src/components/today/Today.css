@@ -170,7 +170,7 @@
 /* "Ver todas (N)" / "Ver menos" */
 .today__more {
   align-self: flex-start;
-  height: 32px;
+  height: 36px;
   padding: 0 4px;
   border: none;
   background: transparent;
@@ -391,7 +391,7 @@
 
 .today__mini-btn {
   flex-shrink: 0;
-  height: 32px;
+  height: 36px;
   padding: 0 12px !important;
   font-size: 0.8125rem !important;
 }
@@ -446,8 +446,8 @@
 }
 
 .today__icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border: 1px solid var(--gray-200);
