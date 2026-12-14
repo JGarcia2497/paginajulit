@@ -528,6 +528,7 @@ export const storage = {
       description: workout.description,
       estimatedDurationMinutes: workout.estimatedDurationMinutes,
       tags: workout.tags || null,
+      kindOverride: workout.kindOverride || null,
       // Ids nuevos para bloques y ejercicios: son dos entrenamientos
       // independientes a partir de aquí, y reutilizar los mismos ids podría
       // confundir el drag&drop/las keys de React si ambos se llegan a
@@ -591,6 +592,7 @@ export const storage = {
           name: template.name,
           description: template.description || '',
           estimatedDurationMinutes: template.estimatedDurationMinutes || 60,
+          ...(template.kindOverride ? { kindOverride: template.kindOverride } : {}),
           // Bloque: tipo, nombre, descripción y series. Firestore rechaza
           // undefined, así que los campos que falten en plantillas antiguas
           // se guardan vacíos y los retirados no se copian.
@@ -1404,7 +1406,7 @@ export const storage = {
           type: 'workout',
           date: scheduledDate,
           title: wa.plannedSnapshot?.name || 'Entrenamiento',
-          kind: sessionKind(wa.plannedSnapshot?.blocks),
+          kind: sessionKind(wa.plannedSnapshot?.blocks, wa.plannedSnapshot?.kindOverride),
           clientId: wa.clientId,
           clientName: getClientName(wa.clientId),
           ...getCoachInfo(wa.clientId),

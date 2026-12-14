@@ -148,20 +148,31 @@ export function roundsText(block) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/* ── Tipo de sesión: Fuerza, Cardio o Mixto, según sus bloques ──
-   Solo cardio → Cardio; algún mixto, o cardio y fuerza juntos → Mixto; lo
-   demás (también las sesiones antiguas) → Fuerza. */
+/* ── Tipo de sesión: Fuerza, Cardio o Mixto ──
+   Lo elige el entrenador en el constructor (campo `kindOverride` de la
+   sesión); si no lo ha elegido, se calcula según los bloques, sin contar
+   Preparación (calentamiento) ni los antiguos sin tipo:
+   - Solo bloques de cardio (con o sin preparación) → Cardio.
+   - Cardio y/o Mixto son la mitad o más de los bloques → Mixto.
+   - Si no (predomina la fuerza, aunque acabe con cardio o Hyrox) → Fuerza.
+   Las sesiones antiguas sin bloques de cardio son Fuerza. */
 export const SESSION_KINDS = {
-  strength: { id: 'strength', label: 'Fuerza', color: '#6366F1' },
-  cardio: { id: 'cardio', label: 'Cardio', color: '#14B8A6' },
-  mixed: { id: 'mixed', label: 'Mixto', color: '#8B5CF6' },
+  strength: { id: 'strength', label: 'Fuerza', color: '#DC2626' },
+  mixed: { id: 'mixed', label: 'Mixto', color: '#2563EB' },
+  cardio: { id: 'cardio', label: 'Cardio', color: '#16A34A' },
 };
 
-export function sessionKind(blocks) {
-  const families = new Set((blocks || []).map(b => getBlockType(b?.type).family).filter(Boolean));
-  if (families.has('mixed') || (families.has('cardio') && families.has('strength'))) return 'mixed';
-  if (families.has('cardio')) return 'cardio';
-  return 'strength';
+export function autoSessionKind(blocks) {
+  const fams = (blocks || []).map(b => getBlockType(b?.type).family).filter(Boolean);
+  if (fams.length === 0) return 'strength';
+  if (fams.every(f => f === 'cardio')) return 'cardio';
+  const notStrength = fams.filter(f => f !== 'strength').length;
+  return notStrength * 2 >= fams.length ? 'mixed' : 'strength';
+}
+
+/* `override`: el valor elegido a mano ('strength' | 'mixed' | 'cardio') o vacío. */
+export function sessionKind(blocks, override) {
+  return SESSION_KINDS[override] ? override : autoSessionKind(blocks);
 }
 
 /** ¿El bloque es de cardio (continuo, intervalos o mixto)? */

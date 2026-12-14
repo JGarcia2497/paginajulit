@@ -277,7 +277,7 @@ export default function WorkoutManager() {
     }
 
     if (kindFilter) {
-      result = result.filter(w => sessionKind(w.blocks) === kindFilter);
+      result = result.filter(w => sessionKind(w.blocks, w.kindOverride) === kindFilter);
     }
 
     if (search.trim()) {
@@ -345,7 +345,7 @@ export default function WorkoutManager() {
               >
                 {w.name}
               </button>
-              <SessionKindTag kind={sessionKind(w.blocks)} />
+              <SessionKindTag kind={sessionKind(w.blocks, w.kindOverride)} />
             </div>
             {/* En tarjetas la línea de etiquetas siempre ocupa su sitio, para que
                 descripción, fecha y acciones queden a la misma altura en todas. */}

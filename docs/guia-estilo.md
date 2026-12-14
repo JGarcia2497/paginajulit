@@ -68,13 +68,17 @@ acaso".
   clase (Cardio turquesa, Fuerza índigo; `stationKind()`), nombre completo y
   dosis · intensidad en texto ("1000 m · Z3"). Mismo alto de fila y misma
   letra que el resto del constructor.
-- **Tipo de sesión** (Fuerza, Cardio, Mixto): se calcula con `sessionKind()`
-  de `blockTypes.js`. En la lista de sesiones se enseña como etiqueta
-  discreta (`SessionKindTag`: punto de color de 6 px + texto gris de 11 px,
-  sin borde ni fondo) en la misma línea que el nombre, sin sumar altura a la
-  tarjeta. Además es opción del filtro "Tipo" y, en los calendarios de Hoy y
-  Agenda, un icono gris pequeño (`SessionKindIcon`). En el resto de sitios
-  (constructor, vista previa, portal, PDF) no se enseña.
+- **Tipo de sesión** (Fuerza rojo `#DC2626`, Mixto azul `#2563EB`, Cardio
+  verde `#16A34A`; `SESSION_KINDS` de `blockTypes.js`). Lo elige el entrenador
+  en el constructor ("Tipo de sesión": Auto / Fuerza / Mixto / Cardio, campo
+  `kindOverride`); en Auto se calcula con `sessionKind()` sin contar
+  Preparación: solo cardio → Cardio; cardio y mixto son la mitad o más →
+  Mixto; si predomina la fuerza (aunque acabe con cardio o Hyrox) → Fuerza.
+  En la lista de sesiones se enseña como etiqueta discreta
+  (`SessionKindTag`: punto de color de 6 px + texto gris de 11 px, sin borde
+  ni fondo) en la línea del nombre, sin sumar altura. Además es opción del
+  filtro "Tipo" y, en Hoy y Agenda, un icono gris pequeño (`SessionKindIcon`).
+  En el resto de sitios (vista previa, portal, PDF) no se enseña.
 
 ## 3. Rejillas y listas
 

@@ -686,7 +686,7 @@ function WorkoutLoggerModal({
               </div>
 
               {/* El RIR no tiene sentido en una sesión solo de cardio */}
-              {sessionKind(assignment.plannedSnapshot?.blocks) !== 'cardio' && (
+              {sessionKind(assignment.plannedSnapshot?.blocks, assignment.plannedSnapshot?.kindOverride) !== 'cardio' && (
                 <div className="el__field">
                   <span className="el__label" id="fb-rir-label">RIR promedio (repeticiones en reserva)</span>
                   <RatingPicker value={feedbackRir} onChange={setFeedbackRir} min={0} max={5} labelId="fb-rir-label" />

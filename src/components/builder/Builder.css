@@ -210,6 +210,8 @@
   align-items: start;
 }
 .bld__meta > .tsel { grid-column: 1 / -1; }
+.bld__kind { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bld__kind-hint { font-size: 11px; color: var(--gray-500); }
 .bld__field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bld__label { font-size: 11px; font-weight: 700; color: var(--gray-600); }
 .bld__input {

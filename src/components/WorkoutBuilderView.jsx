@@ -12,7 +12,7 @@ import ExerciseFormModal from './ExerciseFormModal';
 import ExerciseCategoryManager from './ExerciseCategoryManager';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
-import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber } from '../utils/blockTypes';
+import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 import {
   DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
   DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, intervalTotalText, entryDoseText, entryIntensityText
@@ -375,6 +375,7 @@ export default function WorkoutBuilderView({
     description: '',
     estimatedDurationMinutes: 45,
     tags: { groupIds: [], subgroupIds: [], clientIds: [] },
+    kindOverride: '',
     blocks: []
   });
 
@@ -447,6 +448,7 @@ export default function WorkoutBuilderView({
         description: migrarDescripcion(editingWorkout),
         estimatedDurationMinutes: editingWorkout.estimatedDurationMinutes || 45,
         tags: getTagIds(editingWorkout),
+        kindOverride: editingWorkout.kindOverride || '',
         blocks
       };
       setWorkoutForm(loaded);
@@ -457,6 +459,7 @@ export default function WorkoutBuilderView({
         description: '',
         estimatedDurationMinutes: 45,
         tags: { groupIds: [], subgroupIds: [], clientIds: [] },
+        kindOverride: '',
         blocks: []
       };
       setWorkoutForm(empty);
@@ -829,6 +832,8 @@ export default function WorkoutBuilderView({
       description: workoutForm.description.trim(),
       estimatedDurationMinutes: Number(workoutForm.estimatedDurationMinutes) || 45,
       tags: workoutForm.tags,
+      // null = automático (con merge, null borra la elección anterior)
+      kindOverride: workoutForm.kindOverride || null,
       blocks: workoutForm.blocks.map(b => {
         const layout = getBlockType(b.type).layout;
         const out = {
@@ -1085,6 +1090,24 @@ export default function WorkoutBuilderView({
               value={workoutForm.tags}
               onChange={tags => setWorkoutForm(w => ({ ...w, tags }))}
             />
+            <div className="bld__kind">
+              <span className="bld__label" id="wb-kind-label">Tipo de sesión</span>
+              <SegmentedControl
+                size="sm"
+                ariaLabel="Tipo de sesión"
+                value={workoutForm.kindOverride || ''}
+                onChange={v => setWorkoutForm(w => ({ ...w, kindOverride: v }))}
+                options={[
+                  { value: '', label: 'Auto', title: 'Se calcula según los bloques' },
+                  ...Object.values(SESSION_KINDS).map(k => ({ value: k.id, label: k.label }))
+                ]}
+              />
+              <span className="bld__kind-hint">
+                {workoutForm.kindOverride
+                  ? 'Elegido por ti'
+                  : `Automático: ${SESSION_KINDS[sessionKind(workoutForm.blocks)].label}, según los bloques`}
+              </span>
+            </div>
           </section>
 
           {formError && <p className="bld__error" role="alert">{formError}</p>}

@@ -18,7 +18,7 @@ export function assignmentToEvent(a, clientName, todayKey) {
     type: 'workout',
     date,
     title: a.plannedSnapshot?.name || 'Sesión',
-    kind: sessionKind(a.plannedSnapshot?.blocks),
+    kind: sessionKind(a.plannedSnapshot?.blocks, a.plannedSnapshot?.kindOverride),
     clientId: a.clientId,
     clientName,
     status: a.status,
