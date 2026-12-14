@@ -164,7 +164,25 @@ export const DEFAULT_MIXED = { format: 'rounds', durationMin: null, restSec: 60 
 /* Cardio continuo: calentamiento y vuelta a la calma opcionales (minutos),
    antes y después de los ejercicios. Van en `block.continuous`. */
 export function normalizeContinuous(cfg) {
-  return { warmupMin: num(cfg?.warmupMin), cooldownMin: num(cfg?.cooldownMin) };
+  const c = cfg || {};
+  return {
+    warmupMin: num(c.warmupMin),
+    workUnit: DOSE_UNITS.some(u => u.id === c.workUnit) ? c.workUnit : 'min',
+    workValue: num(c.workValue),
+    workIntensityType: c.workIntensityType || '',
+    workIntensityValue: c.workIntensityValue ?? null,
+    cooldownMin: num(c.cooldownMin),
+  };
+}
+
+/** Dosis e intensidad de un ejercicio del cardio continuo: las del bloque
+ *  ("Trabajo"), o las del propio ejercicio en las sesiones antiguas. */
+export function continuousEntry(block, ex) {
+  const c = normalizeContinuous(block?.continuous);
+  if (c.workValue !== null && c.workValue > 0) {
+    return { doseUnit: c.workUnit, doseValue: c.workValue, cardioIntensityType: c.workIntensityType, cardioIntensityValue: c.workIntensityValue };
+  }
+  return ex;
 }
 
 /** Lo que dura una serie del cardio continuo (suma de sus ejercicios):
@@ -173,8 +191,9 @@ export function continuousWork(block) {
   let seconds = 0;
   let meters = 0;
   (block?.exercises || []).filter(isCardioEntry).forEach(ex => {
-    const s = doseSeconds(ex.doseUnit, ex.doseValue);
-    const m = doseMeters(ex.doseUnit, ex.doseValue);
+    const e = continuousEntry(block, ex);
+    const s = doseSeconds(e.doseUnit, e.doseValue);
+    const m = doseMeters(e.doseUnit, e.doseValue);
     if (s !== null) seconds += s;
     if (m !== null) meters += m;
   });
@@ -383,7 +402,8 @@ export function blockZoneSegments(block) {
     const warm = normalizeContinuous(block.continuous).warmupMin;
     if (warm) out.push(segment(warm * 60, 1, `Calentamiento · ${formatDuration(warm * 60)}`));
     for (let i = 0; i < n; i++) {
-      entries.forEach(ex => {
+      entries.forEach(item => {
+        const ex = { ...item, ...continuousEntry(block, item) };
         const zone = zoneOf(ex.cardioIntensityType, ex.cardioIntensityValue) || 2;
         out.push(segment(entrySeconds(ex.doseUnit, ex.doseValue, 600), zone,
           [ex.exerciseName, entryDoseText(ex), entryIntensityText(ex)].filter(Boolean).join(' · ')));

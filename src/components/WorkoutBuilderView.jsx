@@ -15,7 +15,7 @@ import { loadGroupCatalog, getTagIds } from '../utils/clientGroups';
 import { BLOCK_TYPES, getBlockType, formatIntensity, blockToneVars, nextBlockName, autoNameNumber, SESSION_KINDS, sessionKind } from '../utils/blockTypes';
 import {
   DOSE_UNITS, CARDIO_INTENSITY_TYPES, MIXED_FORMATS, isCardioEntry, normalizeIntervals, normalizeMixed,
-  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, normalizeContinuous, continuousWorkText, continuousMainText, continuousTotalText, intervalTotalText, entryDoseText, entryIntensityText
+  DEFAULT_INTERVALS, DEFAULT_MIXED, mixedUsesRounds, blockZoneSegments, stationKind, normalizeContinuous, continuousMainText, continuousTotalText, intervalTotalText, entryDoseText, entryIntensityText
 } from '../utils/cardioZones';
 import ZoneStrip from './ui/ZoneStrip';
 import TagSelector from './builder/TagSelector';
@@ -141,6 +141,16 @@ function entradaNueva(exercise, id) {
   return normalizarEjercicio({ id, exerciseId: exercise?.id, plannedReps: '10', restSeconds: 90, instructions: '' }, 0);
 }
 
+// Cardio continuo: si la sesión es antigua y el "Trabajo" no está en el
+// bloque, se toma de su primer ejercicio de cardio.
+function continuousConMigracion(b) {
+  const c = normalizeContinuous(b.continuous);
+  if (c.workValue !== null && c.workValue > 0) return c;
+  const first = (b.exercises || []).find(e => isCardioEntry(e) && Number(e.doseValue) > 0);
+  if (!first) return c;
+  return { ...c, workUnit: first.doseUnit || c.workUnit, workValue: Number(first.doseValue), workIntensityType: first.cardioIntensityType || '', workIntensityValue: first.cardioIntensityValue ?? null };
+}
+
 function normalizarBloque(b) {
   return {
     id: b.id || generateUUID(),
@@ -152,7 +162,7 @@ function normalizarBloque(b) {
     exercises: (b.exercises || []).map(normalizarEjercicio),
     // Estructura de los bloques de cardio (solo en su tipo)
     ...(b.type === 'intervals' ? { intervals: normalizeIntervals(b.intervals) } : {}),
-    ...(b.type === 'cardio_continuous' ? { continuous: normalizeContinuous(b.continuous) } : {}),
+    ...(b.type === 'cardio_continuous' ? { continuous: continuousConMigracion(b) } : {}),
     ...(b.type === 'mixed' ? { mixed: normalizeMixed(b.mixed) } : {})
   };
 }
@@ -168,6 +178,7 @@ function bloqueNuevo(type, blocks = []) {
     rounds: type.defaultRounds,
     exercises: [],
     ...(type.id === 'intervals' ? { intervals: { ...DEFAULT_INTERVALS } } : {}),
+    ...(type.id === 'cardio_continuous' ? { continuous: { ...normalizeContinuous(null), workIntensityType: 'zone' } } : {}),
     ...(type.id === 'mixed' ? { mixed: { ...DEFAULT_MIXED } } : {})
   };
 }
@@ -322,9 +333,12 @@ function ContinuousEditor({ block, onChange }) {
           <em>min</em>
         </span>
       </label>
-      <div className="bld__cf bld__cf--calc" aria-live="polite">
+      <div className="bld__cf">
         <span>Trabajo</span>
-        <strong>{continuousWorkText(block) || '—'}</strong>
+        <span className="bld__cf-row">
+          <DoseField label="Trabajo" unit={c.workUnit} value={c.workValue} onUnit={v => onChange('workUnit', v)} onValue={v => onChange('workValue', v)} />
+          <CardioIntensityField label="Intensidad del trabajo" type={c.workIntensityType} value={c.workIntensityValue} onType={v => onChange('workIntensityType', v)} onValue={v => onChange('workIntensityValue', v)} />
+        </span>
       </div>
       <div className="bld__cf bld__cf--calc" aria-live="polite">
         <span>Parte principal</span>
@@ -548,7 +562,7 @@ export default function WorkoutBuilderView({
         const next = { ...b, type: typeId, name: keepName ? b.name : nextBlockName(prev.blocks, typeId, b.id) };
         if (typeId === 'intervals' && !next.intervals) next.intervals = { ...DEFAULT_INTERVALS };
         if (typeId === 'mixed' && !next.mixed) next.mixed = { ...DEFAULT_MIXED };
-        if (typeId === 'cardio_continuous' && !next.continuous) next.continuous = { warmupMin: null };
+        if (typeId === 'cardio_continuous' && !next.continuous) next.continuous = { ...normalizeContinuous(null), workIntensityType: 'zone' };
         return next;
       })
     }));
@@ -917,6 +931,17 @@ export default function WorkoutBuilderView({
         if (layout !== 'intervals') delete out.intervals;
         if (layout !== 'mixed') delete out.mixed;
         if (layout !== 'continuous') delete out.continuous;
+        // Cardio continuo: el "Trabajo" del bloque pasa a cada ejercicio, así
+        // el portal, la vista previa y el PDF lo leen igual que siempre.
+        if (layout === 'continuous') {
+          const w = normalizeContinuous(out.continuous);
+          out.continuous = w;
+          if (w.workValue !== null && w.workValue > 0) {
+            out.exercises = out.exercises.map(ex => (isCardioEntry(ex)
+              ? { ...ex, doseUnit: w.workUnit, doseValue: w.workValue, cardioIntensityType: w.workIntensityValue === null || w.workIntensityValue === '' ? '' : w.workIntensityType, cardioIntensityValue: w.workIntensityValue === '' ? null : w.workIntensityValue }
+              : ex));
+          }
+        }
         return out;
       })
     };
@@ -1336,7 +1361,7 @@ export default function WorkoutBuilderView({
                               <div className="bld__ex-fields">
                                 {/* En intervalos, duración e intensidad van en la
                                     estructura del bloque: aquí solo la cadencia. */}
-                                {type.layout !== 'intervals' && (
+                                {type.layout !== 'intervals' && type.layout !== 'continuous' && (
                                   <>
                                     <DoseField unit={ex.doseUnit} value={ex.doseValue} onUnit={v => setField('doseUnit', v)} onValue={v => setField('doseValue', v)} />
                                     <CardioIntensityField type={ex.cardioIntensityType} value={ex.cardioIntensityValue} onType={v => setField('cardioIntensityType', v)} onValue={v => setField('cardioIntensityValue', v)} />
