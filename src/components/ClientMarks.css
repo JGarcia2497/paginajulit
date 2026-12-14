@@ -1,0 +1,65 @@
+/* Marcas (1RM) de un cliente. Densidad de la guía de estilo: filas de 44 px. */
+.mk { display: flex; flex-direction: column; gap: 12px; }
+.mk__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.mk__count { margin: 0; font-size: 0.8125rem; color: var(--gray-600); }
+.mk__count strong { color: var(--gray-900); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.mk__btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+  border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white);
+  color: var(--gray-700); font: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer;
+}
+.mk__btn:hover { border-color: var(--gray-300); background: var(--gray-50); }
+.mk__btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mk__btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.mk__btn:disabled { opacity: 0.6; cursor: default; }
+
+.mk__form {
+  display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px auto; gap: 12px; align-items: end;
+  padding: 12px; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md);
+}
+.mk__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mk__label { font-size: 0.75rem; font-weight: 500; color: var(--gray-600); }
+.mk__input {
+  height: 36px; padding: 0 10px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+  font: inherit; font-size: 0.875rem; background: var(--white); color: var(--gray-900); width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.mk__input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.mk__form-actions { display: flex; gap: 8px; }
+
+.mk__state { margin: 0; padding: 16px 0; font-size: 0.875rem; color: var(--gray-500); display: flex; gap: 8px; align-items: center; }
+
+.mk__table { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); overflow: hidden; }
+.mk__row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 100px 120px 110px 96px; gap: 12px;
+  align-items: center; min-height: 44px; padding: 6px 12px; font-size: 0.875rem;
+  border-bottom: 1px solid var(--gray-100);
+}
+.mk__group:last-child .mk__row:last-child { border-bottom: 0; }
+.mk__row--head { min-height: 32px; font-size: 0.75rem; font-weight: 600; color: var(--gray-600); background: var(--gray-50); }
+.mk__row--old { background: var(--gray-50); font-size: 0.8125rem; }
+.mk__name { font-weight: 600; color: var(--gray-900); overflow-wrap: anywhere; }
+.mk__num { text-align: right; font-variant-numeric: tabular-nums; }
+.mk__kg { font-weight: 600; color: var(--gray-900); }
+.mk__muted { color: var(--gray-500); font-size: 0.8125rem; }
+.mk__cell-end { display: flex; justify-content: flex-end; gap: 4px; }
+.mk__toggle, .mk__icon {
+  display: inline-flex; align-items: center; gap: 2px; height: 28px; min-width: 28px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent;
+  color: var(--gray-600); font: inherit; font-size: 0.8125rem; cursor: pointer; justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.mk__toggle:hover, .mk__icon:hover { background: var(--gray-100); color: var(--gray-900); }
+.mk__icon:hover { color: var(--red); }
+
+@media (max-width: 768px) {
+  .mk__form { grid-template-columns: 1fr 1fr; }
+  .mk__field--ex, .mk__form-actions { grid-column: 1 / -1; }
+  .mk__row { grid-template-columns: minmax(0, 1fr) 76px 76px; row-gap: 2px; }
+  .mk__row > :nth-child(4) { display: none; }
+  .mk__row > :nth-child(3) { grid-column: 1; grid-row: 2; }
+  .mk__row > :nth-child(5) { grid-column: 3; grid-row: 2; }
+  .mk__row--head > :nth-child(3), .mk__row--head > :nth-child(5) { display: none; }
+}
+.mk__form .fsel__trigger { height: 36px; min-height: 36px; }

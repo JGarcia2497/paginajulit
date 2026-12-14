@@ -95,3 +95,16 @@ export function isWithinPeriod(dateValue, periodDays) {
   limitDate.setDate(limitDate.getDate() - periodDays);
   return targetDate >= limitDate && targetDate <= new Date();
 }
+
+/**
+ * Día "AAAA-MM-DD" como "lun 14 dic" (con el año si no es el actual:
+ * "lun 14 dic 2025"). Para las fechas de las listas, según la guía de estilo.
+ */
+export function formatDayKey(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(key || ''));
+  if (!m) return '—';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const text = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
+    .format(d).replace(/\./g, '').replace(',', '');
+  return d.getFullYear() === new Date().getFullYear() ? text : `${text} ${d.getFullYear()}`;
+}

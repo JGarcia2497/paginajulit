@@ -3,6 +3,7 @@ import { firestoreService } from './firestoreService.js';
 import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivateAssignmentTx, saveResultTx, reviewResult } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 import { sessionKind } from '../utils/blockTypes.js';
+import { buildMarkMap, marksFromTests } from '../utils/marks.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
   // Catálogos Normalizados V4
@@ -455,6 +456,42 @@ export const storage = {
     saved.updatedAt = new Date().toISOString();
     await firestoreService.setDocument('test_definitions', String(saved.id), saved);
     return saved;
+  },
+
+  // MARCAS (1RM) del deportista: cada una es un registro con su fecha; las
+  // nuevas no sustituyen a las anteriores (historial). Ver utils/marks.js.
+  getClientMarks: async (clientId) => getClientCollection('client_marks', clientId),
+  saveClientMark: async ({ clientId, exerciseId, exerciseName, value, date }) => {
+    const orgId = sessionService.getOrgId();
+    const now = new Date().toISOString();
+    const saved = {
+      id: generateUUID(),
+      orgId,
+      clientId: String(clientId),
+      exerciseId: String(exerciseId),
+      exerciseName: String(exerciseName || ''),
+      value: Number(value),
+      date: String(date),
+      source: 'coach',
+      createdBy: sessionService.getUserId() || '',
+      createdAt: now,
+      updatedAt: now
+    };
+    await firestoreService.setDocument('client_marks', saved.id, saved);
+    return saved;
+  },
+  deleteClientMark: async (id) => firestoreService.deleteDocument('client_marks', String(id)),
+  // Todas las marcas vigentes: las anotadas a mano y las de los tests de 1RM.
+  // Devuelve { marks, map }: marks = lista plana, map = Map por ejercicio.
+  getClientMarkData: async (clientId) => {
+    const [manual, results, definitions, exercises] = await Promise.all([
+      storage.getClientMarks(clientId),
+      storage.getTestResults(clientId),
+      storage.getTestDefinitions(),
+      storage.getExercises()
+    ]);
+    const marks = [...manual, ...marksFromTests(results, definitions, exercises)];
+    return { marks, map: buildMarkMap(marks) };
   },
 
   // RESULTADOS DE TESTS

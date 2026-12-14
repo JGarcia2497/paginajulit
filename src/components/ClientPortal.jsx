@@ -13,6 +13,7 @@ import { formatDate, toDateKey } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
 import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
+import ClientMarks from './ClientMarks';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf, EMPTY_CARDIO_SUMMARY, cardioTotalsFromBlocks } from '../utils/workoutResult';
@@ -1245,6 +1246,14 @@ export default function ClientPortal() {
           Mis Récords
         </button>
         <button
+          className={`cp__tab-btn ${activeTab === 'marks' ? 'cp__tab-btn--active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'marks'}
+          onClick={() => setActiveTab('marks')}
+        >
+          Mis Marcas
+        </button>
+        <button
           className={`cp__tab-btn ${activeTab === 'metrics' ? 'cp__tab-btn--active' : ''}`}
           role="tab"
           aria-selected={activeTab === 'metrics'}
@@ -1682,6 +1691,10 @@ export default function ClientPortal() {
             </div>
           )}
         </div>
+      )}
+
+      {activeTab === 'marks' && userProfile?.clientId && (
+        <ClientMarks clientId={userProfile.clientId} readOnly />
       )}
 
       {/* PESTAÑA NUEVA: MIS RÉCORDS */}

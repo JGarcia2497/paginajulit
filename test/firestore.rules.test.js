@@ -54,6 +54,9 @@ beforeEach(async () => {
       await db.collection(coll).doc(`${coll}_A`).set({ orgId: 'orgA', clientId: 'clientDocA', text: 'A' });
       await db.collection(coll).doc(`${coll}_A2`).set({ orgId: 'orgA', clientId: 'clientDocA2', text: 'A2' });
     }
+    // Marcas (1RM): una por cliente de orgA.
+    await db.collection('client_marks').doc('marks_A').set({ orgId: 'orgA', clientId: 'clientDocA', exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 100, date: '2026-01-10', source: 'coach' });
+    await db.collection('client_marks').doc('marks_A2').set({ orgId: 'orgA', clientId: 'clientDocA2', exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 80, date: '2026-01-10', source: 'coach' });
     await db.collection('workouts').doc('workoutA').set({ orgId: 'orgA', name: 'Workout A' });
     await db.collection('workout_assignments').doc('assignmentA').set({ orgId: 'orgA', clientId: 'clientDocA' });
     await db.collection('workout_results').doc('resultA').set({ orgId: 'orgA', clientId: 'clientDocA' });
@@ -245,6 +248,61 @@ describe('Firestore Security Rules', () => {
       }
     });
   });
+  // ── Marcas (1RM) del deportista ──
+  describe('Marcas (1RM)', () => {
+    const marca = (clientId, extra = {}) => ({ id: 'm', createdBy: 'coachA', createdAt: '2026-02-01T10:00:00.000Z', orgId: 'orgA', clientId, exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 120, date: '2026-02-01', source: 'coach', ...extra });
+    const byClient = (db, clientId, orgId = 'orgA') =>
+      db.collection('client_marks').where('orgId', '==', orgId).where('clientId', '==', clientId).get();
+
+    it('Sin sesión o sin ficha no se leen', async () => {
+      await assertFails(getUnauthDb().collection('client_marks').doc('marks_A').get());
+      await assertFails(getDb('pendingUser').collection('client_marks').doc('marks_A').get());
+      await assertFails(byClient(getDb('pendingUser'), 'clientDocA'));
+    });
+
+    it('El entrenador lee y escribe las de sus clientes, no las de otros', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(byClient(db, 'clientDocA'));
+      await assertFails(byClient(db, 'clientDocA2'));
+      await assertSucceeds(db.collection('client_marks').doc('nueva').set(marca('clientDocA')));
+      await assertFails(db.collection('client_marks').doc('ajena').set(marca('clientDocA2')));
+      await assertFails(db.collection('client_marks').doc('marks_A2').delete());
+      await assertSucceeds(db.collection('client_marks').doc('marks_A').delete());
+    });
+
+    it('El owner escribe las de su organización, no las de otra', async () => {
+      await assertSucceeds(getDb('ownerA').collection('client_marks').doc('nueva').set(marca('clientDocA2')));
+      await assertFails(getDb('ownerB').collection('client_marks').doc('marks_A').get());
+      await assertFails(getDb('ownerB').collection('client_marks').doc('x').set(marca('clientDocA')));
+    });
+
+    it('El deportista ve las suyas, no las de otro, y no escribe ninguna', async () => {
+      const db = getDb('clientA');
+      await assertSucceeds(db.collection('client_marks').doc('marks_A').get());
+      await assertSucceeds(byClient(db, 'clientDocA'));
+      await assertFails(db.collection('client_marks').doc('marks_A2').get());
+      await assertFails(byClient(db, 'clientDocA2'));
+      await assertFails(db.collection('client_marks').doc('mia').set(marca('clientDocA')));
+      await assertFails(db.collection('client_marks').doc('marks_A').update({ value: 200 }));
+      await assertFails(db.collection('client_marks').doc('marks_A').delete());
+    });
+
+    it('Una marca tiene que ser válida', async () => {
+      const db = getDb('coachA');
+      await assertFails(db.collection('client_marks').doc('v1').set(marca('clientDocA', { value: -5 })));
+      await assertFails(db.collection('client_marks').doc('v2').set(marca('clientDocA', { value: 5000 })));
+      await assertFails(db.collection('client_marks').doc('v3').set(marca('clientDocA', { value: '100' })));
+      await assertFails(db.collection('client_marks').doc('v4').set(marca('clientDocA', { date: '1 de enero' })));
+      await assertFails(db.collection('client_marks').doc('v5').set(marca('clientDocA', { extra: 'x' })));
+      await assertFails(db.collection('client_marks').doc('v6').set(marca('clientDocA', { source: 'test' })));
+    });
+
+    it('Una marca no se cambia de deportista', async () => {
+      await assertFails(getDb('coachA').collection('client_marks').doc('marks_A').update({ clientId: 'clientDocA2' }));
+      await assertSucceeds(getDb('coachA').collection('client_marks').doc('marks_A').update({ value: 105 }));
+    });
+  });
+
   // ── Ejercicios favoritos: cada entrenador en su propio perfil ──
   describe('Ejercicios favoritos', () => {
     it('Un entrenador guarda y quita sus favoritos en su perfil', async () => {

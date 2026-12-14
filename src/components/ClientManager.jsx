@@ -8,6 +8,7 @@ import { Tags, Plus, ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
+import ClientMarks from './ClientMarks';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { useAuth } from '../contexts/AuthProvider';
@@ -336,6 +337,9 @@ function ClientDetail({
         <button className={`cm__detail-tab-btn ${activeTab === 'assessments' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('assessments')}>
           Valoraciones
         </button>
+        <button className={`cm__detail-tab-btn ${activeTab === 'marks' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('marks')}>
+          Marcas
+        </button>
         <button className={`cm__detail-tab-btn ${activeTab === 'analytics' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('analytics')}>
           Analítica de Ejercicios
         </button>
@@ -458,6 +462,10 @@ function ClientDetail({
 
         {activeTab === 'assessments' && (
           <AssessmentTab clientId={client.id} />
+        )}
+
+        {activeTab === 'marks' && (
+          <ClientMarks clientId={client.id} />
         )}
 
         {activeTab === 'analytics' && (
