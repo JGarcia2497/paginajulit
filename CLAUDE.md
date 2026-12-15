@@ -169,6 +169,11 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   concretos de la aparición que toca a cada cliente (`cycleRef` en el bloque y
   `cycleIds` en la asignación); `storage.buildCycleSnapshotBlock`. El modal de
   asignar enseña la aparición de cada cliente y deja corregirla.
+- Reglas de ciclo (fase 9b): cada ejercicio puede llevar varias (`row.rules`, con
+  ámbito `scope` = todas o sesiones A, B…). Se aplican en orden sobre la semana 1
+  y se recalculan solas (`recomputeRow` en `utils/cycles.js`); una casilla
+  editada a mano pasa a `row.manual` y ya no las sigue. Las filas sin `rules`
+  (ciclos antiguos) no se recalculan nunca.
 - Programas: "Crear desde sesiones" (`ProgramFromSessionsModal`, `utils/programSessions.js`)
   genera un borrador semana a semana que se abre en el constructor. Al asignar
   un programa (`ProgramAssignmentModal`) se crean sus sesiones día a día
