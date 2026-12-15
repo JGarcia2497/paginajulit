@@ -162,7 +162,7 @@ export function roundsText(block) {
   if (type.id === 'cycle') {
     const r = block?.cycleRef;
     if (r?.week) return occurrenceText(r.week, r.session);
-    return `Aparición de ejemplo: ${occurrenceLabel(1, 0)}`;
+    return `Aparición de ejemplo: ${block?.exampleLabel || occurrenceLabel(1, 0)}`;
   }
   if (type.layout === 'mixed') {
     const f = block?.mixed?.format;

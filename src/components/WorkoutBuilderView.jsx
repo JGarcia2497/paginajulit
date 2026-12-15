@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { toast } from '../utils/toast';
-import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical } from 'lucide-react';
+import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical, Eye } from 'lucide-react';
+import CycleBlockPanel from './builder/CycleBlockPanel';
 import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS, generateUUID } from '../services/storage';
@@ -23,7 +24,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useStoredState } from '../hooks/useStoredState';
 import PanelResizer from './builder/PanelResizer';
 import FilterSelect from './ui/FilterSelect';
-import { occurrenceLabel } from '../utils/cycles';
+import { occurrenceLabel, occurrenceAt, normalizeCycle } from '../utils/cycles';
 import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
 import ExercisePreviewModal from './builder/ExercisePreviewModal';
 import SegmentedControl from './ui/SegmentedControl';
@@ -116,7 +117,7 @@ function normalizarBloque(b) {
     rounds: Number(b.rounds) || 1,
     exercises: b.type === 'cycle' ? [] : (b.exercises || []).map(normalizarEjercicio),
     // Bloque de ciclo (fase 9): el ciclo elegido. El contenido sale del ciclo al asignar.
-    ...(b.type === 'cycle' ? { cycleId: b.cycleId || null, cycleName: b.cycleName || '' } : {}),
+    ...(b.type === 'cycle' ? { cycleId: b.cycleId || null, cycleName: b.cycleName || '', exampleOccurrence: Number(b.exampleOccurrence) || 0, exampleLabel: b.exampleLabel || '' } : {}),
     // Estructura de los bloques de cardio (solo en su tipo)
     ...(b.type === 'intervals' ? { intervals: normalizeIntervals(b.intervals) } : {}),
     ...(b.type === 'cardio_continuous' ? { continuous: continuousConMigracion(b) } : {}),
@@ -134,7 +135,7 @@ function bloqueNuevo(type, blocks = []) {
     order: 1,
     rounds: type.defaultRounds,
     exercises: [],
-    ...(type.id === 'cycle' ? { cycleId: null, cycleName: '' } : {}),
+    ...(type.id === 'cycle' ? { cycleId: null, cycleName: '', exampleOccurrence: 0, exampleLabel: '' } : {}),
     ...(type.id === 'intervals' ? { intervals: { ...DEFAULT_INTERVALS } } : {}),
     ...(type.id === 'cardio_continuous' ? { continuous: { ...normalizeContinuous(null), workIntensityType: 'zone' } } : {}),
     ...(type.id === 'mixed' ? { mixed: { ...DEFAULT_MIXED } } : {})
@@ -420,6 +421,7 @@ export default function WorkoutBuilderView({
   const [tagClients, setTagClients] = useState([]);
   // Ciclos disponibles para el bloque "Ciclo" (fase 9)
   const [cycleList, setCycleList] = useState([]);
+  const [cyclePanelBlockId, setCyclePanelBlockId] = useState(null);
 
   useEffect(() => {
     loadGroupCatalog().then(setGroupCatalog).catch(err => console.error('Error cargando grupos', err));
@@ -531,7 +533,7 @@ export default function WorkoutBuilderView({
     setFormError('');
     setWorkoutForm(prev => ({
       ...prev,
-      blocks: prev.blocks.map(b => (b.id === blockId ? { ...b, cycleId: c.id, cycleName: c.name, name: c.name } : b))
+      blocks: prev.blocks.map(b => (b.id === blockId ? { ...b, cycleId: c.id, cycleName: c.name, name: c.name, exampleOccurrence: 0, exampleLabel: '' } : b))
     }));
   };
 
@@ -910,6 +912,8 @@ export default function WorkoutBuilderView({
           out.rounds = 1;
           out.cycleName = c?.name || b.cycleName || '';
           out.name = out.cycleName || out.name;
+          out.exampleOccurrence = Number(b.exampleOccurrence) || 0;
+          out.exampleLabel = c ? (occurrenceAt(normalizeCycle(c), out.exampleOccurrence)?.label || occurrenceLabel(1, 0)) : (b.exampleLabel || '');
         }
         // La estructura de cardio solo se guarda en su tipo de bloque.
         if (layout !== 'intervals') delete out.intervals;
@@ -956,6 +960,19 @@ export default function WorkoutBuilderView({
   });
   const totalEjercicios = workoutForm.blocks.reduce((n, b) => n + b.exercises.length, 0);
   const activeBlock = workoutForm.blocks.find(b => b.id === activeBlockId);
+
+  // Aparición de ejemplo de un bloque de ciclo ("S2-A") según el ciclo cargado.
+  const cycleExampleLabel = (block) => {
+    const c = cycleList.find(x => String(x.id) === String(block.cycleId));
+    if (!c) return block.exampleLabel || occurrenceLabel(1, 0);
+    return occurrenceAt(normalizeCycle(c), Number(block.exampleOccurrence) || 0)?.label || occurrenceLabel(1, 0);
+  };
+  const cyclePanelBlock = workoutForm.blocks.find(b => b.id === cyclePanelBlockId) || null;
+  const cyclePanelCycle = cyclePanelBlock ? cycleList.find(x => String(x.id) === String(cyclePanelBlock.cycleId)) : null;
+  const handleExampleOccurrence = (blockId, index) => {
+    setWorkoutForm(prev => ({ ...prev, blocks: prev.blocks.map(b => (b.id === blockId ? { ...b, exampleOccurrence: index } : b)) }));
+  };
+
 
   return (
     <div className="wb__container bld">
@@ -1116,10 +1133,16 @@ export default function WorkoutBuilderView({
                     <span className="block-bar" aria-hidden="true" />
                     {type.id === 'cycle' ? (
                       // Bloque de ciclo: el nombre es el del ciclo, con la aparición de ejemplo debajo.
-                      <div className="bld__cycle-title">
+                      <button
+                        type="button"
+                        className="bld__cycle-title"
+                        onClick={() => block.cycleId && setCyclePanelBlockId(block.id)}
+                        disabled={!block.cycleId}
+                        title={block.cycleId ? 'Ver el contenido del ciclo y cambiar la aparición de ejemplo' : undefined}
+                      >
                         <span className="bld__cycle-name">{cycleList.find(c => String(c.id) === String(block.cycleId))?.name || block.cycleName || 'Elige un ciclo'}</span>
-                        <span className="bld__cycle-example">Aparición de ejemplo: {occurrenceLabel(1, 0)}</span>
-                      </div>
+                        <span className="bld__cycle-example">Aparición de ejemplo: {cycleExampleLabel(block)}</span>
+                      </button>
                     ) : (
                     <input
                       type="text"
@@ -1180,6 +1203,9 @@ export default function WorkoutBuilderView({
                     </label>
                     )}
                     <div className="bld__tools">
+                      {type.id === 'cycle' && block.cycleId && (
+                        <button type="button" className="bld__icon" onClick={() => setCyclePanelBlockId(block.id)} aria-label="Ver el ciclo" title="Ver el ciclo"><Eye size={16} strokeWidth={2} aria-hidden="true" /></button>
+                      )}
                       <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, -1)} disabled={bIdx === 0} aria-label="Subir bloque" title="Subir bloque"><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /></button>
                       <button type="button" className="bld__icon" onClick={() => handleMoveBlock(bIdx, 1)} disabled={bIdx === workoutForm.blocks.length - 1} aria-label="Bajar bloque" title="Bajar bloque"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></button>
                       <button type="button" className="bld__icon" onClick={() => handleDuplicateBlock(block)} aria-label="Duplicar bloque" title="Duplicar bloque"><Copy size={15} strokeWidth={2} aria-hidden="true" /></button>
@@ -1401,6 +1427,15 @@ export default function WorkoutBuilderView({
 
       {/* Vista del ejercicio: si tiene vídeo de YouTube se reproduce aquí. */}
       {previewEx && <ExercisePreviewModal exercise={previewEx} onClose={() => setPreviewEx(null)} />}
+      {cyclePanelBlock && cyclePanelCycle && (
+        <CycleBlockPanel
+          cycle={cyclePanelCycle}
+          occurrence={Number(cyclePanelBlock.exampleOccurrence) || 0}
+          exerciseNameById={new Map(exercises.map(e => [String(e.id), e.name]))}
+          onChange={(index) => handleExampleOccurrence(cyclePanelBlock.id, index)}
+          onClose={() => setCyclePanelBlockId(null)}
+        />
+      )}
 
       {showFormModal && (
         <ExerciseFormModal

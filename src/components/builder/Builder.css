@@ -762,7 +762,10 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 .bld__lib-card--static:active { cursor: default; }
 
 /* Bloque "Ciclo" (fase 9): nombre del ciclo y, debajo en gris, la aparición de ejemplo */
-.bld__cycle-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
+.bld__cycle-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.bld__cycle-title:disabled { cursor: default; }
+.bld__cycle-title:hover:not(:disabled) .bld__cycle-name { text-decoration: underline; }
+.bld__cycle-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 .bld__cycle-name { font-size: 0.9375rem; font-weight: 600; color: var(--gray-800); overflow-wrap: anywhere; }
 .bld__cycle-example { font-size: 0.8125rem; color: var(--gray-500); }
 .bld__cycle-select { flex: 0 0 220px; max-width: 100%; }
