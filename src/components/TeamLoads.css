@@ -1,0 +1,22 @@
+/* Vista "Cargas" del equipo (Clientes). */
+.tl { display: flex; flex-direction: column; gap: 12px; }
+.tl__top { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.tl__filter { width: 280px; }
+.tl__hint { font-size: 0.8125rem; color: var(--gray-500); }
+.tl__state { margin: 0; font-size: 0.875rem; color: var(--gray-500); }
+.tl__wrap { overflow-x: auto; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); }
+.tl__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; min-width: 760px; }
+.tl__table th { text-align: right; font-weight: 500; font-size: 0.8125rem; color: var(--gray-500); padding: 6px 12px; border-bottom: 1px solid var(--gray-200); white-space: nowrap; }
+.tl__table td { text-align: right; padding: 0 12px; height: 48px; border-bottom: 1px solid var(--gray-100); color: var(--gray-800); white-space: nowrap; }
+.tl__table tr:last-child td { border-bottom: 0; }
+.tl__table .tl__left { text-align: left; position: sticky; left: 0; background: var(--white); }
+.tl__sort { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 8px 0; font: inherit; color: inherit; cursor: pointer; min-height: 36px; }
+.tl__sort:hover { color: var(--gray-900); }
+.tl__name { background: none; border: 0; padding: 8px 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; text-align: left; min-height: 36px; }
+.tl__name:hover { text-decoration: underline; }
+.tl__row--empty td { color: var(--gray-400); }
+.tl__up { color: var(--green-text); }
+.tl__down { color: var(--orange-text); }
+.tl__none { color: var(--gray-400); }
+.tl__note { margin: 0; padding: 8px 12px; font-size: 0.8125rem; color: var(--gray-500); border-top: 1px solid var(--gray-100); }
+@media (max-width: 640px) { .tl__filter { width: 100%; } }

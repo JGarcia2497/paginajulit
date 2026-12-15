@@ -224,3 +224,35 @@ export function sessionsToCsv(sessions, exerciseName = '') {
   const rows = sessions.map(s => [exerciseName, s.date, s.sets, s.effectiveSets, s.reps, s.tonnage, s.meanLoad, s.maxLoad, s.e1rm, s.meanPct, s.meanRir, s.zones.z1, s.zones.z2, s.zones.z3, s.zones.z4]);
   return [head, ...rows].map(r => r.map(csvCell).join(';')).join('\n');
 }
+
+/** Fila de un deportista en la vista del equipo (parte 6): 1RM actual, cambio
+ *  en 4 semanas, tonelaje semanal medio y RIR medio (últimas 12 semanas),
+ *  última sesión y el mejor 1RM de cada una de las 12 semanas (miniatura). */
+export function teamRow(sessions, todayKey, weeks = 12) {
+  const d4 = new Date(`${todayKey}T12:00:00`); d4.setDate(d4.getDate() - 28);
+  const from4 = toDateKey(d4);
+  const recent = inPeriod(sessions, String(weeks), todayKey);
+  const withE = sessions.filter(s => s.e1rm !== null);
+  const cur = withE[withE.length - 1] || null;
+  const win = withE.filter(s => s.date >= from4);
+  const change = cur && win.length >= 2 && win[win.length - 1] === cur ? round1(cur.e1rm - win[0].e1rm) : null;
+  const weekly = weeklySummary(recent);
+  const rirN = recent.reduce((a, s) => a + s.rirN, 0);
+  const thisWeek = weekStartKey(todayKey);
+  const spark = [];
+  for (let i = weeks - 1; i >= 0; i -= 1) {
+    const d = new Date(`${thisWeek}T12:00:00`); d.setDate(d.getDate() - 7 * i);
+    const key = toDateKey(d);
+    const vals = withE.filter(s => weekStartKey(s.date) === key).map(s => s.e1rm);
+    spark.push(vals.length ? Math.max(...vals) : null);
+  }
+  return {
+    e1rm: cur ? cur.e1rm : null,
+    e1rmReliable: cur ? cur.e1rmReliable : false,
+    change,
+    meanTonnage: weekly.length ? Math.round(weekly.reduce((a, w) => a + w.tonnage, 0) / weekly.length) : null,
+    meanRir: rirN ? round1(recent.reduce((a, s) => a + s.rirSum, 0) / rirN) : null,
+    lastDate: sessions.length ? sessions[sessions.length - 1].date : null,
+    spark
+  };
+}

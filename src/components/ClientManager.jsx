@@ -12,6 +12,8 @@ import ClientPrograms from './ClientPrograms';
 import ClientMarks from './ClientMarks';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
+import TeamLoads from './TeamLoads';
+import SegmentedControl from './ui/SegmentedControl';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { useAuth } from '../contexts/AuthProvider';
@@ -640,6 +642,7 @@ export default function ClientManager() {
   const [search, setSearch] = useState('');
   const [selectedGroupFilter, setSelectedGroupFilter] = useState('Todos');
   const [selectedCoachFilter, setSelectedCoachFilter] = useState('Todos');
+  const [listView, setListView] = useState('lista'); // 'lista' | 'cargas'
   const [sortOrder, setSortOrder] = useState('name-asc');
 
   /* Ficha abierta: va en la URL (/coach/clients?cliente=<id>) para que otras
@@ -1031,12 +1034,21 @@ export default function ClientManager() {
             )}
           </div>
 
-          <div style={{ marginBottom: '16px', fontSize: '0.8125rem', color: 'var(--gray-400)' }}>
-            Mostrando <strong>{filteredClients.length}</strong> de {clients.length} clientes.
+          <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '0.8125rem', color: 'var(--gray-400)' }}>
+              Mostrando <strong>{filteredClients.length}</strong> de {clients.length} clientes.
+            </span>
+            <SegmentedControl
+              ariaLabel="Vista de clientes"
+              options={[{ value: 'lista', label: 'Fichas' }, { value: 'cargas', label: 'Cargas' }]}
+              value={listView}
+              onChange={setListView}
+            />
           </div>
 
-          {/* Tarjetas */}
-          {filteredClients.length === 0 ? (
+          {listView === 'cargas' && filteredClients.length > 0 ? (
+            <TeamLoads clients={filteredClients} onOpen={(id) => setSearchParams({ cliente: String(id), pestana: 'cargas' })} />
+          ) : /* Tarjetas */ filteredClients.length === 0 ? (
             <div className="cm__empty">
               <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" strokeWidth="1.5" strokeLinecap="round">
                 <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>

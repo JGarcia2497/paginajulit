@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { epley, setEstimate, zoneOf, buildSessions, weeklySummary, recordsByReps, summaryNumbers, inPeriod, exercisesWithData, bestEstimate, sessionsToCsv } from '../src/utils/loadAnalytics.js';
+import { epley, setEstimate, zoneOf, buildSessions, weeklySummary, recordsByReps, summaryNumbers, inPeriod, exercisesWithData, bestEstimate, sessionsToCsv, teamRow } from '../src/utils/loadAnalytics.js';
 
 const set = (loadLogged, repsLogged, rirLogged = null) => ({ loadLogged, repsLogged, rirLogged, completed: true });
 const res = (id, day, sets, exerciseId = 'sq') => ({
@@ -121,5 +121,28 @@ describe('Semanas, periodo, récords y cifras', () => {
     const csv = sessionsToCsv(sessions, 'Sentadilla');
     expect(csv.split('\n')).toHaveLength(4);
     expect(csv.split('\n')[1].startsWith('Sentadilla;2026-11-30;2;2;10;1000;100;100;')).toBe(true);
+  });
+});
+
+describe('Vista del equipo', () => {
+  const sessions = buildSessions([
+    res('a', '2026-11-20', [set(100, 5, 2)]),
+    res('b', '2026-12-03', [set(100, 5, 2)]),
+    res('c', '2026-12-10', [set(110, 5, 2)])
+  ], 'sq');
+  it('1RM actual, cambio en 4 semanas, tonelaje medio, RIR y miniatura', () => {
+    const r = teamRow(sessions, '2026-12-16');
+    expect(r.e1rm).toBe(sessions[2].e1rm);
+    expect(r.change).toBeCloseTo(sessions[2].e1rm - sessions[1].e1rm, 1); // 20 nov queda fuera de las 4 semanas
+    expect(r.meanTonnage).toBe(Math.round((500 + 500 + 550) / 3));
+    expect(r.meanRir).toBe(2);
+    expect(r.lastDate).toBe('2026-12-10');
+    expect(r.spark).toHaveLength(12);
+    expect(r.spark[11]).toBeNull(); // semana en curso sin sesión
+    expect(r.spark[10]).toBe(sessions[2].e1rm);
+  });
+  it('sin sesiones recientes no hay cambio', () => {
+    expect(teamRow(sessions, '2027-03-01').change).toBeNull();
+    expect(teamRow([], '2026-12-16').e1rm).toBeNull();
   });
 });

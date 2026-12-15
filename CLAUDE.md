@@ -226,3 +226,7 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
     RIR, las hechas y "menos fiable"), % 1RM sobre la Marca o, si no hay, el mejor
     estimado de las 6 semanas previas, serie efectiva = RIR ≤ 3, zonas <70/70–80/80–90/>90.
     La propuesta de Marca solo se guarda si el entrenador pulsa el botón.
+  - Cargas del equipo (parte 6): en Clientes, el selector "Fichas / Cargas" cambia a
+    `TeamLoads` (un ejercicio, una fila por deportista de los que deja el filtro de
+    grupo/entrenador; columnas ordenables; miniatura de 12 semanas). Cálculo: `teamRow`
+    de `loadAnalytics.js`. Una consulta de resultados por cliente.
