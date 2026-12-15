@@ -14,6 +14,9 @@ import { useAuth } from '../contexts/AuthProvider';
 import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import ClientMarks from './ClientMarks';
+import CheckinModal from './CheckinModal';
+import { checkinWeekKey, DEFAULT_CHECKIN_DAY } from '../utils/checkins';
+import './Checkin.css';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf, EMPTY_CARDIO_SUMMARY, cardioTotalsFromBlocks } from '../utils/workoutResult';
@@ -984,6 +987,10 @@ export default function ClientPortal() {
   // Ficha Médica
   const [anamnesis, setAnamnesis] = useState(null);
 
+  // Check-in semanal (fase 10)
+  const [checkins, setCheckins] = useState([]);
+  const [showCheckin, setShowCheckin] = useState(false);
+
   // Sesión y Ejercicio Activo
   const [activeAssignment, setActiveAssignment] = useState(null);
   
@@ -1007,7 +1014,8 @@ export default function ClientPortal() {
       dbTestDefs,
       dbTestResults,
       prs,
-      clientAnamnesis
+      clientAnamnesis,
+      dbCheckins
     ] = await Promise.all([
       storage.getClientById(cId),
       storage.getWorkoutAssignments(cId),
@@ -1018,7 +1026,8 @@ export default function ClientPortal() {
         console.error('Error cargando PRs', err);
         return [];
       }),
-      storage.getAnamnesisByClientId(cId)
+      storage.getAnamnesisByClientId(cId),
+      storage.getClientCheckins(cId).catch(err => { console.error('Error cargando check-ins', err); return []; })
     ]);
 
     setClient(currentClient || null);
@@ -1034,6 +1043,7 @@ export default function ClientPortal() {
 
     setClientPRs(prs);
     setAnamnesis(clientAnamnesis || null);
+    setCheckins(dbCheckins);
 
     if (dbTestDefs.length > 0) {
       // Filtrar sólo los tests que permiten entrada de cliente
@@ -1151,6 +1161,17 @@ export default function ClientPortal() {
     setShowFreeSessionModal(false);
   };
 
+  // Check-in pendiente: el de la semana actual (desde el domingo) si no se ha enviado.
+  const checkinKey = checkinWeekKey(toDateKey(new Date()), DEFAULT_CHECKIN_DAY);
+  const checkinPending = !sinFicha && !!client && !checkins.some(c => c.weekKey === checkinKey);
+
+  const handleSubmitCheckin = async (data) => {
+    await storage.saveCheckin({ clientId: client.id, weekKey: checkinKey, ...data });
+    setShowCheckin(false);
+    toast.success('Check-in enviado. ¡Gracias!');
+    setCheckins(await storage.getClientCheckins(client.id));
+  };
+
   const handleDownloadAssignmentPdf = async (assignment) => {
     try {
       const { downloadWorkoutAssignmentPdf } = await import('../utils/workoutPdf');
@@ -1206,6 +1227,16 @@ export default function ClientPortal() {
         </button>
       </div>
 
+
+      {checkinPending && (
+        <div className="ci__banner" role="status">
+          <div className="ci__banner-text">
+            <span className="ci__banner-title">Check-in semanal</span>
+            <span className="ci__banner-sub">Menos de un minuto: cuéntale a tu entrenador cómo has estado.</span>
+          </div>
+          <button type="button" className="el__btn el__btn--primary" onClick={() => setShowCheckin(true)}>Hacer check-in</button>
+        </div>
+      )}
 
       {/* Tabs de Navegación Interna */}
       <div className="cp__tabs" role="tablist">
@@ -1860,6 +1891,10 @@ export default function ClientPortal() {
           onClose={() => setActiveAssignment(null)}
           onSave={loadClientData}
         />
+      )}
+
+      {showCheckin && client && (
+        <CheckinModal onClose={() => setShowCheckin(false)} onSubmit={handleSubmitCheckin} />
       )}
 
       {/* MODAL SESIÓN LIBRE */}

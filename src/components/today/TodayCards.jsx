@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
+import { HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
+import { fmtScore } from '../../utils/wellness';
 
 /* Tarjetas de la derecha de la pantalla Hoy. Cada una con sus estados de
    carga, vacío y error. */
 
-export function ClientLink({ id, name }) {
+export function ClientLink({ id, name, tab }) {
   if (!id) return <span>{name}</span>;
   return (
-    <Link className="today__client-link" to={`/coach/clients?cliente=${encodeURIComponent(id)}`}>
+    <Link className="today__client-link" to={`/coach/clients?cliente=${encodeURIComponent(id)}${tab ? `&pestana=${tab}` : ''}`}>
       {name}
     </Link>
   );
@@ -215,6 +216,27 @@ export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, 
               </div>
               <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
             </li>
+        )} />
+      </BlockState>
+    </Card>
+  );
+}
+
+/* Bienestar bajo ─────────────────────────────────────────── */
+export function WellnessCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
+  return (
+    <Card id="today-wellness" icon={HeartPulse} title="Bienestar bajo" count={state === 'ready' ? items.length : undefined}
+      help="Clientes cuyo último check-in baja más de un 20 % de su media de las 4 semanas anteriores."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie con el bienestar bajo.' : null}>
+        <LimitedList items={items} render={item => (
+          <li key={item.clientId} className="today__row">
+            <div className="today__row-main">
+              <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
+              <span className="today__row-detail">{fmtScore(item.last)} frente a {fmtScore(item.avg)} de media · {Math.round(item.drop * 100)} % menos</span>
+            </div>
+            <span className="today__item-date">{relativeDay(item.weekKey, todayKey)}</span>
+          </li>
         )} />
       </BlockState>
     </Card>

@@ -5,6 +5,7 @@ import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils
 import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
+import { wellnessScore } from '../utils/wellness.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
   // Catálogos Normalizados V4
@@ -505,6 +506,42 @@ export const storage = {
     ]);
     const marks = [...manual, ...marksFromTests(results, definitions, exercises)];
     return { marks, map: buildMarkMap(marks) };
+  },
+
+  // CHECK-IN SEMANAL (fase 10): uno por deportista y semana, id "{clientId}_{weekKey}".
+  getClientCheckins: async (clientId) => getClientCollection('checkins', clientId),
+  // Los de varios clientes (Hoy): una consulta por cliente, porque las reglas
+  // solo dejan leer los de clientes que el usuario puede ver.
+  getCheckinsForClients: async (clients) => {
+    const lists = await Promise.all((clients || []).map(c =>
+      getClientCollection('checkins', c.id).catch(err => { console.error('Check-ins', err); return []; })));
+    return lists.flat();
+  },
+  saveCheckin: async ({ clientId, weekKey, wellness, answers, weight }) => {
+    const orgId = sessionService.getOrgId();
+    const now = new Date().toISOString();
+    const id = `${clientId}_${weekKey}`;
+    const saved = {
+      id, orgId, clientId: String(clientId), weekKey, status: 'submitted',
+      submittedAt: now, createdAt: now, updatedAt: now
+    };
+    if (wellness && Object.keys(wellness).length > 0) {
+      saved.wellness = wellness;
+      const score = wellnessScore(wellness);
+      if (score !== null) saved.wellnessScore = score;
+    }
+    if (answers && answers.length > 0) saved.answers = answers;
+    if (weight !== null && weight !== undefined && weight !== '') saved.weight = Number(weight);
+    await firestoreService.setDocument('checkins', id, saved, false);
+    return saved;
+  },
+
+  // El entrenador marca el check-in como visto y, si quiere, responde.
+  reviewCheckin: async (id, reply, reviewerName) => {
+    const now = new Date().toISOString();
+    const patch = { reviewedAt: now, reviewedBy: sessionService.getUserId() || '', reviewedByName: reviewerName || '', updatedAt: now };
+    if (reply && reply.trim()) { patch.coachReply = reply.trim(); patch.coachReplyAt = now; }
+    await firestoreService.setDocument('checkins', String(id), patch, true);
   },
 
   // RESULTADOS DE TESTS

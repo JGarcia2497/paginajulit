@@ -10,6 +10,7 @@ import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
 import ClientPrograms from './ClientPrograms';
 import ClientMarks from './ClientMarks';
+import ClientTracking from './ClientTracking';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { useAuth } from '../contexts/AuthProvider';
@@ -66,7 +67,7 @@ function ClientDetail({
   const [savingCoach, setSavingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
   // ?pestana=marcas abre la ficha directamente en Marcas (enlace de la vista previa de ciclos).
-  const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana') === 'marcas' ? 'marks' : 'info'));
+  const [activeTab, setActiveTab] = useState(() => ({ marcas: 'marks', seguimiento: 'tracking', cargas: 'loads' }[new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana')] || 'info'));
   const [notes, setNotes] = useState([]);
   const [newNoteText, setNewNoteText] = useState('');
   const [editingNoteId, setEditingNoteId] = useState(null);
@@ -342,6 +343,9 @@ function ClientDetail({
         <button className={`cm__detail-tab-btn ${activeTab === 'marks' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('marks')}>
           Marcas
         </button>
+        <button className={`cm__detail-tab-btn ${activeTab === 'tracking' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('tracking')}>
+          Seguimiento
+        </button>
         <button className={`cm__detail-tab-btn ${activeTab === 'analytics' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('analytics')}>
           Analítica de Ejercicios
         </button>
@@ -468,6 +472,10 @@ function ClientDetail({
 
         {activeTab === 'marks' && (
           <ClientMarks clientId={client.id} />
+        )}
+
+        {activeTab === 'tracking' && (
+          <ClientTracking clientId={client.id} />
         )}
 
         {activeTab === 'analytics' && (

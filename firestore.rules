@@ -536,6 +536,56 @@ service cloud.firestore {
       allow delete: if canManageClientData(resource.data);
     }
 
+    // ── Check-in semanal del deportista (fase 10) ──
+    // Uno por semana: el id es "{clientId}_{AAAA-MM-DD}" (el día en que se
+    // abre). Lo crea el propio deportista una sola vez (no puede editarlo
+    // después); el entrenador del cliente u owner lo lee y solo puede añadir
+    // la marca de revisado y su respuesta. Las escalas de bienestar van en
+    // `wellness` (de 1 a 5), el resto de respuestas en la lista `answers`.
+    function validWellness(w) {
+      return w is map
+        && w.keys().hasOnly(['sleep', 'fatigue', 'soreness', 'stress', 'mood'])
+        && (!('sleep' in w) || w.sleep in [1, 2, 3, 4, 5])
+        && (!('fatigue' in w) || w.fatigue in [1, 2, 3, 4, 5])
+        && (!('soreness' in w) || w.soreness in [1, 2, 3, 4, 5])
+        && (!('stress' in w) || w.stress in [1, 2, 3, 4, 5])
+        && (!('mood' in w) || w.mood in [1, 2, 3, 4, 5]);
+    }
+
+    function coachOnlyCheckinKeys() {
+      return ['reviewedAt', 'reviewedBy', 'reviewedByName', 'coachReply', 'coachReplyAt'];
+    }
+
+    function validCheckin(docId, data) {
+      return data.keys().hasOnly(['id', 'orgId', 'clientId', 'weekKey', 'status', 'wellness', 'wellnessScore', 'answers', 'weight', 'submittedAt', 'createdAt', 'updatedAt'].concat(coachOnlyCheckinKeys()))
+        && data.id == docId
+        && data.orgId is string
+        && data.clientId is string
+        && data.weekKey is string
+        && data.weekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && docId == data.clientId + '_' + data.weekKey
+        && data.status == 'submitted'
+        && (!('wellness' in data) || validWellness(data.wellness))
+        && (!('wellnessScore' in data) || (data.wellnessScore is number && data.wellnessScore >= 1 && data.wellnessScore <= 5))
+        && (!('answers' in data) || (data.answers is list && data.answers.size() <= 40))
+        && (!('weight' in data) || (data.weight is number && data.weight > 0 && data.weight < 500));
+    }
+
+    match /checkins/{docId} {
+      allow read: if canManageClientData(resource.data)
+        || isOwnClientData(resource.data);
+      allow create: if isOwnClientData(request.resource.data)
+        && belongsToOrganization(request.resource.data.orgId)
+        && validCheckin(docId, request.resource.data)
+        && !request.resource.data.keys().hasAny(coachOnlyCheckinKeys());
+      // El entrenador solo toca la revisión y su respuesta.
+      allow update: if canManageClientData(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(coachOnlyCheckinKeys().concat(['updatedAt']))
+        && (!('reviewedBy' in request.resource.data) || request.resource.data.reviewedBy == request.auth.uid);
+      allow delete: if canManageClientData(resource.data);
+    }
+
     match /change_history/{docId} {
       allow read: if canManageClientData(resource.data)
         || isOwnClientData(resource.data);

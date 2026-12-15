@@ -148,6 +148,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Festivos (fondo del día, aviso al asignar) | `hooks/useHolidays.js` (`holidayOf(día)`) |
 | Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |
 | Preferencias de vista que se recuerdan | `hooks/useStoredState.js` |
+| Gráficas (barras, líneas, apiladas) | `ui/Chart.jsx`: SVG propio, colores con variables CSS, valor al pasar el ratón o tocar, se ajusta al ancho del móvil |
 | Iconos | `lucide-react`, de línea. **Sin emojis** |
 
 ## 7. Accesibilidad

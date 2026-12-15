@@ -249,6 +249,81 @@ describe('Firestore Security Rules', () => {
       }
     });
   });
+  // ── Check-in semanal (fase 10) ──
+  describe('Check-in semanal', () => {
+    const wk = '2026-12-13';
+    const checkin = (clientId, extra = {}) => ({
+      id: `${clientId}_${wk}`, orgId: 'orgA', clientId, weekKey: wk, status: 'submitted',
+      wellness: { sleep: 4, fatigue: 3, soreness: 2, stress: 4, mood: 5 }, wellnessScore: 3.6,
+      submittedAt: '2026-12-13T10:00:00.000Z', createdAt: '2026-12-13T10:00:00.000Z', ...extra
+    });
+    const ref = (db, clientId) => db.collection('checkins').doc(`${clientId}_${wk}`);
+    const byClient = (db, clientId, orgId = 'orgA') =>
+      db.collection('checkins').where('orgId', '==', orgId).where('clientId', '==', clientId).get();
+
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        await ref(db, 'clientDocA2').set(checkin('clientDocA2'));
+      });
+    });
+
+    it('El deportista crea el suyo una vez y no lo puede cambiar ni borrar', async () => {
+      const db = getDb('clientA');
+      await assertSucceeds(ref(db, 'clientDocA').set(checkin('clientDocA')));
+      await assertFails(ref(db, 'clientDocA').update({ 'wellness.sleep': 1 }));
+      await assertFails(ref(db, 'clientDocA').delete());
+    });
+
+    it('El deportista no escribe el de otro, ni con otro id, ni de otra organización', async () => {
+      const db = getDb('clientA');
+      await assertFails(ref(db, 'clientDocA2').set(checkin('clientDocA2', { weekKey: '2026-12-06', id: 'clientDocA2_2026-12-06' })));
+      await assertFails(db.collection('checkins').doc('otro').set(checkin('clientDocA')));
+      await assertFails(ref(db, 'clientDocA').set(checkin('clientDocA', { orgId: 'orgB' })));
+    });
+
+    it('Las escalas solo valen de 1 a 5 y no se cuelan campos', async () => {
+      const db = getDb('clientA');
+      await assertFails(ref(db, 'clientDocA').set(checkin('clientDocA', { wellness: { sleep: 6 } })));
+      await assertFails(ref(db, 'clientDocA').set(checkin('clientDocA', { wellness: { sleep: 0 } })));
+      await assertFails(ref(db, 'clientDocA').set(checkin('clientDocA', { wellness: { energia: 3 } })));
+      await assertFails(ref(db, 'clientDocA').set(checkin('clientDocA', { extra: 'x' })));
+      await assertFails(ref(db, 'clientDocA').set(checkin('clientDocA', { answers: Array.from({ length: 41 }, (_, i) => ({ q: i })) })));
+      await assertSucceeds(ref(db, 'clientDocA').set(checkin('clientDocA', { answers: [{ q: 'q1', value: 4 }], weight: 72.5 })));
+    });
+
+    it('El deportista no se pone la revisión del entrenador', async () => {
+      await assertFails(ref(getDb('clientA'), 'clientDocA').set(checkin('clientDocA', { reviewedAt: '2026-12-14T10:00:00.000Z', reviewedBy: 'coachA' })));
+    });
+
+    it('El deportista lee los suyos y no los de otro', async () => {
+      const db = getDb('clientA');
+      await assertSucceeds(byClient(db, 'clientDocA'));
+      await assertFails(byClient(db, 'clientDocA2'));
+      await assertFails(ref(db, 'clientDocA2').get());
+    });
+
+    it('El entrenador lee los de sus clientes y solo marca la revisión y su respuesta', async () => {
+      const db = getDb('coachA2');
+      await assertSucceeds(byClient(db, 'clientDocA2'));
+      await assertFails(byClient(db, 'clientDocA'));
+      await assertFails(byClient(getDb('coachA'), 'clientDocA2'));
+      await assertSucceeds(ref(db, 'clientDocA2').update({ reviewedAt: '2026-12-14T10:00:00.000Z', reviewedBy: 'coachA2', reviewedByName: 'Coach', coachReply: 'Bien', coachReplyAt: '2026-12-14T10:00:00.000Z', updatedAt: '2026-12-14T10:00:00.000Z' }));
+      await assertFails(ref(db, 'clientDocA2').update({ 'wellness.sleep': 1 }));
+      await assertFails(ref(db, 'clientDocA2').update({ reviewedBy: 'coachA' }));
+    });
+
+    it('El owner lee los de su organización, no los de otra', async () => {
+      await assertSucceeds(byClient(getDb('ownerA'), 'clientDocA2'));
+      await assertFails(byClient(getDb('ownerB'), 'clientDocA2'));
+      await assertFails(ref(getDb('ownerB'), 'clientDocA2').get());
+    });
+
+    it('Sin sesión no se lee nada', async () => {
+      await assertFails(ref(getUnauthDb(), 'clientDocA2').get());
+    });
+  });
+
   // ── Marcas (1RM) del deportista ──
   describe('Marcas (1RM)', () => {
     const marca = (clientId, extra = {}) => ({ id: 'm', createdBy: 'coachA', createdAt: '2026-02-01T10:00:00.000Z', orgId: 'orgA', clientId, exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 120, date: '2026-02-01', source: 'coach', ...extra });
