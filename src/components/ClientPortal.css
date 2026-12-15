@@ -908,3 +908,7 @@
 @media (max-width: 640px) {
   .cp__cardio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Duración real de la sesión (pantalla "¿Cómo ha ido?") */
+.cp__duration-input { max-width: 140px; min-height: 44px; }
+.cp__field-hint { display: block; margin-top: 4px; font-size: 13px; color: var(--gray-500); }

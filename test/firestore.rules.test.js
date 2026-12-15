@@ -249,6 +249,34 @@ describe('Firestore Security Rules', () => {
       }
     });
   });
+  // ── Carga de entrenamiento (fase 10) ──
+  describe('Carga de entrenamiento', () => {
+    const result = (clientId, extra = {}) => ({
+      orgId: 'orgA', clientId, status: 'submitted', feedbackRpe: 7, durationMinutes: 50, sessionLoad: 350, ...extra
+    });
+
+    it('El deportista guarda la duración y la carga de su sesión, y las corrige', async () => {
+      const db = getDb('clientA');
+      const ref = db.collection('workout_results').doc('loadOwn');
+      await assertSucceeds(ref.set(result('clientDocA')));
+      await assertSucceeds(ref.update({ durationMinutes: 55, sessionLoad: 385 }));
+    });
+
+    it('No puede guardarlas en la sesión de otro deportista', async () => {
+      const db = getDb('clientA');
+      await assertFails(db.collection('workout_results').doc('loadOther').set(result('clientDocA2')));
+    });
+
+    it('El deportista lee las suyas y el entrenador las de su ficha', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('workout_results').doc('loadRead').set(result('clientDocA'));
+      });
+      const q = (db) => db.collection('workout_results').where('orgId', '==', 'orgA').where('clientId', '==', 'clientDocA').get();
+      await assertSucceeds(q(getDb('clientA')));
+      await assertSucceeds(q(getDb('ownerA')));
+    });
+  });
+
   // ── Check-in semanal (fase 10) ──
   describe('Check-in semanal', () => {
     const wk = '2026-12-13';

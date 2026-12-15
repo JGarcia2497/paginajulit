@@ -10,3 +10,15 @@
 .trk__row:first-child { border-top: 0; }
 .trk__row-date, .trk__row-score { font-variant-numeric: tabular-nums; color: var(--gray-600); }
 .trk__row-text { font-size: 0.8125rem; color: var(--gray-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Ratio de carga */
+.trk__ratio { display: flex; flex-direction: column; gap: 8px; }
+.trk__ratio-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.trk__ratio-value { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gray-900); }
+.trk__ratio-value--high, .trk__ratio-value--low { color: var(--orange-text); }
+.trk__ratio-value--alert { color: var(--red); }
+.trk__meter { position: relative; height: 8px; border-radius: 4px; background: var(--gray-100); }
+.trk__meter-band { position: absolute; top: 0; bottom: 0; background: var(--gray-300); border-radius: 4px; }
+.trk__meter-mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--gray-900); }
+.trk__meter-scale { position: relative; height: 16px; font-size: 0.75rem; color: var(--gray-500); font-variant-numeric: tabular-nums; }
+.trk__meter-scale span { position: absolute; transform: translateX(-50%); }

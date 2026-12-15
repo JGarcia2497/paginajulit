@@ -1150,6 +1150,13 @@ export const storage = {
     return getOrgDocsInRange('workout_assignments', 'scheduledAt', from, to);
   },
 
+  // Resultados de la organización de los últimos `days` días (carga de
+  // entrenamiento en Hoy).
+  getRecentResults: async (days = 42) => {
+    const today = toDateKey(new Date());
+    return getOrgDocsInRange('workout_results', 'createdAt', addDays(today, -days), `${today}\uf8ff`);
+  },
+
   // Pantalla Hoy: asignaciones y resultados de los últimos `days` días de la
   // organización (dos consultas acotadas por fecha, en paralelo).
   getRecentActivity: async (days = 30) => {

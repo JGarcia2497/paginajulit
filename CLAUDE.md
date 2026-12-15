@@ -193,3 +193,18 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
 - Iconos: `lucide-react` (de línea), no emojis.
+- Seguimiento del deportista (fase 10):
+  - Bienestar y check-in: `utils/wellness.js` (5 escalas 1–5, el 5 siempre es lo mejor;
+    aviso en Hoy si el último check-in baja más de un 20 % de su media) y
+    `utils/checkins.js` (plantilla, pantallas, validación). Colección `checkins`
+    (id `${clientId}_${weekKey}`; el deportista lo crea una vez y no lo edita; el
+    entrenador solo añade revisado/respuesta) y `checkin_templates/{orgId}`
+    (se edita en Ajustes → Catálogos → Check-in). Hoy lee los check-ins con
+    `storage.getCheckinsForClients` (una consulta por cliente: las reglas no
+    dejan listar la colección entera al coach).
+  - Carga: `utils/trainingLoad.js`. Carga de sesión = RPE × minutos reales
+    (`feedbackRpe` × `durationMinutes`, se guarda también `sessionLoad`).
+    Semanas de lunes a domingo; ratio = última semana completa / media de las 4
+    anteriores, banda 0,8–1,3, aviso en Hoy por encima de 1,5.
+  - Gráficos: `ui/Chart.jsx` (SVG propio, sin librerías). La ficha del cliente
+    tiene la pestaña "Seguimiento" (`ClientTracking`, `?pestana=seguimiento`).

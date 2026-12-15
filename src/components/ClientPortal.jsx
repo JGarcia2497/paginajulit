@@ -21,6 +21,7 @@ import './Checkin.css';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf, EMPTY_CARDIO_SUMMARY, cardioTotalsFromBlocks } from '../utils/workoutResult';
+import { sessionLoad } from '../utils/trainingLoad';
 
 // Rest Timer Component
 function RestTimer() {
@@ -364,6 +365,7 @@ function WorkoutLoggerModal({
   const [resultId, setResultId] = useState(null);
   const [startedAt, setStartedAt] = useState('');
   const [feedbackRpe, setFeedbackRpe] = useState('');
+  const [durationInput, setDurationInput] = useState(''); // minutos reales de la sesión
   const [feedbackRir, setFeedbackRir] = useState('');
   const [feedbackNotes, setFeedbackNotes] = useState('');
   // Molestias: '' sin contestar, 'yes' o 'no'; si es 'yes', zona, lado e
@@ -397,6 +399,7 @@ function WorkoutLoggerModal({
         setResultId(existing.id);
         setStartedAt(existing.startedAt || new Date().toISOString());
         setFeedbackRpe(existing.feedbackRpe !== null ? String(existing.feedbackRpe) : '');
+        setDurationInput(existing.durationMinutes ? String(existing.durationMinutes) : '');
         setFeedbackRir(existing.feedbackRir !== null ? String(existing.feedbackRir) : '');
         setFeedbackNotes(existing.feedbackNotes || '');
         setDiscomfort(existing.discomfortReported === true ? 'yes' : existing.discomfortReported === false ? 'no' : '');
@@ -494,11 +497,17 @@ function WorkoutLoggerModal({
       }
     }
 
-    // Calcular duración si se finaliza
+    // Duración: la que escribe el deportista; si la deja vacía, la medida
+    // desde que abrió la sesión.
     let duration = null;
-    if (statusType === 'submitted' && startedAt) {
-      const diffMs = new Date() - new Date(startedAt);
-      duration = Math.max(1, Math.round(diffMs / 1000 / 60)); // mínimo 1 minuto
+    if (statusType === 'submitted') {
+      const typed = Number(durationInput);
+      if (durationInput !== '' && (!Number.isFinite(typed) || typed < 1 || typed > 600)) {
+        setErrorMsg('La duración debe estar entre 1 y 600 minutos.');
+        return;
+      }
+      if (durationInput !== '') duration = Math.round(typed);
+      else if (startedAt) duration = Math.max(1, Math.round((new Date() - new Date(startedAt)) / 1000 / 60));
     }
 
     const payload = {
@@ -507,6 +516,7 @@ function WorkoutLoggerModal({
       startedAt: startedAt,
       performedAt: statusType === 'submitted' ? new Date().toISOString() : null,
       durationMinutes: duration,
+      sessionLoad: sessionLoad({ feedbackRpe, durationMinutes: duration }),
       status: statusType,
       feedbackRpe: feedbackRpe ? Number(feedbackRpe) : null,
       feedbackRir: feedbackRir ? Number(feedbackRir) : null,
@@ -535,6 +545,15 @@ function WorkoutLoggerModal({
     } catch (err) {
       setErrorMsg(err.message);
     }
+  };
+
+  // Al pasar a "¿Cómo ha ido?", propone los minutos transcurridos desde que
+  // se abrió la sesión (el deportista los corrige si no coinciden).
+  const goFeedback = () => {
+    if (durationInput === '' && startedAt) {
+      setDurationInput(String(Math.min(600, Math.max(1, Math.round((new Date() - new Date(startedAt)) / 60000)))));
+    }
+    setPhase('feedback');
   };
 
   const showLog = readOnly || phase === 'log';
@@ -659,6 +678,10 @@ function WorkoutLoggerModal({
                 <strong>{feedbackRpe || '—'}</strong>
               </div>
               <div>
+                <span className="cp__done-summary-label">Duración</span>
+                <strong>{durationInput ? `${durationInput} min` : '—'}</strong>
+              </div>
+              <div>
                 <span className="cp__done-summary-label">RIR promedio</span>
                 <strong>{feedbackRir || '—'}</strong>
               </div>
@@ -691,6 +714,13 @@ function WorkoutLoggerModal({
               <div className="el__field">
                 <span className="el__label" id="fb-rpe-label">Esfuerzo percibido (RPE) *</span>
                 <RatingPicker value={feedbackRpe} onChange={setFeedbackRpe} min={1} max={10} labelId="fb-rpe-label" />
+              </div>
+
+              <div className="el__field">
+                <label className="el__label" htmlFor="fb-duration">Duración real (minutos)</label>
+                <input id="fb-duration" type="number" inputMode="numeric" className="el__input cp__duration-input"
+                  min="1" max="600" value={durationInput} onChange={e => setDurationInput(e.target.value)} />
+                <span className="cp__field-hint">Con el esfuerzo (RPE) se calcula la carga de la sesión.</span>
               </div>
 
               {/* El RIR no tiene sentido en una sesión solo de cardio */}
@@ -784,7 +814,7 @@ function WorkoutLoggerModal({
                 <button type="button" className="el__btn el__btn--ghost" style={{ borderColor: '#fde047', color: '#854d0e' }} onClick={() => handleSaveResult('draft')}>
                   Guardar Progreso
                 </button>
-                <button type="button" className="el__btn el__btn--primary" onClick={() => setPhase('feedback')}>
+                <button type="button" className="el__btn el__btn--primary" onClick={goFeedback}>
                   Finalizar
                 </button>
               </div>
@@ -840,6 +870,7 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
       freeSessionActivityType: activityType,
       durationMinutes: cardio.timeMin ?? null,
       distanceLoggedMeters: cardio.distanceKm !== null ? Math.round(cardio.distanceKm * 1000) : null,
+      sessionLoad: sessionLoad({ feedbackRpe: cardio.rpe, durationMinutes: cardio.timeMin }),
       feedbackRpe: cardio.rpe ?? null,
       cardioTotals: {
         timeMin: cardio.timeMin ?? null,
@@ -855,6 +886,7 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
       freeSessionActivityType: activityType,
       durationMinutes: duration ? Number(duration) : null,
       distanceLoggedMeters: distance ? Number(distance) : null,
+      sessionLoad: sessionLoad({ feedbackRpe: rpe, durationMinutes: duration }),
       feedbackRpe: rpe ? Number(rpe) : null
     };
 

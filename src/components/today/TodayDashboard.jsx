@@ -7,8 +7,9 @@ import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutR
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import SessionCalendar from '../calendar/SessionCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard } from './TodayCards';
+import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard, LoadCard } from './TodayCards';
 import { lowWellness } from '../../utils/wellness';
+import { loadRatio, LOAD_ALERT } from '../../utils/trainingLoad';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
 import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, formatShortDay } from './todayUtils';
@@ -95,6 +96,27 @@ export default function TodayDashboard() {
     }
   }, [loadClients, todayKey]);
   useEffect(() => { loadWellness(); }, [loadWellness]);
+
+  // ── Carga de entrenamiento ──
+  const [loadAlert, setLoadAlert] = useState({ state: 'loading', error: '', items: [] });
+  const loadLoad = useCallback(async () => {
+    try {
+      const [cls, results] = await Promise.all([clientsPromise.current || loadClients(), storage.getRecentResults(42)]);
+      const byClient = new Map();
+      results.forEach(r => { const k = String(r.clientId); if (!byClient.has(k)) byClient.set(k, []); byClient.get(k).push(r); });
+      const items = [];
+      cls.forEach(cl => {
+        const r = loadRatio(byClient.get(String(cl.id)) || [], todayKey);
+        if (r && r.ratio > LOAD_ALERT) items.push({ clientId: cl.id, clientName: clientFullName(cl), ...r });
+      });
+      items.sort((a, b) => b.ratio - a.ratio);
+      setLoadAlert({ state: 'ready', error: '', items });
+    } catch (err) {
+      console.error(err);
+      setLoadAlert({ state: 'error', error: err.message || '', items: [] });
+    }
+  }, [loadClients, todayKey]);
+  useEffect(() => { loadLoad(); }, [loadLoad]);
 
   // ── Calendario ──
   const [anchor, setAnchor] = useState(() => new Date());
@@ -360,6 +382,7 @@ export default function TodayDashboard() {
           { id: 'rev', label: 'Por revisar', target: 'today-review', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
           { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
           { id: 'chk', label: 'Check-ins por revisar', target: 'today-checkins', value: checkinReview.state === 'ready' ? checkinItems.length : null },
+          { id: 'car', label: 'Carga alta', target: 'today-load', value: loadAlert.state === 'ready' ? loadAlert.items.length : null },
           { id: 'bie', label: 'Bienestar bajo', target: 'today-wellness', value: wellness.state === 'ready' ? wellness.items.length : null },
           { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
         ]}
@@ -393,6 +416,7 @@ export default function TodayDashboard() {
           <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
           <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
           <WellnessCard {...wellness} todayKey={todayKey} onRetry={loadWellness} {...fold('today-wellness')} />
+          <LoadCard {...loadAlert} todayKey={todayKey} onRetry={loadLoad} {...fold('today-load')} />
           <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
           <NoUpcomingCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
             items={upcoming?.noUpcoming || []} onAssign={(clientId) => setAssignTarget({ clientId, date: todayKey })}

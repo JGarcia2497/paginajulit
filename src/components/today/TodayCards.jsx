@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck, HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
+import { Activity, ClipboardCheck, HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
 import { fmtScore, wellnessScore } from '../../utils/wellness';
+import { fmtRatio } from '../../utils/trainingLoad';
 import { checkinSummary } from '../../utils/checkins';
 
 /* Tarjetas de la derecha de la pantalla Hoy. Cada una con sus estados de
@@ -304,6 +305,27 @@ export function WellnessCard({ state, error, items, todayKey, onRetry, collapsed
             <div className="today__row-main">
               <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
               <span className="today__row-detail">{fmtScore(item.last)} frente a {fmtScore(item.avg)} de media · {Math.round(item.drop * 100)} % menos</span>
+            </div>
+            <span className="today__item-date">{relativeDay(item.weekKey, todayKey)}</span>
+          </li>
+        )} />
+      </BlockState>
+    </Card>
+  );
+}
+
+/* Carga alta ─────────────────────────────────────────────── */
+export function LoadCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
+  return (
+    <Card id="today-load" icon={Activity} title="Carga alta" count={state === 'ready' ? items.length : undefined}
+      help="Clientes cuya carga de la última semana completa (RPE × minutos) supera 1,5 veces la media de las 4 semanas anteriores."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie con una subida brusca de carga.' : null}>
+        <LimitedList items={items} render={item => (
+          <li key={item.clientId} className="today__row">
+            <div className="today__row-main">
+              <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
+              <span className="today__row-detail">{item.last} frente a {item.avg} de media · ratio {fmtRatio(item.ratio)}</span>
             </div>
             <span className="today__item-date">{relativeDay(item.weekKey, todayKey)}</span>
           </li>
