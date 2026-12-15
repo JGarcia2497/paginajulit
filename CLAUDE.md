@@ -219,3 +219,10 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
     kg, reps y RIR (botones 0, 1, 2, 3, 4+; marcar la serie sin tocarlo confirma el
     RIR objetivo, que si se prescribió RPE es 10 − RPE). `rirLogged` por serie;
     los resultados antiguos sin RIR siguen contando.
+  - Analítica de cargas (parte 5): pestaña "Cargas" de la ficha (`ClientLoads`,
+    `?pestana=cargas`; sustituye a "Analítica de Ejercicios"). Todas las cifras salen
+    de `utils/loadAnalytics.js` (con tests en `test/loadAnalytics.test.js`):
+    1RM estimado con Epley sobre repeticiones posibles (hechas + RIR, máx. 12; sin
+    RIR, las hechas y "menos fiable"), % 1RM sobre la Marca o, si no hay, el mejor
+    estimado de las 6 semanas previas, serie efectiva = RIR ≤ 3, zonas <70/70–80/80–90/>90.
+    La propuesta de Marca solo se guarda si el entrenador pulsa el botón.

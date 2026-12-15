@@ -1,0 +1,33 @@
+/* Pestaña "Cargas" (reusa las tarjetas de ClientTracking.css). */
+.ld__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ld__filter { width: 200px; }
+.ld__filter--wide { width: 260px; }
+.ld__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.ld__stat { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ld__stat-label { font-size: 0.8125rem; color: var(--gray-500); }
+.ld__stat-value { font-size: 1.5rem; font-weight: 600; color: var(--gray-900); font-variant-numeric: tabular-nums; }
+.ld__stat-hint { font-size: 0.8125rem; color: var(--gray-500); min-height: 1.2em; }
+.ld__proposal { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--accent-soft); border-radius: var(--radius-md); padding: 10px 14px; font-size: 0.875rem; color: var(--gray-800); }
+.ld__records { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.ld__record { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--gray-100); border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+.ld__record-n, .ld__record-date { font-size: 0.8125rem; color: var(--gray-500); }
+.ld__record strong { font-size: 1rem; font-weight: 600; color: var(--gray-900); }
+.ld__fold { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; min-height: 36px; }
+.ld__fold-icon { transition: transform 0.15s ease; transform: rotate(-90deg); }
+.ld__fold-icon--open { transform: rotate(0deg); }
+.ld__table-wrap { overflow-x: auto; }
+.ld__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; min-width: 640px; }
+.ld__table th { text-align: right; font-weight: 500; font-size: 0.8125rem; color: var(--gray-500); padding: 8px 10px; border-bottom: 1px solid var(--gray-200); white-space: nowrap; }
+.ld__table td { text-align: right; padding: 0 10px; height: 40px; border-bottom: 1px solid var(--gray-100); color: var(--gray-800); }
+.ld__table th:first-child, .ld__table td:first-child { text-align: left; }
+@media (max-width: 640px) {
+  .ld__filter, .ld__filter--wide { width: 100%; }
+  .ld__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ld__table td { white-space: nowrap; }
+.ld__filters > * { max-width: 100%; }
+.ld__filters > [role="group"], .ld__filters > .seg { overflow-x: auto; }
+@media (max-width: 640px) {
+  .ld__filters > [role="group"], .ld__filters > .seg { width: 100%; }
+  .ld__filters > [role="group"] > *, .ld__filters > .seg > * { flex: 1 0 auto; }
+}

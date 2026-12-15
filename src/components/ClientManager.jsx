@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { storage, KEYS } from '../services/storage';
+import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
@@ -11,6 +11,7 @@ import AssessmentTab from './AssessmentTab';
 import ClientPrograms from './ClientPrograms';
 import ClientMarks from './ClientMarks';
 import ClientTracking from './ClientTracking';
+import ClientLoads from './ClientLoads';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { useAuth } from '../contexts/AuthProvider';
@@ -79,12 +80,6 @@ function ClientDetail({
   const [editingFeedbackId, setEditingFeedbackId] = useState(null);
   const [feedbackText, setFeedbackText] = useState('');
 
-  // Analítica de ejercicios
-  const [exercisesList, setExercisesList] = useState([]);
-  const [selectedExerciseId, setSelectedExerciseId] = useState('');
-  const [analyticsPeriod, setAnalyticsPeriod] = useState(''); // '' = Todos, 30, 180
-  const [exerciseAnalyticsData, setExerciseAnalyticsData] = useState(null);
-
   // Cargar cliente y notas privadas
   useEffect(() => {
     async function loadClientData() {
@@ -99,10 +94,6 @@ function ClientDetail({
         const res = await storage.getWorkoutResults(clientId);
         setWorkouts(assigns);
         setResults(res);
-
-        // Cargar catálogo de ejercicios para analítica
-        const exList = await storage.getEntities(KEYS.EXERCISES);
-        setExercisesList(exList);
       }
     }
     loadClientData();
@@ -179,25 +170,6 @@ function ClientDetail({
       setSavingCoach(false);
     }
   }
-
-  // Cargar analítica cuando cambie ejercicio o periodo
-  useEffect(() => {
-    async function loadAn() {
-      if (!selectedExerciseId) {
-        setExerciseAnalyticsData(null);
-        return;
-      }
-      try {
-        const p = analyticsPeriod ? Number(analyticsPeriod) : null;
-        const data = await storage.getExerciseAnalytics(clientId, selectedExerciseId, p);
-        setExerciseAnalyticsData(data);
-      } catch (err) {
-        console.error("Error al cargar analítica", err);
-        setExerciseAnalyticsData(null);
-      }
-    }
-    loadAn();
-  }, [selectedExerciseId, analyticsPeriod, clientId, results]);
 
   // Manejador Feedback
   async function handleSaveFeedback(resultId) {
@@ -346,8 +318,8 @@ function ClientDetail({
         <button className={`cm__detail-tab-btn ${activeTab === 'tracking' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('tracking')}>
           Seguimiento
         </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'analytics' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('analytics')}>
-          Analítica de Ejercicios
+        <button className={`cm__detail-tab-btn ${activeTab === 'loads' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('loads')}>
+          Cargas
         </button>
         <button className={`cm__detail-tab-btn ${activeTab === 'workouts' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('workouts')}>
           Historial Entrenamientos
@@ -478,132 +450,8 @@ function ClientDetail({
           <ClientTracking clientId={client.id} />
         )}
 
-        {activeTab === 'analytics' && (
-          <div className="cm__analytics">
-            <div className="el__card" style={{ padding: '20px', marginBottom: '20px' }}>
-              <h3 style={{ margin: '0 0 16px 0', fontSize: '1.125rem' }}>Filtros de Analítica</h3>
-              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: '200px' }}>
-                  <label className="el__label">Ejercicio</label>
-                  <select 
-                    className="el__select"
-                    value={selectedExerciseId}
-                    onChange={(e) => setSelectedExerciseId(e.target.value)}
-                  >
-                    <option value="">Selecciona un ejercicio...</option>
-                    {exercisesList.map(ex => (
-                      <option key={ex.id} value={ex.id}>{ex.name} ({ex.type})</option>
-                    ))}
-                  </select>
-                </div>
-                <div style={{ flex: 1, minWidth: '150px' }}>
-                  <label className="el__label">Periodo de Tiempo</label>
-                  <select 
-                    className="el__select"
-                    value={analyticsPeriod}
-                    onChange={(e) => setAnalyticsPeriod(e.target.value)}
-                  >
-                    <option value="">Histórico Total</option>
-                    <option value="30">Últimos 30 días</option>
-                    <option value="180">Últimos 6 meses</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {exerciseAnalyticsData && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                
-                {/* Récords Personales */}
-                <div className="el__card" style={{ padding: '20px', display: 'flex', gap: '20px', flexWrap: 'wrap', backgroundColor: 'var(--off-white)' }}>
-                  <div style={{ flex: 1, minWidth: '120px' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase' }}>Carga Máxima Absoluta</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)' }}>
-                      {exerciseAnalyticsData.records.maxLoad.value > 0 ? `${exerciseAnalyticsData.records.maxLoad.value.toFixed(1)} kg` : '-'}
-                    </div>
-                  </div>
-                  {exerciseAnalyticsData.analyticalType === 'strength' && (
-                    <div style={{ flex: 1, minWidth: '120px' }}>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase' }}>Mejor 1RM Estimado</div>
-                      <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)' }}>
-                        {exerciseAnalyticsData.records.max1RM.value > 0 ? `${exerciseAnalyticsData.records.max1RM.value.toFixed(1)} kg` : '-'}
-                      </div>
-                    </div>
-                  )}
-                  <div style={{ flex: 1, minWidth: '120px' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase' }}>Volumen Máx. Sesión</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)' }}>
-                      {exerciseAnalyticsData.records.maxVolume.value > 0 ? `${exerciseAnalyticsData.records.maxVolume.value.toFixed(1)} ${exerciseAnalyticsData.analyticalType === 'duration' ? 's' : exerciseAnalyticsData.analyticalType === 'distance' ? 'm' : 'kg'}` : '-'}
-                    </div>
-                  </div>
-                  {exerciseAnalyticsData.analyticalType === 'distance' && (
-                    <div style={{ flex: 1, minWidth: '120px' }}>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase' }}>Distancia Máxima</div>
-                      <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)' }}>
-                        {exerciseAnalyticsData.records.maxDistance.value > 0 ? `${exerciseAnalyticsData.records.maxDistance.value.toFixed(1)} m` : '-'}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Historial Evolutivo */}
-                <div className="el__card" style={{ padding: '20px' }}>
-                  <h3 style={{ margin: '0 0 16px 0', fontSize: '1.125rem' }}>Evolución Cronológica</h3>
-                  {exerciseAnalyticsData.history.length === 0 ? (
-                    <p style={{ color: 'var(--gray-500)' }}>No hay datos registrados en el periodo para este ejercicio.</p>
-                  ) : (
-                    <div style={{ overflowX: 'auto' }}>
-                      <table className="el__table" style={{ minWidth: '600px' }}>
-                        <thead>
-                          <tr>
-                            <th>Fecha</th>
-                            <th>Volumen Total</th>
-                            {exerciseAnalyticsData.analyticalType === 'strength' && <th>Carga Máx.</th>}
-                            {exerciseAnalyticsData.analyticalType === 'strength' && <th>1RM Est.</th>}
-                            {exerciseAnalyticsData.analyticalType === 'distance' && <th>Distancia Máx.</th>}
-                            <th>RPE Sesión</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {exerciseAnalyticsData.history.map((h, i) => {
-                            const showVarVol = h.varVolume !== null && Math.abs(h.varVolume) > 0.01;
-                            const showVar1RM = h.var1RM !== null && Math.abs(h.var1RM) > 0.01;
-                            return (
-                              <tr key={i}>
-                                <td>{formatDate(h.date)}</td>
-                                <td>
-                                  {h.volume > 0 ? h.volume.toFixed(1) : '-'}
-                                  {showVarVol && (
-                                    <span style={{ marginLeft: '8px', fontSize: '0.75rem', color: h.varVolume > 0 ? 'var(--green)' : 'var(--red)' }}>
-                                      ({h.varVolume > 0 ? '+' : ''}{h.varVolume.toFixed(1)}{h.pctVolume !== null ? ` | ${h.pctVolume > 0 ? '+' : ''}${h.pctVolume.toFixed(1)}%` : ''})
-                                    </span>
-                                  )}
-                                </td>
-                                {exerciseAnalyticsData.analyticalType === 'strength' && <td>{h.maxLoad > 0 ? h.maxLoad.toFixed(1) : '-'}</td>}
-                                {exerciseAnalyticsData.analyticalType === 'strength' && (
-                                  <td>
-                                    {h.max1RM > 0 ? h.max1RM.toFixed(1) : '-'}
-                                    {showVar1RM && (
-                                      <span style={{ marginLeft: '8px', fontSize: '0.75rem', color: h.var1RM > 0 ? 'var(--green)' : 'var(--red)' }}>
-                                        ({h.var1RM > 0 ? '+' : ''}{h.var1RM.toFixed(1)}{h.pct1RM !== null ? ` | ${h.pct1RM > 0 ? '+' : ''}${h.pct1RM.toFixed(1)}%` : ''})
-                                      </span>
-                                    )}
-                                  </td>
-                                )}
-                                {exerciseAnalyticsData.analyticalType === 'distance' && <td>{h.maxDistance > 0 ? h.maxDistance.toFixed(1) : '-'}</td>}
-                                <td>{h.rpe ? `${h.rpe}/10` : '-'}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-              </div>
-            )}
-          </div>
+        {activeTab === 'loads' && (
+          <ClientLoads clientId={client.id} />
         )}
 
         {activeTab === 'workouts' && (
