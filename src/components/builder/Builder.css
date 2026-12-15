@@ -769,3 +769,7 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 .bld__cycle-name { font-size: 0.9375rem; font-weight: 600; color: var(--gray-800); overflow-wrap: anywhere; }
 .bld__cycle-example { font-size: 0.8125rem; color: var(--gray-500); }
 .bld__cycle-select { flex: 0 0 220px; max-width: 100%; }
+
+/* Bloque de ciclo: ejercicios de la aparición de ejemplo, solo lectura */
+.bld__cycle-ex { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.bld__cycle-dose { flex: 0 0 auto; font-size: 13px; color: var(--gray-700); font-variant-numeric: tabular-nums; }

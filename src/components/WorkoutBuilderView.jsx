@@ -24,7 +24,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useStoredState } from '../hooks/useStoredState';
 import PanelResizer from './builder/PanelResizer';
 import FilterSelect from './ui/FilterSelect';
-import { occurrenceLabel, occurrenceAt, normalizeCycle } from '../utils/cycles';
+import { occurrenceLabel, occurrenceAt, normalizeCycle, cellText, cellKey } from '../utils/cycles';
 import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
 import ExercisePreviewModal from './builder/ExercisePreviewModal';
 import SegmentedControl from './ui/SegmentedControl';
@@ -1227,6 +1227,33 @@ export default function WorkoutBuilderView({
                       <FormatHelp block={block} className="bld__help" />
                     </>
                   )}
+
+                  {type.id === 'cycle' && block.cycleId && (() => {
+                    const cy = cycleList.find(x => String(x.id) === String(block.cycleId));
+                    if (!cy) return null;
+                    const cyN = normalizeCycle(cy);
+                    const occ = occurrenceAt(cyN, Number(block.exampleOccurrence) || 0) || { week: 1, session: 0 };
+                    return (
+                      <ul className="bld__exercises bld__cycle-ex">
+                        {cyN.rows.map(row => {
+                          const original = exerciseById.get(String(row.exerciseId));
+                          return (
+                            <li key={row.id} className="bld__ex">
+                              <div className="bld__ex-row">
+                                {original ? (
+                                  <button type="button" className="bld__ex-thumb" onClick={() => setPreviewEx(original)} aria-label={`Ver ${original.name}`}>
+                                    <ExerciseThumb image={original.image} videoUrl={original.videoUrl} />
+                                  </button>
+                                ) : <ExerciseThumb />}
+                                <span className="bld__ex-name">{original?.name || 'Ejercicio'}</span>
+                                <span className="bld__cycle-dose">{cellText(row, row.cells[cellKey(occ.week, occ.session)]) || '—'}</span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    );
+                  })()}
 
                   {type.id !== 'cycle' && (
                   <SortableContext items={block.exercises.map(e => `ex:${e.id}`)} strategy={verticalListSortingStrategy}>
