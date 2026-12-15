@@ -443,3 +443,8 @@ textarea.exf__input { min-height: 0; }
   color: var(--gray-500);
   margin-right: 2px;
 }
+
+/* Casilla "Seguimiento de cargas" */
+.exf__check { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; font-size: 0.875rem; color: var(--gray-800); cursor: pointer; min-height: 36px; }
+.exf__check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--accent); flex-shrink: 0; }
+.exf__check small { display: block; font-size: 0.8125rem; color: var(--gray-500); margin-top: 2px; }

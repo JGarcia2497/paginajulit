@@ -32,7 +32,8 @@ function formFromExercise(ex) {
     description: ex?.description || '',
     technicalInstructions: ex?.technicalInstructions || '',
     image: ex?.image || '',
-    videoUrl: ex?.videoUrl || ''
+    videoUrl: ex?.videoUrl || '',
+    trackLoads: ex?.trackLoads === true
   };
 }
 
@@ -206,7 +207,9 @@ export default function ExerciseFormModal({
       description: form.description.trim(),
       technicalInstructions: form.technicalInstructions.trim(),
       image: form.image,
-      videoUrl: form.videoUrl.trim()
+      videoUrl: form.videoUrl.trim(),
+      // Seguimiento de cargas: solo en ejercicios de fuerza
+      trackLoads: form.kind === 'strength' && form.trackLoads
     };
 
     if (editingEx) {
@@ -343,6 +346,15 @@ export default function ExerciseFormModal({
                   </div>
                 )}
                 {metricsError && <p className="exf__error">{metricsError}</p>}
+                {form.kind === 'strength' && (
+                  <label className="exf__check">
+                    <input type="checkbox" checked={form.trackLoads} onChange={e => setForm(f => ({ ...f, trackLoads: e.target.checked }))} />
+                    <span>
+                      Seguimiento de cargas
+                      <small>El deportista anota kg, repeticiones y RIR en cada serie y se calcula su progreso.</small>
+                    </span>
+                  </label>
+                )}
               </div>
 
               <div className="el__field">

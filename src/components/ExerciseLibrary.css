@@ -908,3 +908,25 @@
 @media (max-width: 640px) {
   .el__finder .el__finder-kind { flex: 1 1 100%; }
 }
+
+/* Selección múltiple y seguimiento de cargas */
+.el__card-select {
+  position: absolute; top: 1rem; left: 1rem; z-index: 10;
+  width: 28px; height: 28px; border-radius: 6px;
+  border: 2px solid var(--white); background: rgba(0, 0, 0, 0.45);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--white); cursor: pointer; padding: 0;
+}
+.el__card-select:hover { background: rgba(0, 0, 0, 0.7); }
+.el__card-select--on, .el__card-select--on:hover { background: var(--accent); border-color: var(--accent); }
+.el__card-track { color: var(--accent); margin-left: 6px; vertical-align: -2px; flex-shrink: 0; }
+.el__bulk {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px;
+  background: var(--accent-soft); border-radius: var(--radius-md);
+  padding: 10px 14px; margin-bottom: 16px; font-size: 0.875rem; color: var(--gray-800);
+}
+.el__bulk-spacer { flex: 1; }
+.el__bulk-link { background: none; border: 0; padding: 8px 4px; font: inherit; font-size: 0.8125rem; color: var(--accent-text); cursor: pointer; text-decoration: underline; min-height: 36px; }
+@media (max-width: 640px) {
+  .el__bulk .ph__btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+}

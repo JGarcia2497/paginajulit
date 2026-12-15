@@ -249,6 +249,27 @@ describe('Firestore Security Rules', () => {
       }
     });
   });
+  // ── Seguimiento de cargas en ejercicios (fase 10) ──
+  describe('Seguimiento de cargas en ejercicios', () => {
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('exercises').doc('exTrack').set({ name: 'Sentadilla', kind: 'strength', trackLoads: false });
+      });
+    });
+
+    it('El entrenador activa y quita el seguimiento', async () => {
+      const ref = getDb('coachA').collection('exercises').doc('exTrack');
+      await assertSucceeds(ref.set({ trackLoads: true }, { merge: true }));
+      await assertSucceeds(ref.set({ trackLoads: false }, { merge: true }));
+    });
+
+    it('El deportista lo ve pero no lo cambia', async () => {
+      const ref = getDb('clientA').collection('exercises').doc('exTrack');
+      await assertSucceeds(ref.get());
+      await assertFails(ref.set({ trackLoads: true }, { merge: true }));
+    });
+  });
+
   // ── Carga de entrenamiento (fase 10) ──
   describe('Carga de entrenamiento', () => {
     const result = (clientId, extra = {}) => ({

@@ -208,3 +208,14 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
     anteriores, banda 0,8–1,3, aviso en Hoy por encima de 1,5.
   - Gráficos: `ui/Chart.jsx` (SVG propio, sin librerías). La ficha del cliente
     tiene la pestaña "Seguimiento" (`ClientTracking`, `?pestana=seguimiento`).
+  - Seguimiento de cargas por ejercicio (parte 4): `trackLoads` en el ejercicio de la
+    biblioteca (casilla en su ventana, filtro "Con seguimiento" y selección múltiple
+    con "Activar seguimiento de cargas" / "Quitar"; solo fuerza). En una sesión cada
+    ejercicio puede forzarlo o quitarlo solo ahí (`trackLoads` true/false, botón
+    "Cargas" del constructor; sin campo = sigue a la biblioteca). Un ciclo con
+    "Seguimiento de cargas" lo activa en todos sus ejercicios. Todo se resuelve al
+    asignar con `utils/loadTracking.js` (`resolveTrackLoads`) y se copia al
+    `plannedSnapshot`; el portal solo lee el snapshot. En el portal, `SetCard` pide
+    kg, reps y RIR (botones 0, 1, 2, 3, 4+; marcar la serie sin tocarlo confirma el
+    RIR objetivo, que si se prescribió RPE es 10 − RPE). `rirLogged` por serie;
+    los resultados antiguos sin RIR siguen contando.

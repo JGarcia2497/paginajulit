@@ -912,3 +912,16 @@
 /* Duración real de la sesión (pantalla "¿Cómo ha ido?") */
 .cp__duration-input { max-width: 140px; min-height: 44px; }
 .cp__field-hint { display: block; margin-top: 4px; font-size: 13px; color: var(--gray-500); }
+
+/* Seguimiento de cargas: RIR de un toque por serie */
+.cp__rir { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cp__rir-label { font-size: 0.8125rem; color: var(--gray-600); }
+.cp__rir-btns { display: flex; gap: 6px; }
+.cp__rir-btn {
+  flex: 1 1 0; min-width: 0; height: 48px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+  background: var(--white); font-family: inherit; font-size: 1rem; font-weight: 600; color: var(--gray-700); cursor: pointer;
+}
+.cp__rir-btn--target { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+.cp__rir-btn--active, .cp__rir-btn--active:hover { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.cp__track-note { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 8px; font-size: 0.8125rem; color: var(--gray-600); }
+.cp__track-note svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }

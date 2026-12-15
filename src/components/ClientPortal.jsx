@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { roundsText, formatIntensity, blockToneVars, getBlockType, sessionKind } from '../utils/blockTypes';
-import { Check } from 'lucide-react';
+import { Check, TrendingUp } from 'lucide-react';
 import {
   isCardioEntry, entryDoseText, entryIntensityText, cadenceText, intervalStructureLines, intervalTotalText,
   mixedStructureText, mixedUsesRounds, continuousStructureLines, blockZoneSegments, stationKind
@@ -22,6 +22,7 @@ import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { DISCOMFORT_AREAS, DISCOMFORT_SIDES, discomfortFields, discomfortSummary, coachFeedbackOf, EMPTY_CARDIO_SUMMARY, cardioTotalsFromBlocks } from '../utils/workoutResult';
 import { sessionLoad } from '../utils/trainingLoad';
+import { RIR_OPTIONS, rirFromRpe } from '../utils/loadTracking';
 
 // Rest Timer Component
 function RestTimer() {
@@ -94,7 +95,14 @@ function RatingPicker({ value, onChange, min, max, labelId }) {
 // distancia, RPE y RIR de la serie quedan plegados por defecto (el toggle
 // vive en la ficha del ejercicio, no aquí) porque no todas las sesiones los
 // usan y sobrecargaban la vista principal.
-function SetCard({ set: s, readOnly, expanded, onChange }) {
+// RIR objetivo del entrenador: el RIR tal cual, o el equivalente si prescribió RPE.
+function targetRirOf(ex) {
+  const v = ex?.intensityValue;
+  if (!ex?.intensityType || v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return null;
+  return ex.intensityType === 'rir' ? Math.round(Number(v)) : Math.round(rirFromRpe(v));
+}
+
+function SetCard({ set: s, readOnly, expanded, onChange, tracked = false, rirTarget = null }) {
   const val = (v, unit = '') => (v !== null && v !== undefined && v !== '' ? `${v}${unit}` : '—');
 
   return (
@@ -105,7 +113,12 @@ function SetCard({ set: s, readOnly, expanded, onChange }) {
             type="checkbox"
             checked={s.completed}
             disabled={readOnly}
-            onChange={e => onChange('completed', e.target.checked)}
+            onChange={e => {
+              onChange('completed', e.target.checked);
+              // Seguimiento de cargas: marcar la serie sin tocar el RIR
+              // confirma el RIR objetivo del entrenador.
+              if (e.target.checked && tracked && rirTarget !== null && (s.rirLogged === null || s.rirLogged === undefined)) onChange('rirLogged', rirTarget);
+            }}
           />
           <span>Serie {s.setNumber}</span>
         </label>
@@ -149,6 +162,30 @@ function SetCard({ set: s, readOnly, expanded, onChange }) {
         </div>
       </div>
 
+      {tracked && !readOnly && (
+        <div className="cp__rir" role="group" aria-label={`RIR de la serie ${s.setNumber}`}>
+          <span className="cp__rir-label">RIR (repeticiones que te sobraron)</span>
+          <div className="cp__rir-btns">
+            {RIR_OPTIONS.map(n => {
+              const active = s.rirLogged !== null && s.rirLogged !== undefined && Math.min(4, Number(s.rirLogged)) === n;
+              const isTarget = rirTarget !== null && Math.min(4, rirTarget) === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className={`cp__rir-btn ${active ? 'cp__rir-btn--active' : ''} ${isTarget && !active ? 'cp__rir-btn--target' : ''}`}
+                  aria-pressed={active}
+                  aria-label={`RIR ${n === 4 ? '4 o más' : n}${isTarget ? ' (objetivo)' : ''}`}
+                  onClick={() => onChange('rirLogged', active ? null : n)}
+                >
+                  {n === 4 ? '4+' : n}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {(expanded || readOnly) && (
         <div className="cp__set-card-extra">
           <div className="cp__set-field">
@@ -169,7 +206,7 @@ function SetCard({ set: s, readOnly, expanded, onChange }) {
               <input type="number" inputMode="numeric" className="cp__set-input" min="1" max="10" placeholder="1-10" value={s.rpeLogged !== null ? s.rpeLogged : ''} onChange={e => onChange('rpeLogged', e.target.value !== '' ? Number(e.target.value) : null)} />
             )}
           </div>
-          <div className="cp__set-field">
+          <div className="cp__set-field" hidden={tracked && !readOnly}>
             <label>RIR</label>
             {readOnly ? <span>{val(s.rirLogged)}</span> : (
               <input type="number" inputMode="numeric" className="cp__set-input" min="0" max="5" placeholder="0-5" value={s.rirLogged !== null ? s.rirLogged : ''} onChange={e => onChange('rirLogged', e.target.value !== '' ? Number(e.target.value) : null)} />
@@ -645,6 +682,13 @@ function WorkoutLoggerModal({
                             </span>
                           </p>
                         )}
+                        {snapEx?.trackLoads === true && (
+                          <p className="cp__track-note">
+                            <TrendingUp size={14} strokeWidth={2.25} aria-hidden="true" />
+                            Anota en cada serie los kg, las repeticiones y el RIR.
+                            {snapEx.intensityType === 'rpe' && targetRirOf(snapEx) !== null && ` Tu objetivo RPE ${String(snapEx.intensityValue).replace('.', ',')} equivale a RIR ${targetRirOf(snapEx)} (RPE = 10 − RIR).`}
+                          </p>
+                        )}
                         {snapEx?.instructions && (
                           <p className="cp__logger-instructions">{snapEx.instructions}</p>
                         )}
@@ -654,6 +698,8 @@ function WorkoutLoggerModal({
                             <SetCard
                               key={s.setId}
                               set={s}
+                              tracked={snapEx?.trackLoads === true}
+                              rirTarget={targetRirOf(snapEx)}
                               readOnly={readOnly}
                               expanded={!!expandedExercises[exUid]}
                               onChange={(field, value) => handleUpdateSet(b.blockId, exUid, s.setId, field, value)}

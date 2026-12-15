@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { toast } from '../utils/toast';
-import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical, Eye } from 'lucide-react';
+import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical, Eye, TrendingUp } from 'lucide-react';
 import CycleBlockPanel from './builder/CycleBlockPanel';
 import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
@@ -30,6 +30,7 @@ import ExercisePreviewModal from './builder/ExercisePreviewModal';
 import SegmentedControl from './ui/SegmentedControl';
 import FormatHelp from './ui/FormatHelp';
 import { isCardioExercise, cardioMetricsOf } from '../utils/exerciseTypes';
+import { resolveTrackLoads, trackOverrideFor } from '../utils/loadTracking';
 import './builder/Builder.css';
 
 // Las rutinas antiguas guardaban por separado el tempo y las notas del
@@ -67,7 +68,10 @@ function normalizarEjercicio(e, i) {
     // Objetivo de intensidad: RPE o RIR y su valor (lo ve el deportista).
     intensityType: e.intensityType === 'rpe' || e.intensityType === 'rir' ? e.intensityType : '',
     intensityValue: e.intensityValue === '' || e.intensityValue === undefined ? null : e.intensityValue,
-    instructions: migrarInstrucciones(e)
+    instructions: migrarInstrucciones(e),
+    // Seguimiento de cargas solo para esta sesión (true/false); sin campo,
+    // sigue a la biblioteca.
+    ...(typeof e.trackLoads === 'boolean' ? { trackLoads: e.trackLoads } : {})
   };
   // Ejercicio de cardio (fase 8): duración o distancia, intensidad (zona,
   // % FC máx, ritmo, vatios o RPE) y cadencia. Los de fuerza no llevan
@@ -1384,6 +1388,21 @@ export default function WorkoutBuilderView({
                                     />
                                   </div>
                                 </div>
+                                {(() => {
+                                  const tracked = resolveTrackLoads(ex, original);
+                                  return (
+                                    <button
+                                      type="button"
+                                      className={`bld__notes-btn ${tracked ? 'bld__notes-btn--on' : ''}`}
+                                      aria-pressed={tracked}
+                                      title={tracked ? 'El deportista anota kg, reps y RIR por serie. Pulsa para quitarlo solo en esta sesión.' : 'Activar el seguimiento de cargas solo en esta sesión'}
+                                      onClick={() => handleUpdateExerciseField(block.id, ex.id, 'trackLoads', trackOverrideFor(!tracked, original))}
+                                    >
+                                      <TrendingUp size={13} strokeWidth={2.25} aria-hidden="true" />
+                                      Cargas
+                                    </button>
+                                  );
+                                })()}
                                 <button
                                   type="button"
                                   className={`bld__notes-btn ${ex.instructions ? 'bld__notes-btn--on' : ''}`}

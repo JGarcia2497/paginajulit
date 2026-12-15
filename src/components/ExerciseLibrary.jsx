@@ -4,7 +4,7 @@ import { toast } from '../utils/toast';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
 import { getExerciseCategoryIds, getExerciseSubcategoryIds, getExerciseCategoryNames, getExerciseSubcategoryNames, sortByName } from '../utils/exerciseCatalog';
 import ExerciseFormModal from './ExerciseFormModal';
-import { Tags, Plus, Search, Star, X, Play, Pencil, Trash2 } from 'lucide-react';
+import { Tags, Plus, Search, Star, X, Play, Pencil, Trash2, TrendingUp, Check } from 'lucide-react';
 import { categoryColor } from '../utils/categoryColors';
 import FilterSelect from './ui/FilterSelect';
 import CategoryMark from './ui/CategoryMark';
@@ -203,6 +203,8 @@ export default function ExerciseLibrary() {
   // Estados visuales
   const [loading, setLoading] = useState(true);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyTracked, setOnlyTracked] = useState(false); // solo con seguimiento de cargas
+  const [selected, setSelected] = useState(() => new Set()); // selección múltiple
   const [detailExercise, setDetailExercise] = useState(null);
   const [detailAutoPlay, setDetailAutoPlay] = useState(false);
   const closeDetail = useCallback(() => setDetailExercise(null), []);
@@ -263,7 +265,7 @@ export default function ExerciseLibrary() {
   const { isFavorite, toggleFavorite } = useExerciseFavorites(exercises);
 
   const hasActiveFilters = search.trim() !== '' || kindFilter !== 'all' || selectedCatFilter !== 'Todas'
-    || selectedSubcatFilter !== 'Todas' || sortOrder !== 'recent' || onlyFavorites;
+    || selectedSubcatFilter !== 'Todas' || sortOrder !== 'recent' || onlyFavorites || onlyTracked;
 
   // Limpiar filtros
   const handleClearFilters = () => {
@@ -273,6 +275,7 @@ export default function ExerciseLibrary() {
     setSelectedSubcatFilter('Todas');
     setSortOrder('recent');
     setOnlyFavorites(false);
+    setOnlyTracked(false);
   };
 
   const handleToggleFavorite = (e, ex) => {
@@ -304,6 +307,30 @@ export default function ExerciseLibrary() {
     }
   };
 
+  // ── Selección múltiple y seguimiento de cargas ──
+  const toggleSelected = (id) => setSelected(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  // Activa o quita el seguimiento en los ejercicios de fuerza elegidos (el
+  // seguimiento no tiene sentido en cardio: se dejan como están).
+  const handleBulkTracking = async (value) => {
+    const chosen = exercises.filter(ex => selected.has(ex.id));
+    const targets = chosen.filter(ex => exerciseKind(ex) === 'strength' && (ex.trackLoads === true) !== value);
+    const skipped = chosen.filter(ex => exerciseKind(ex) !== 'strength').length;
+    try {
+      await storage.setExercisesTrackLoads(targets.map(ex => ex.id), value);
+      setExercises(prev => prev.map(ex => (targets.some(t => t.id === ex.id) ? { ...ex, trackLoads: value } : ex)));
+      setSelected(new Set());
+      toast.success(`${value ? 'Seguimiento activado' : 'Seguimiento quitado'} en ${targets.length} ${targets.length === 1 ? 'ejercicio' : 'ejercicios'}${skipped ? ` (${skipped} de cardio sin cambios)` : ''}`);
+    } catch (err) {
+      console.error(err);
+      toast.error('No se han podido guardar los cambios.');
+    }
+  };
+
   // Opciones de los desplegables de Categoría y Subcategoría
   const { categoryOptions, subcategoryFilter } = useMemo(
     () => buildCategoryFilterOptions(categories, subcategories, selectedCatFilter === 'Todas' ? null : selectedCatFilter),
@@ -317,6 +344,10 @@ export default function ExerciseLibrary() {
     // 1. Favoritos
     if (onlyFavorites) {
       result = result.filter(ex => isFavorite(ex.id));
+    }
+
+    if (onlyTracked) {
+      result = result.filter(ex => ex.trackLoads === true);
     }
 
     // Tipo: Fuerza o Cardio
@@ -362,7 +393,7 @@ export default function ExerciseLibrary() {
     }
 
     return sorted;
-  }, [exercises, onlyFavorites, isFavorite, kindFilter, selectedCatFilter, selectedSubcatFilter, search, sortOrder, categories, subcategories]);
+  }, [exercises, onlyFavorites, onlyTracked, isFavorite, kindFilter, selectedCatFilter, selectedSubcatFilter, search, sortOrder, categories, subcategories]);
 
   if (loading) {
     return <div className="el__placeholder"><p>Cargando biblioteca de ejercicios...</p></div>;
@@ -465,6 +496,17 @@ export default function ExerciseLibrary() {
           Favoritos
         </button>
 
+        <button
+          type="button"
+          className={`el__finder-fav ${onlyTracked ? 'el__finder-fav--on' : ''}`}
+          onClick={() => setOnlyTracked(v => !v)}
+          aria-pressed={onlyTracked}
+          title="Mostrar solo los ejercicios con seguimiento de cargas"
+        >
+          <TrendingUp size={16} strokeWidth={2.25} aria-hidden="true" />
+          Con seguimiento
+        </button>
+
         {hasActiveFilters && (
           <button type="button" className="el__finder-reset" onClick={handleClearFilters}>
             Limpiar
@@ -475,6 +517,20 @@ export default function ExerciseLibrary() {
       <div style={{ marginBottom: '16px', fontSize: '0.8125rem', color: 'var(--gray-400)' }}>
         Mostrando <strong>{filteredExercises.length}</strong> de {exercises.length} ejercicios disponibles.
       </div>
+
+      {selected.size > 0 && (
+        <div className="el__bulk" role="region" aria-label="Acciones sobre los ejercicios seleccionados">
+          <strong>{selected.size} {selected.size === 1 ? 'seleccionado' : 'seleccionados'}</strong>
+          <button type="button" className="el__bulk-link" onClick={() => setSelected(new Set(filteredExercises.map(ex => ex.id)))}>Seleccionar los {filteredExercises.length} mostrados</button>
+          <span className="el__bulk-spacer" />
+          <button type="button" className="ph__btn" onClick={() => handleBulkTracking(true)}>
+            <TrendingUp size={16} strokeWidth={2.25} aria-hidden="true" />
+            Activar seguimiento de cargas
+          </button>
+          <button type="button" className="ph__btn ph__btn--ghost" onClick={() => handleBulkTracking(false)}>Quitar</button>
+          <button type="button" className="el__bulk-link" onClick={() => setSelected(new Set())}>Cancelar</button>
+        </div>
+      )}
 
       {/* Grid de Tarjetas */}
       {filteredExercises.length === 0 ? (
@@ -518,6 +574,17 @@ export default function ExerciseLibrary() {
                 onClick={() => openDetail(ex)}
                 role="listitem"
               >
+                {/* Casilla de selección múltiple */}
+                <button
+                  type="button"
+                  className={`el__card-select ${selected.has(ex.id) ? 'el__card-select--on' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); toggleSelected(ex.id); }}
+                  aria-label={selected.has(ex.id) ? `Quitar ${ex.name} de la selección` : `Seleccionar ${ex.name}`}
+                  aria-pressed={selected.has(ex.id)}
+                >
+                  {selected.has(ex.id) && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+                </button>
+
                 {/* Estrella de favorito */}
                 <button
                   type="button"
@@ -546,6 +613,9 @@ export default function ExerciseLibrary() {
                     <button type="button" className="el__card-title-btn" onClick={(e) => { e.stopPropagation(); openDetail(ex); }}>
                       {ex.name}
                     </button>
+                    {ex.trackLoads === true && (
+                      <TrendingUp className="el__card-track" size={14} strokeWidth={2.25} aria-label="Con seguimiento de cargas" role="img" />
+                    )}
                   </h3>
 
                   <p className="el__card-cats" title={[...catNames, ...subNames, cardio ? `Cardio: ${cardioMetricsText(ex).toLowerCase()}` : ''].filter(Boolean).join(' · ')}>

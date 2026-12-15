@@ -6,6 +6,7 @@ import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
 import { wellnessScore } from '../utils/wellness.js';
+import { resolveTrackLoads } from '../utils/loadTracking';
 import { normalizeTemplate } from '../utils/checkins.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
@@ -206,6 +207,14 @@ export const storage = {
 
     await firestoreService.setDocument('exercises', String(saved.id), saved);
     return saved;
+  },
+  // Fase 10: activa o quita el seguimiento de cargas en varios ejercicios a
+  // la vez (solo ese campo, el resto del ejercicio no se toca).
+  setExercisesTrackLoads: async (ids, value) => {
+    for (const id of ids || []) {
+      await firestoreService.setDocument('exercises', String(id), { trackLoads: !!value, updatedAt: new Date().toISOString() });
+    }
+    return (ids || []).length;
   },
   // Fase 8: los ejercicios de antes no tienen `kind` (Fuerza o Cardio).
   // Cuentan como Fuerza al leerlos (ver utils/exerciseTypes.js) y, además,
@@ -724,10 +733,13 @@ export const storage = {
             ...(b.continuous ? { continuous: b.continuous } : {}),
             ...(b.mixed ? { mixed: b.mixed } : {}),
             exercises: (b.exercises || []).map(e => {
-              const exName = exercises.find(ex => String(ex.id) === String(e.exerciseId))?.name || 'Ejercicio';
+              const lib = exercises.find(ex => String(ex.id) === String(e.exerciseId));
+              const exName = lib?.name || 'Ejercicio';
               return {
                 ...e,
-                exerciseName: exName
+                exerciseName: exName,
+                // Seguimiento de cargas ya resuelto (sesión o biblioteca)
+                trackLoads: resolveTrackLoads(e, lib)
               };
             })
           }))),
@@ -770,7 +782,9 @@ export const storage = {
     return {
       ...common,
       name: cycle.name,
-      exercises: exs,
+      // Con "Seguimiento de cargas" en el ciclo, todos sus ejercicios; si no,
+      // los que ya lo tengan en la biblioteca.
+      exercises: exs.map(e => ({ ...e, trackLoads: resolveTrackLoads(e, exercises.find(x => String(x.id) === String(e.exerciseId))) })),
       cycleRef: {
         cycleId: String(cycle.id),
         cycleName: cycle.name,
@@ -1801,7 +1815,7 @@ export const storage = {
 
 // ── CAPABILITIES WRAPPING DE SEGURIDAD PARA EL ROL CLIENTE ──
 const coachOnlyMethods = [
-  'saveEntity', 'deleteEntity', 'saveExercise', 'deleteExercise', 'migrateExerciseKinds',
+  'saveEntity', 'deleteEntity', 'saveExercise', 'deleteExercise', 'migrateExerciseKinds', 'setExercisesTrackLoads',
   'saveClient', 'deleteClient', 'saveAnamnesis', 'saveTestDefinition',
   'saveWorkout', 'deleteWorkout', 'saveProgram', 'deleteProgram',
   'saveProgramAssignment', 'deleteProgramAssignment', 'savePrivateNote',
