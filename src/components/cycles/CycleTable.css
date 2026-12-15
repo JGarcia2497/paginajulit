@@ -10,8 +10,8 @@
   border-radius: var(--radius-md);
 }
 .cyt {
-  --ex-w: 232px;
-  --cell-w: 152px;
+  --ex-w: 184px;
+  --cell-w: 104px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -30,8 +30,10 @@
   font-weight: 600;
   z-index: 2;
 }
-.cyt__weeks th { top: 0; height: 28px; text-align: center; font-size: 0.75rem; }
-.cyt__occs th { top: 28px; height: 28px; text-align: center; font-size: 0.75rem; color: var(--gray-600); }
+.cyt__weeks th { top: 0; height: 44px; text-align: center; font-size: 0.75rem; padding: 2px 4px; }
+.cyt__week-name { display: block; }
+.cyt__vol { display: block; font-size: 0.6875rem; font-weight: 500; color: var(--gray-600); line-height: 1.25; }
+.cyt__occs th { top: 44px; height: 26px; text-align: center; font-size: 0.75rem; color: var(--gray-600); }
 .cyt__week { border-left: 1px solid var(--gray-200); }
 .cyt__occ--first { border-left: 1px solid var(--gray-200); }
 
@@ -49,30 +51,45 @@
   vertical-align: top;
   font-weight: 400;
 }
-.cyt__ex-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.cyt__ex-main { display: flex; align-items: center; gap: 8px; }
+.cyt__thumb-btn { flex: 0 0 auto; padding: 0; border: 0; background: none; border-radius: var(--radius-sm); cursor: pointer; display: block; }
+.cyt__thumb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cyt .cyt__thumb { width: 32px; height: 32px; border-radius: var(--radius-sm); object-fit: cover; display: grid; place-items: center; flex: 0 0 auto; background: var(--gray-100); }
+.cyt__ex-line { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .cyt__ex-name { font-size: 0.875rem; font-weight: 600; color: var(--gray-900); overflow-wrap: anywhere; line-height: 1.25; }
-.cyt__ex-tools { display: inline-flex; flex: 0 0 auto; }
+.cyt__ex-tools { display: inline-flex; flex: 0 0 auto; margin-right: -4px; }
 .cyt__ex-sub { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 0.75rem; color: var(--gray-500); }
 .cyt__warn { display: inline-flex; align-items: center; gap: 3px; color: var(--orange); font-weight: 500; }
-.cyt .cyt__load-type { margin-top: 6px; width: 100%; }
+.cyt .cyt__load-type { flex: 1 1 auto; min-width: 0; width: auto; }
 .cyt .cyt__load-type .fsel__trigger { height: 30px; min-height: 30px; }
 
 .cyt__icon {
-  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 24px;
   border: 0; border-radius: var(--radius-sm); background: none; color: var(--gray-500); cursor: pointer;
 }
 .cyt__icon:hover:not(:disabled) { background: var(--gray-100); color: var(--gray-900); }
 .cyt__icon--danger:hover:not(:disabled) { color: var(--red); }
 .cyt__icon:disabled { opacity: 0.35; cursor: default; }
 
-.cyt__cell-td { height: 64px; }
+.cyt__cell-td { height: 56px; }
 .cyt__cell {
-  display: flex; align-items: center; justify-content: center; text-align: center;
-  width: 100%; height: 100%; min-height: 64px; padding: 4px 6px;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px;
+  width: 100%; height: 100%; min-height: 56px; padding: 4px 4px;
   border: 0; background: none; font: inherit; font-size: 0.8125rem; color: var(--gray-800);
   cursor: pointer; min-width: 0;
 }
-.cyt__cell-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cyt__cell-main { max-width: 100%; font-size: 0.875rem; font-weight: 600; color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cyt__cell-sub { max-width: 100%; font-size: 0.75rem; color: var(--gray-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cyt__dot { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--gray-300); }
+.cyt__dot--manual { background: none; border: 1.5px solid var(--gray-500); width: 6px; height: 6px; }
+.cyt__tag { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); font-size: 0.6875rem; font-weight: 500; color: var(--gray-600); }
+
+/* Chips de reglas bajo el nombre del ejercicio */
+.cyt__chips { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.cyt__chip { display: inline-flex; align-items: center; gap: 1px; max-width: 100%; padding: 1px 2px 1px 6px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); font-size: 0.6875rem; color: var(--gray-700); }
+.cyt__chip-text { overflow-wrap: anywhere; line-height: 1.3; }
+.cyt__chip-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--gray-500); cursor: pointer; }
+.cyt__chip-btn:hover { background: var(--gray-100); color: var(--gray-900); }
 .cyt__cell:hover { background: var(--accent-soft); }
 .cyt__cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cyt__cell--empty { color: var(--gray-300); }
@@ -90,25 +107,29 @@
 
 /* Panel de edición de una casilla */
 .cyt__editor {
-  position: fixed; z-index: 1200; width: 292px; padding: 12px;
+  position: fixed; z-index: 1200; width: 252px; padding: 10px;
   background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
 }
 .cyt__editor-title { font-size: 0.8125rem; font-weight: 600; color: var(--gray-900); margin-bottom: 8px; }
-.cyt__editor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cyt__editor-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cyt__editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 .cyt__f { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.75rem; color: var(--gray-600); }
 .cyt__f > span { font-weight: 500; }
 .cyt__f input {
-  height: 34px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
-  font: inherit; font-size: 0.875rem; color: var(--gray-900); background: var(--white); width: 100%; min-width: 0;
+  height: 32px; padding: 0 4px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+  font: inherit; font-size: 0.875rem; color: var(--gray-900); background: var(--white); flex: 1 1 auto; width: 100%; min-width: 0; text-align: center; font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
 }
+.cyt__f input::-webkit-outer-spin-button, .cyt__f input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .cyt__f input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.cyt__editor-grid > div.cyt__f { grid-column: 1 / -1; }
-.cyt__effort { display: flex; gap: 8px; align-items: center; }
-.cyt__effort .seg { flex: 0 0 auto; }
-.cyt__effort input { width: 72px; }
-.cyt__editor-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.cyt__step { display: flex; align-items: center; gap: 3px; }
+.cyt__stepbtn {
+  flex: 0 0 auto; width: 28px; height: 32px; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); color: var(--gray-700); cursor: pointer;
+}
+.cyt__stepbtn:hover { background: var(--gray-50); border-color: var(--gray-300); }
+.cyt__effort { display: flex; margin-top: 8px; }
+.cyt__editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
 .cyt__link { border: 0; background: none; padding: 0; font: inherit; font-size: 0.8125rem; color: var(--accent-text); cursor: pointer; }
 .cyt__link:hover { text-decoration: underline; }
 .cyt__link--danger { color: var(--gray-600); }
@@ -119,8 +140,8 @@
 .cyt__done:hover { background: var(--accent-dark); }
 
 @media (max-width: 768px) {
-  .cyt { --ex-w: 150px; --cell-w: 132px; }
-  .cyt__cell { font-size: 0.75rem; }
+  .cyt { --ex-w: 150px; --cell-w: 100px; }
+  .cyt__cell-main { font-size: 0.8125rem; }
   .cyt__scroll { max-height: 70vh; }
   .cyt__ex-name { font-size: 0.8125rem; }
 }

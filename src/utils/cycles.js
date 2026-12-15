@@ -69,7 +69,8 @@ export function normalizeCycle(c) {
       id: r.id,
       exerciseId: String(r.exerciseId),
       loadType: LOAD_TYPES.some(l => l.value === r.loadType) ? r.loadType : 'kg',
-      cells: { ...(r.cells || {}) }
+      cells: { ...(r.cells || {}) },
+      ...(Array.isArray(r.rules) ? { rules: r.rules.map(x => ({ ...x })), manual: { ...(r.manual || {}) } } : {})
     }))
   };
 }
@@ -198,65 +199,232 @@ export function appearanceExercises(cycle, index, { markMap = null, exerciseName
   return { exercises, missing, occurrence: occ };
 }
 
-/* ── Generador de reglas ──
-   Se parte de la primera columna (S1-A) de cada ejercicio y se rellenan las
-   demás semanas: +N series/reps/kg/% por semana o RIR −N por semana. Las
-   sesiones de la misma semana quedan iguales. Las semanas de descarga
-   reducen el volumen (series) un X %. Cada función devuelve un ciclo nuevo
-   (no toca el original) para poder deshacer. */
+/* ── Reglas (fase 9b) ──
+   Un ejercicio puede tener varias reglas a la vez (`row.rules`). Se aplican
+   EN ORDEN sobre los valores base y se recalculan al añadir, quitar o
+   reordenar una:
+   - Base de cada sesión: su casilla de la semana 1 si la escribió el
+     entrenador (marcada en `row.manual`) y, si no, la S1-A.
+   - Las casillas de las semanas 2+ salen de la base más las reglas, salvo las
+     que el entrenador editó a mano (`row.manual[clave]`): esas ya no siguen
+     las reglas.
+   - Una regla lleva `scope`: 'all' o la lista de sesiones (0 = A, 1 = B…).
+   - `rules` solo existe en las filas que ya han usado reglas: los ciclos
+     antiguos (sin `rules`) no se recalculan nunca.
+   Todo son funciones puras que devuelven un ciclo nuevo (para deshacer). */
 export const RULE_TYPES = [
   { value: 'sets', label: '+N series por semana' },
   { value: 'reps', label: '+N reps por semana' },
   { value: 'kg', label: '+N kg por semana' },
   { value: 'pct', label: '+N % por semana' },
   { value: 'rir', label: 'RIR −N por semana' },
-  { value: 'deload', label: 'Semanas de descarga' }
+  { value: 'deload', label: 'Semana de descarga' }
 ];
 
-export function applyRule(cycle, rule) {
-  const targetIds = rule.rowId ? [rule.rowId] : cycle.rows.map(r => r.id);
+const ruleHits = (rule, s) => rule.scope === 'all' || !Array.isArray(rule.scope) || rule.scope.includes(s);
+
+/* Una regla sobre una casilla ya calculada de la semana `w`. */
+function applyRuleToCell(row, cell, rule, w) {
+  const out = { ...cell };
+  const delta = w - 1;
+  if (rule.type === 'deload') {
+    if ((rule.weeks || []).includes(w)) {
+      const sets = numOf(out.sets);
+      if (sets !== null) out.sets = Math.max(1, Math.round(sets * (1 - (Number(rule.percent) || 0) / 100)));
+    }
+    return out;
+  }
   const step = Number(rule.step);
+  if (!Number.isFinite(step)) return out;
+  if (rule.type === 'sets') {
+    const v = numOf(out.sets);
+    if (v !== null) out.sets = Math.max(1, Math.round(v + step * delta));
+  } else if (rule.type === 'reps') {
+    const reps = String(out.reps ?? '').trim();
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(reps);
+    if (/^\d+$/.test(reps)) out.reps = String(Math.max(1, Math.round(Number(reps) + step * delta)));
+    else if (range) out.reps = `${Math.max(1, Math.round(Number(range[1]) + step * delta))}-${Math.max(1, Math.round(Number(range[2]) + step * delta))}`;
+  } else if (rule.type === 'kg' || rule.type === 'pct') {
+    if ((rule.type === 'kg') !== (row.loadType === 'kg')) return out;
+    const v = numOf(out.load);
+    if (v !== null) out.load = Math.round((v + step * delta) * 100) / 100;
+  } else if (rule.type === 'rir') {
+    const v = numOf(out.effortValue);
+    if (v !== null && out.effort !== 'rpe') out.effortValue = Math.max(0, v - step * delta);
+  }
+  return out;
+}
+
+/* Recalcula las casillas derivadas de una fila con reglas. */
+export function recomputeRow(cycle, row) {
+  if (!Array.isArray(row.rules)) return row;
+  const manual = row.manual || {};
+  const cells = { ...row.cells };
+  const root = cells[cellKey(1, 0)] || null;
+  for (let w = 1; w <= cycle.weeks; w += 1) {
+    for (let s = 0; s < cycle.perWeek; s += 1) {
+      if (w === 1 && s === 0) continue;
+      const key = cellKey(w, s);
+      if (manual[key]) continue;
+      const own = manual[cellKey(1, s)] ? cells[cellKey(1, s)] : null;
+      const base = own || root;
+      if (!base) { if (row.rules.length > 0) delete cells[key]; continue; }
+      if (row.rules.length === 0 && !cells[key] && w > 1) continue;
+      let cell = { ...base };
+      if (w > 1) row.rules.forEach(rule => { if (ruleHits(rule, s)) cell = applyRuleToCell(row, cell, rule, w); });
+      cells[key] = cell;
+    }
+  }
+  return { ...row, cells };
+}
+
+const withRows = (cycle, rows) => ({ ...cycle, rows });
+export const recomputeCycle = (cycle) => withRows(cycle, cycle.rows.map(r => recomputeRow(cycle, r)));
+
+/* Inicializa `rules` en una fila que aún no las usaba: las casillas de la
+   semana 1 que ya había (sesiones B, C…) pasan a ser base propia. */
+function startRules(row) {
+  if (Array.isArray(row.rules)) return row;
+  const manual = { ...(row.manual || {}) };
+  Object.keys(row.cells).forEach(k => { if (k.startsWith('1-') && k !== '1-0') manual[k] = true; });
+  return { ...row, rules: [], manual };
+}
+
+const ruleApplies = (rule, row) => !((rule.type === 'kg' && row.loadType !== 'kg') || (rule.type === 'pct' && row.loadType !== 'pct'));
+
+/* Añade una regla a todos los ejercicios (rowId null) o a uno.
+   → { cycle, applied: nº de ejercicios a los que se añadió } */
+export function addRule(cycle, rule, rowId = null) {
+  let applied = 0;
+  const id = rule.id || `r-${Math.random().toString(36).slice(2, 9)}`;
   const rows = cycle.rows.map(row => {
-    if (!targetIds.includes(row.id)) return row;
-    const cells = { ...row.cells };
-    const base = cells[cellKey(1, 0)];
-
-    if (rule.type === 'deload') {
-      const factor = 1 - (Number(rule.percent) || 0) / 100;
-      (rule.weeks || []).forEach(w => {
-        for (let s = 0; s < cycle.perWeek; s += 1) {
-          const key = cellKey(w, s);
-          const cell = cells[key];
-          const sets = numOf(cell?.sets);
-          if (!cell || sets === null) continue;
-          cells[key] = { ...cell, sets: Math.max(1, Math.round(sets * factor)) };
-        }
-      });
-      return { ...row, cells };
-    }
-
-    if (!base || !Number.isFinite(step)) return row;
-    const field = { sets: 'sets', reps: 'reps', kg: 'load', pct: 'load', rir: 'effortValue' }[rule.type];
-    if (rule.type === 'kg' && row.loadType !== 'kg') return row;
-    if (rule.type === 'pct' && row.loadType !== 'pct') return row;
-    const start = numOf(base[field]);
-    if (start === null) return row;           // sin valor de partida (o reps tipo "8-10")
-    if (rule.type === 'rir' && base.effort === 'rpe') return row;
-
-    for (let w = 1; w <= cycle.weeks; w += 1) {
-      const delta = step * (w - 1);
-      let value = rule.type === 'rir' ? Math.max(0, start - delta) : start + delta;
-      if (rule.type === 'sets' || rule.type === 'reps') value = Math.max(1, Math.round(value));
-      else value = Math.round(value * 100) / 100;
-      for (let s = 0; s < cycle.perWeek; s += 1) {
-        if (w === 1 && s === 0) continue;
-        const key = cellKey(w, s);
-        cells[key] = { ...(cells[key] || { sets: base.sets, reps: base.reps, load: base.load, effort: base.effort, effortValue: base.effortValue }), [field]: field === 'reps' ? String(value) : value };
-      }
-    }
-    return { ...row, cells };
+    if (rowId && row.id !== rowId) return row;
+    if (!ruleApplies(rule, row)) return row;
+    applied += 1;
+    const r = startRules(row);
+    return recomputeRow(cycle, { ...r, rules: [...r.rules, { ...rule, id: `${id}-${row.id}` }] });
   });
-  return { ...cycle, rows };
+  return { cycle: withRows(cycle, rows), applied };
+}
+
+export function removeRule(cycle, rowId, ruleId) {
+  return withRows(cycle, cycle.rows.map(row => (row.id !== rowId ? row : recomputeRow(cycle, { ...row, rules: (row.rules || []).filter(r => r.id !== ruleId) }))));
+}
+
+export function moveRule(cycle, rowId, ruleId, dir) {
+  return withRows(cycle, cycle.rows.map(row => {
+    if (row.id !== rowId) return row;
+    const rules = [...(row.rules || [])];
+    const i = rules.findIndex(r => r.id === ruleId);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= rules.length) return row;
+    [rules[i], rules[j]] = [rules[j], rules[i]];
+    return recomputeRow(cycle, { ...row, rules });
+  }));
+}
+
+/* Edición a mano de una casilla: deja de seguir las reglas (salvo S1-A). */
+export function setCellValue(cycle, rowId, key, cell) {
+  return withRows(cycle, cycle.rows.map(row => {
+    if (row.id !== rowId) return row;
+    let next = { ...row, cells: { ...row.cells, [key]: cell } };
+    if (Array.isArray(row.rules) && key !== cellKey(1, 0)) next.manual = { ...(row.manual || {}), [key]: true };
+    return recomputeRow(cycle, next);
+  }));
+}
+
+/* Vaciar una casilla. */
+export function clearCell(cycle, rowId, key) {
+  return withRows(cycle, cycle.rows.map(row => {
+    if (row.id !== rowId) return row;
+    const cells = { ...row.cells };
+    delete cells[key];
+    const manual = { ...(row.manual || {}) };
+    delete manual[key];
+    return recomputeRow(cycle, { ...row, cells, manual });
+  }));
+}
+
+/* La casilla vuelve a seguir las reglas. */
+export function followRules(cycle, rowId, key) {
+  return withRows(cycle, cycle.rows.map(row => {
+    if (row.id !== rowId) return row;
+    const manual = { ...(row.manual || {}) };
+    delete manual[key];
+    return recomputeRow(cycle, { ...row, manual });
+  }));
+}
+
+/* "Copiar a las siguientes": solo a las apariciones posteriores (sesiones
+   siguientes de la misma semana y semanas siguientes), nunca a las anteriores. */
+export function copyToFollowing(cycle, rowId, key) {
+  const occs = occurrences(cycle);
+  const from = occs.findIndex(o => o.key === key);
+  return withRows(cycle, cycle.rows.map(row => {
+    if (row.id !== rowId || from < 0 || !row.cells[key]) return row;
+    const cells = { ...row.cells };
+    const manual = { ...(row.manual || {}) };
+    occs.slice(from + 1).forEach(o => {
+      cells[o.key] = { ...row.cells[key] };
+      if (Array.isArray(row.rules)) manual[o.key] = true;
+    });
+    return { ...row, cells, ...(Array.isArray(row.rules) ? { manual } : {}) };
+  }));
+}
+
+/* Texto corto de una regla para el chip: "+1 serie/sem · solo A". */
+export function ruleText(rule, perWeek = 1) {
+  const n = (v) => fmtNum(Number(v));
+  let main = '';
+  if (rule.type === 'sets') main = `+${n(rule.step)} ${Number(rule.step) === 1 ? 'serie' : 'series'}/sem`;
+  else if (rule.type === 'reps') main = `+${n(rule.step)} rep${Number(rule.step) === 1 ? '' : 's'}/sem`;
+  else if (rule.type === 'kg') main = `+${n(rule.step)} kg/sem`;
+  else if (rule.type === 'pct') main = `+${n(rule.step)} %/sem`;
+  else if (rule.type === 'rir') main = `RIR −${n(rule.step)}/sem`;
+  else main = `Descarga ${(rule.weeks || []).map(w => `S${w}`).join(', ')} −${n(rule.percent)} %`;
+  const sc = Array.isArray(rule.scope) && rule.scope.length > 0 && rule.scope.length < perWeek
+    ? ` · solo ${rule.scope.map(sessionLetter).join(', ')}` : '';
+  return main + sc;
+}
+
+/* ── Volumen semanal ──
+   Series totales y tonelaje (series × reps × kg) de una semana. Con carga en
+   % del 1RM o por RIR hacen falta los kg del cliente (sus Marcas): en % salen
+   del 1RM y por RIR se estiman con el 1RM y las reps + RIR (Epley).
+   → { sets, tonnage (kg) | null, needsClient, unknown: nº de ejercicios sin kg } */
+const repsAvg = (reps) => {
+  const t = String(reps ?? '').trim();
+  const r = /^(\d+)\s*-\s*(\d+)$/.exec(t);
+  if (r) return (Number(r[1]) + Number(r[2])) / 2;
+  return /^\d+$/.test(t) ? Number(t) : null;
+};
+export function weekVolume(cycle, week, markMap = null) {
+  let sets = 0;
+  let tonnage = 0;
+  let needsClient = false;
+  let unknown = 0;
+  cycle.rows.forEach(row => {
+    for (let s = 0; s < cycle.perWeek; s += 1) {
+      const cell = row.cells[cellKey(week, s)];
+      const n = numOf(cell?.sets);
+      if (!cell || n === null) continue;
+      sets += n;
+      const reps = repsAvg(cell.reps);
+      let kg = null;
+      if (row.loadType === 'kg') kg = numOf(cell.load);
+      else if (!markMap) { needsClient = true; continue; }
+      else {
+        const oneRm = oneRmOf(markMap, row.exerciseId);
+        if (row.loadType === 'pct') kg = numOf(cell.load) !== null ? kgFromPercent(numOf(cell.load), oneRm) : null;
+        else if (oneRm !== null && reps !== null && numOf(cell.effortValue) !== null) {
+          kg = Math.round((oneRm / (1 + (reps + numOf(cell.effortValue)) / 30)) * 2) / 2;
+        }
+      }
+      if (kg === null || reps === null) { unknown += 1; continue; }
+      tonnage += n * reps * kg;
+    }
+  });
+  return { sets, tonnage: needsClient ? null : Math.round(tonnage), needsClient, unknown };
 }
 
 /* Al cambiar semanas o sesiones por semana se quitan las casillas que ya no existen. */
@@ -264,7 +432,11 @@ export function pruneCells(cycle) {
   const valid = new Set(occurrences(cycle).map(o => o.key));
   return {
     ...cycle,
-    rows: cycle.rows.map(r => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([k]) => valid.has(k))) }))
+    rows: cycle.rows.map(r => ({
+      ...r,
+      cells: Object.fromEntries(Object.entries(r.cells).filter(([k]) => valid.has(k))),
+      ...(r.manual ? { manual: Object.fromEntries(Object.entries(r.manual).filter(([k]) => valid.has(k))) } : {})
+    }))
   };
 }
 

@@ -1,17 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Wand2, Undo2 } from 'lucide-react';
 import FilterSelect from '../ui/FilterSelect';
-import { RULE_TYPES, applyRule } from '../../utils/cycles';
+import SegmentedControl from '../ui/SegmentedControl';
+import { RULE_TYPES, sessionLetter } from '../../utils/cycles';
 
-/* Generador de reglas: parte de la primera columna (S1-A) de cada ejercicio y
-   rellena las demás semanas (+N series, +N reps, +N kg, +N %, RIR −N) o
-   reduce el volumen en las semanas de descarga. Se puede deshacer. */
-export default function CycleRules({ cycle, exerciseById, onApply, onUndo, canUndo }) {
+/* Reglas del ciclo: se elige qué hace la regla, a qué sesiones (todas o solo
+   las que se marquen: A, B, C…) y a qué ejercicio, y se AÑADE a ese ejercicio.
+   Un ejercicio puede tener varias, se aplican en orden y se ven como chips
+   bajo su nombre en la tabla. Se puede deshacer. */
+export default function CycleRules({ cycle, exerciseById, onAdd, onUndo, canUndo }) {
   const [type, setType] = useState('sets');
   const [target, setTarget] = useState('all');
   const [step, setStep] = useState(1);
   const [deloadWeeks, setDeloadWeeks] = useState([]);
   const [percent, setPercent] = useState(30);
+  const [scopeMode, setScopeMode] = useState('all'); // all | some
+  const [sessions, setSessions] = useState([0]);
 
   const targetOptions = useMemo(() => [
     { value: 'all', label: 'Todos los ejercicios' },
@@ -20,17 +24,20 @@ export default function CycleRules({ cycle, exerciseById, onApply, onUndo, canUn
 
   const isDeload = type === 'deload';
   const stepLabel = { sets: 'Series', reps: 'Reps', kg: 'kg', pct: '%', rir: 'RIR −' }[type];
-  const canApply = cycle.rows.length > 0 && (isDeload ? deloadWeeks.length > 0 && Number(percent) > 0 : Number(step) > 0);
+  const scopeOk = scopeMode === 'all' || sessions.length > 0;
+  const canApply = cycle.rows.length > 0 && scopeOk && (isDeload ? deloadWeeks.length > 0 && Number(percent) > 0 : Number(step) > 0);
+  const letters = Array.from({ length: cycle.perWeek }, (_, i) => i);
 
-  const apply = () => {
+  const add = () => {
     const rowId = target === 'all' || !cycle.rows.some(r => r.id === target) ? null : target;
-    onApply(applyRule(cycle, isDeload
-      ? { type, rowId, weeks: deloadWeeks, percent: Number(percent) }
-      : { type, rowId, step: Number(step) }));
+    const scope = scopeMode === 'all' || sessions.length >= cycle.perWeek ? 'all' : [...sessions].sort((a, b) => a - b);
+    onAdd(isDeload
+      ? { type, weeks: [...deloadWeeks].sort((a, b) => a - b), percent: Number(percent), scope }
+      : { type, step: Number(step), scope }, rowId);
   };
 
   return (
-    <section className="bld__card cyr" aria-label="Generador de reglas">
+    <section className="bld__card cyr" aria-label="Reglas">
       <span className="cyr__title"><Wand2 size={15} strokeWidth={2} aria-hidden="true" /> Reglas</span>
       <FilterSelect
         size="sm"
@@ -44,7 +51,7 @@ export default function CycleRules({ cycle, exerciseById, onApply, onUndo, canUn
       {isDeload ? (
         <>
           <div className="cyr__weeks" role="group" aria-label="Semanas de descarga">
-            {Array.from({ length: cycle.weeks }, (_, i) => i + 1).map(w => (
+            {Array.from({ length: cycle.weeks - 1 }, (_, i) => i + 2).map(w => (
               <button
                 key={w}
                 type="button"
@@ -55,7 +62,7 @@ export default function CycleRules({ cycle, exerciseById, onApply, onUndo, canUn
             ))}
           </div>
           <label className="cyr__num">
-            <span>Reducir volumen</span>
+            <span>Reducir series</span>
             <input type="number" min="5" max="90" step="5" value={percent} onChange={e => setPercent(e.target.value)} aria-label="Porcentaje de reducción" />
             <span>%</span>
           </label>
@@ -76,7 +83,32 @@ export default function CycleRules({ cycle, exerciseById, onApply, onUndo, canUn
         options={targetOptions}
         onChange={setTarget}
       />
-      <button type="button" className="cyr__btn cyr__btn--primary" onClick={apply} disabled={!canApply} title="Parte de la primera columna (S1-A) de cada ejercicio">Aplicar</button>
+      {cycle.perWeek > 1 && (
+        <div className="cyr__scope">
+          <SegmentedControl
+            size="sm"
+            ariaLabel="Sesiones a las que se aplica"
+            value={scopeMode}
+            onChange={setScopeMode}
+            options={[{ value: 'all', label: 'Todas las sesiones' }, { value: 'some', label: 'Elegir sesiones' }]}
+          />
+          {scopeMode === 'some' && (
+            <div className="cyr__weeks" role="group" aria-label="Sesiones">
+              {letters.map(s => (
+                <label key={s} className={`cyr__week cyr__session ${sessions.includes(s) ? 'cyr__week--on' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={sessions.includes(s)}
+                    onChange={() => setSessions(list => (list.includes(s) ? list.filter(x => x !== s) : [...list, s]))}
+                  />
+                  {sessionLetter(s)}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <button type="button" className="cyr__btn cyr__btn--primary" onClick={add} disabled={!canApply} title="Añade la regla al ejercicio; se aplica sobre los valores de la primera semana">Añadir regla</button>
       <button type="button" className="cyr__btn" onClick={onUndo} disabled={!canUndo}>
         <Undo2 size={14} strokeWidth={2} aria-hidden="true" />
         Deshacer

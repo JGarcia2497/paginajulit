@@ -18,7 +18,7 @@ import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { useStoredState } from '../hooks/useStoredState';
 import { loadGroupCatalog } from '../utils/clientGroups';
 import { sortByName } from '../utils/exerciseCatalog';
-import { normalizeCycle, pruneCells, sameContent, rowsMissingMark, totalOccurrences, MAX_WEEKS, MAX_PER_WEEK, MAX_ROWS } from '../utils/cycles';
+import { normalizeCycle, addRule, removeRule, moveRule, pruneCells, sameContent, rowsMissingMark, totalOccurrences, MAX_WEEKS, MAX_PER_WEEK, MAX_ROWS } from '../utils/cycles';
 import './builder/Builder.css';
 import './cycles/CycleBuilder.css';
 
@@ -116,11 +116,16 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
     setCycle(c => ({ ...c, rows: [...c.rows, { id: generateUUID(), exerciseId: String(ex.id), loadType: 'kg', cells: {} }] }));
   };
 
-  // Reglas: se guarda el estado anterior para poder deshacer.
-  const applyRuleResult = (next) => {
-    setUndoStack(st => [...st.slice(-19), cycle.rows]);
+  // Reglas: se guarda el estado anterior de las filas para poder deshacer.
+  const pushUndo = () => setUndoStack(st => [...st.slice(-19), cycle.rows]);
+  const handleAddRule = (rule, rowId) => {
+    const { cycle: next, applied } = addRule(cycle, rule, rowId);
+    if (applied === 0) { toast.error('Esa regla no se puede aplicar a los ejercicios elegidos (el tipo de carga no coincide).'); return; }
+    pushUndo();
     setCycle(next);
   };
+  const handleRemoveRule = (rowId, ruleId) => { pushUndo(); setCycle(removeRule(cycle, rowId, ruleId)); };
+  const handleMoveRule = (rowId, ruleId, dir) => { pushUndo(); setCycle(moveRule(cycle, rowId, ruleId, dir)); };
   const undoRule = () => {
     setUndoStack(st => {
       if (st.length === 0) return st;
@@ -235,22 +240,20 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
               onChange={setMode}
               options={[{ value: 'edit', label: 'Editar' }, { value: 'preview', label: 'Vista previa' }]}
             />
-            {mode === 'preview' && (
-              <FilterSelect
-                className="cyb__client"
-                placeholder="Ver con los kg de un cliente"
-                ariaLabel="Cliente de la vista previa"
-                searchPlaceholder="Buscar cliente…"
-                value={previewClientId}
-                options={clientOptions}
-                onChange={v => setPreviewClientId(v || null)}
-              />
-            )}
+            <FilterSelect
+              className="cyb__client"
+              placeholder={mode === 'preview' ? 'Ver con los kg de un cliente' : 'Cliente para el tonelaje'}
+              ariaLabel="Cliente de la vista previa"
+              searchPlaceholder="Buscar cliente…"
+              value={previewClientId}
+              options={clientOptions}
+              onChange={v => setPreviewClientId(v || null)}
+            />
             {mode === 'preview' && <MissingMarksNotice count={missingCount} client={previewClient} />}
           </div>
 
           {mode === 'edit' && (
-            <CycleRules cycle={cycle} exerciseById={exerciseById} onApply={applyRuleResult} onUndo={undoRule} canUndo={undoStack.length > 0} />
+            <CycleRules cycle={cycle} exerciseById={exerciseById} onAdd={handleAddRule} onUndo={undoRule} canUndo={undoStack.length > 0} />
           )}
 
           <CycleTable
@@ -258,6 +261,10 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
             exerciseById={exerciseById}
             editable={mode === 'edit'}
             onChange={setCycle}
+            onRuleRemove={handleRemoveRule}
+            onRuleMove={handleMoveRule}
+            onPreviewExercise={setPreviewEx}
+            volumeMarks={previewClient ? (previewMarks || new Map()) : null}
             markMap={mode === 'preview' && previewClient ? (previewMarks || new Map()) : null}
             client={mode === 'preview' ? previewClient : null}
           />

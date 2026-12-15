@@ -78,3 +78,9 @@
   .cyb__meta { grid-template-columns: 1fr 1fr; }
   .cyb__name, .cyb__objective { grid-column: 1 / -1; }
 }
+
+/* Ámbito de la regla (sesiones A, B, C…) */
+.cyr__scope { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cyr__session { display: inline-flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+.cyr__session input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.cyr__session:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeCycle, occurrences, applyRule, cellText, appearanceExercises, rowsMissingMark, pruneCells } from '../src/utils/cycles.js';
+import { normalizeCycle, occurrences, addRule, removeRule, setCellValue, copyToFollowing, weekVolume, recomputeCycle, cellText, appearanceExercises, rowsMissingMark, pruneCells } from '../src/utils/cycles.js';
 import { buildMarkMap, kgFromPercent, isOneRmTest, marksFromTests } from '../src/utils/marks.js';
 
 const base = () => normalizeCycle({
@@ -19,27 +19,27 @@ describe('Ciclos', () => {
   });
 
   it('regla +N % y RIR −N parten de la primera columna', () => {
-    let c = applyRule(base(), { type: 'pct', step: 2.5, rowId: 'r1' });
-    c = applyRule(c, { type: 'rir', step: 1 });
+    let c = addRule(base(), { type: 'pct', step: 2.5, scope: 'all' }, 'r1').cycle;
+    c = addRule(c, { type: 'rir', step: 1, scope: 'all' }).cycle;
     expect(cellText(c.rows[0], c.rows[0].cells['3-1'])).toBe('3×8 · 75 % · RIR 1');
     // el kg fijo no se toca con una regla de %
     expect(c.rows[1].cells['2-0'].load).toBe(40);
   });
 
   it('la descarga reduce las series de esa semana y no baja de 1', () => {
-    const c = applyRule(applyRule(base(), { type: 'sets', step: 1 }), { type: 'deload', weeks: [4], percent: 50 });
+    const c = addRule(addRule(base(), { type: 'sets', step: 1, scope: 'all' }).cycle, { type: 'deload', weeks: [4], percent: 50, scope: 'all' }).cycle;
     expect(c.rows[0].cells['4-0'].sets).toBe(3); // 6 series × 0,5
     expect(c.rows[0].cells['3-0'].sets).toBe(5);
   });
 
   it('no modifica el ciclo original (para poder deshacer)', () => {
     const original = base();
-    applyRule(original, { type: 'sets', step: 1 });
+    addRule(original, { type: 'sets', step: 1, scope: 'all' });
     expect(original.rows[0].cells['2-0']).toBeUndefined();
   });
 
   it('la aparición calcula los kg con el 1RM del deportista', () => {
-    const c = applyRule(base(), { type: 'pct', step: 5, rowId: 'r1' });
+    const c = addRule(base(), { type: 'pct', step: 5, scope: 'all' }, 'r1').cycle;
     const markMap = buildMarkMap([{ exerciseId: 'e1', exerciseName: 'Sentadilla', value: 100, date: '2026-01-01' }]);
     const { exercises, missing } = appearanceExercises(c, 2, { markMap, exerciseNameById: new Map([['e1', 'Sentadilla']]) });
     expect(missing).toEqual([]);
@@ -63,8 +63,53 @@ describe('Ciclos', () => {
   });
 
   it('al reducir semanas se quitan las casillas sobrantes', () => {
-    const c = pruneCells({ ...applyRule(base(), { type: 'sets', step: 1 }), weeks: 2 });
+    const c = pruneCells({ ...addRule(base(), { type: 'sets', step: 1, scope: 'all' }).cycle, weeks: 2 });
     expect(Object.keys(c.rows[0].cells).every(k => Number(k.split('-')[0]) <= 2)).toBe(true);
+  });
+
+  it('varias reglas se aplican en orden y se recalculan al quitar una', () => {
+    let c = addRule(base(), { type: 'sets', step: 1, scope: 'all' }, 'r2').cycle;
+    c = addRule(c, { type: 'deload', weeks: [3], percent: 50, scope: 'all' }, 'r2').cycle;
+    expect(c.rows[1].cells['3-0'].sets).toBe(3); // (3+2)×0,5 = 2,5 → 3
+    c = removeRule(c, 'r2', c.rows[1].rules[1].id);
+    expect(c.rows[1].cells['3-0'].sets).toBe(5);
+  });
+
+  it('una regla con ámbito solo toca esas sesiones', () => {
+    const c = addRule(base(), { type: 'sets', step: 1, scope: [0] }, 'r2').cycle;
+    expect(c.rows[1].cells['2-0'].sets).toBe(4);
+    expect(c.rows[1].cells['2-1'].sets).toBe(3);
+  });
+
+  it('una casilla editada a mano deja de seguir las reglas', () => {
+    let c = addRule(base(), { type: 'sets', step: 1, scope: 'all' }, 'r2').cycle;
+    c = setCellValue(c, 'r2', '2-0', { ...c.rows[1].cells['2-0'], sets: 9 });
+    c = addRule(c, { type: 'sets', step: 1, scope: 'all' }, 'r2').cycle;
+    expect(c.rows[1].cells['2-0'].sets).toBe(9);
+    expect(c.rows[1].cells['3-0'].sets).toBe(7);
+  });
+
+  it('copiar a las siguientes no toca las anteriores', () => {
+    const c0 = base();
+    const src = { ...c0, rows: c0.rows.map(r => (r.id === 'r2' ? { ...r, cells: { ...r.cells, '2-0': { sets: 5, reps: '5' } } } : r)) };
+    const c = copyToFollowing(src, 'r2', '2-0');
+    expect(c.rows[1].cells['2-1'].sets).toBe(5);
+    expect(c.rows[1].cells['4-1'].sets).toBe(5);
+    expect(c.rows[1].cells['1-1']).toBeUndefined();
+  });
+
+  it('volumen semanal: series y tonelaje; en % pide cliente', () => {
+    const c = base();
+    expect(weekVolume(c, 1).needsClient).toBe(true);
+    const only = { ...c, rows: [c.rows[1]] };
+    expect(weekVolume(only, 1)).toMatchObject({ sets: 3, tonnage: 3 * 10 * 40 });
+    const mm = buildMarkMap([{ exerciseId: 'e1', value: 100, date: '2026-01-01' }]);
+    expect(weekVolume(c, 1, mm).tonnage).toBe(3 * 8 * 70 + 3 * 10 * 40);
+  });
+
+  it('los ciclos antiguos (sin reglas) no se recalculan', () => {
+    const c = base();
+    expect(recomputeCycle(c).rows[0].cells).toEqual(c.rows[0].cells);
   });
 
   it('seguimiento de cargas marca los ejercicios', () => {
