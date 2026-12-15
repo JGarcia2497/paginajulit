@@ -174,11 +174,22 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   y se recalculan solas (`recomputeRow` en `utils/cycles.js`); una casilla
   editada a mano pasa a `row.manual` y ya no las sigue. Las filas sin `rules`
   (ciclos antiguos) no se recalculan nunca.
-- Programas: "Crear desde sesiones" (`ProgramFromSessionsModal`, `utils/programSessions.js`)
-  genera un borrador semana a semana que se abre en el constructor. Al asignar
-  un programa (`ProgramAssignmentModal`) se crean sus sesiones día a día
+- Programas (9b): `ProgramManager` es una lista como la de sesiones y ciclos
+  (tarjetas/filas, panel de grupos, `tags` del programa con `TagSelector`);
+  al pulsar un programa se abre `ProgramPreviewModal`. El editor
+  (`ProgramBuilderView`) tiene un control "Normal / Fácil": en Fácil se elige
+  una sesión por día de la semana y se repite en todas las semanas
+  (`repetirSemanaUno`); al volver a Normal queda el programa generado, editable
+  semana a semana. Las sesiones se arrastran con dnd-kit y la misma
+  configuración que el creador de sesiones (`builder/dnd.jsx`). Ya no existe
+  "Crear desde sesiones". Asignar (`ProgramAssignmentModal`, ventana ancha como
+  la de asignar sesiones, varios clientes) crea las sesiones día a día
   (`programSessionPlan`; la semana 1 empieza el lunes de la semana de inicio) y
-  cada repetición de una sesión con ciclo usa la siguiente aparición.
+  cada repetición de una sesión con ciclo usa la siguiente aparición. Cancelar
+  un programa (`ProgramCancelModal`, `storage.cancelProgramAssignments`) quita
+  las sesiones aún no hechas o las deja; las hechas se conservan siempre. Se
+  puede cancelar desde la tarjeta, la vista previa, la lista "Clientes con
+  programa" y la ficha del cliente (`ClientPrograms`).
 - Usa las variables CSS de `src/index.css` (`--accent`, `--gray-*`,
   `--radius-*`) en vez de colores sueltos.
 - Iconos: `lucide-react` (de línea), no emojis.

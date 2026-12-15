@@ -1,171 +1,277 @@
 import { useState, useEffect, useMemo } from 'react';
 import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
-import { formatDate } from '../utils/dateUtils';
+import { formatDayKey } from '../utils/dateUtils';
 import ProgramBuilderView from './ProgramBuilderView';
 import ProgramAssignmentModal from './ProgramAssignmentModal';
-import ProgramFromSessionsModal from './ProgramFromSessionsModal';
+import ProgramPreviewModal from './ProgramPreviewModal';
+import ProgramCancelModal from './ProgramCancelModal';
+import WorkoutFolders from './WorkoutFolders';
 import { useNavigate } from 'react-router-dom';
-import { Tags, Plus, Layers } from 'lucide-react';
+import { Tags, Plus, Search, LayoutGrid, Rows3, PanelLeftOpen, Pencil, Copy, Trash2, Send, User, Ban } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
+import { workoutTagChips } from '../utils/workoutTags';
+import { useStoredState } from '../hooks/useStoredState';
+import { buildFolderSections } from '../utils/folderSections';
+import { loadGroupCatalog, groupDisplayName, getTagIds, workoutTaggedWith } from '../utils/clientGroups';
+import { mondayOf } from '../utils/programSessions';
 import './ProgramManager.css';
 import './WorkoutManager.css';
-import { loadGroupCatalog, groupDisplayName } from '../utils/clientGroups';
+import './WorkoutList.css';
 
 function stripAccents(str) {
   if (!str) return '';
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return str.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
+const PAGE_SIZE = 24;
+const fullName = (c) => `${c?.firstName || ''} ${c?.lastName || ''}`.trim();
+const sessionsOf = (p) => (p.weeks || []).reduce((n, w) => n + (w.days || []).filter(d => !d.restDay && d.workoutId).length, 0);
+
+/* Último día de un programa asignado: el domingo de su última semana. */
+function endKey(startDate, weeks) {
+  const monday = mondayOf(startDate);
+  if (!monday) return null;
+  const [y, m, d] = monday.split('-').map(Number);
+  const end = new Date(y, m - 1, d + Number(weeks || 1) * 7 - 1);
+  return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+}
+
+/* Entrenamientos › Programas: misma lista que la de sesiones y ciclos
+   (tarjetas o filas, panel de grupos y etiquetas suaves). Al pulsar un
+   programa se abre su vista previa. */
 export default function ProgramManager() {
-  // Datos principales
+  const navigate = useNavigate();
   const [programs, setPrograms] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [clients, setClients] = useState([]);
   const [groups, setGroups] = useState([]);
   const [subgroups, setSubgroups] = useState([]);
 
-  // Estados visuales y navegación SPA
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState(null);
   const [showBuilder, setShowBuilder] = useState(false);
   const [editingProgram, setEditingProgram] = useState(null);
+  const [previewProgram, setPreviewProgram] = useState(null);
 
-  // Filtros
   const [search, setSearch] = useState('');
-
-  // Selección múltiple: para poder asignar o borrar varios programas de una
-  // sola vez en vez de fila por fila (igual que en Plantillas de Entrenamiento).
+  const [sortOrder, setSortOrder] = useState('recent');
+  const [showAll, setShowAll] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [folder, setFolder] = useState('all');
+  const [view, setView] = useStoredState('julit.programas.vista', 'grid');
+  const [openFolders, setOpenFolders] = useStoredState('julit.programas.gruposAbiertos', {});
+  const [foldersCollapsed, setFoldersCollapsed] = useStoredState('julit.programas.panelPlegado', false);
 
-  // Modales
-  const [assignProgramIds, setAssignProgramIds] = useState(null); // array de ids a asignar
-  const [assignDurationWeeks, setAssignDurationWeeks] = useState(4);
-  const [showFromSessions, setShowFromSessions] = useState(false);
-  const navigate = useNavigate();
+  const [assignProgramIds, setAssignProgramIds] = useState(null);
+  const [cancelling, setCancelling] = useState(null); // { programName, assignments }
 
-  // Cargar datos relacionales
   async function loadData() {
-    // Sin setLoading(true): solo la primera carga muestra el aviso; las
-    // recargas no sustituyen la página ni reinician las ventanas abiertas.
-    const dbPrograms = await storage.getPrograms();
-    const dbAssigns = await storage.getProgramAssignments();
-    const dbClients = await storage.getClients();
-    const groupCatalog = await loadGroupCatalog();
-
-    setPrograms(dbPrograms);
-    setAssignments(dbAssigns);
-    setClients(dbClients);
-    setGroups(groupCatalog.groups);
-    setSubgroups(groupCatalog.subgroups);
-    setLoading(false);
+    try {
+      setErrorMsg(null);
+      const [dbPrograms, dbAssigns, dbClients, groupCatalog] = await Promise.all([
+        storage.getPrograms(),
+        storage.getProgramAssignments(),
+        storage.getClients(),
+        loadGroupCatalog()
+      ]);
+      setPrograms(dbPrograms);
+      setAssignments(dbAssigns);
+      setClients(dbClients);
+      setGroups(groupCatalog.groups);
+      setSubgroups(groupCatalog.subgroups);
+    } catch (error) {
+      console.error('Error cargando los programas:', error);
+      setErrorMsg(error.message || String(error));
+    } finally {
+      setLoading(false);
+    }
   }
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
-  // --- CRUD Programas ---
-  const handleOpenCreate = () => {
-    setEditingProgram(null);
-    setShowBuilder(true);
-  };
+  const activeOf = (programId) => assignments.filter(a => String(a.programId) === String(programId) && a.status === 'active');
 
+  const handleOpenCreate = () => { setEditingProgram(null); setShowBuilder(true); };
   const handleOpenEdit = async (p) => {
-    // Cargar con semanas y días cargados en jerarquía
-    const fullProg = await storage.getProgramById(p.id);
-    setEditingProgram(fullProg);
+    const full = await storage.getProgramById(p.id);
+    setPreviewProgram(null);
+    setEditingProgram(full);
     setShowBuilder(true);
   };
 
-  const handleDuplicateProgram = async (id) => {
+  const handleDuplicate = async (p) => {
     try {
-      await storage.duplicateProgram(id);
+      await storage.duplicateProgram(p.id);
+      toast.success('Programa duplicado');
       await loadData();
     } catch (err) {
       toast.error(err.message);
     }
   };
 
-  // Se actualiza el estado local en vez de volver a llamar a loadData():
-  // loadData() pone loading=true, y con eso toda la sección se sustituye un
-  // instante por la pantalla de carga, un parpadeo que se siente como si la
-  // página entera se hubiera recargado solo por borrar una fila.
-  const handleDeleteProgram = async (id, name) => {
-    if (!window.confirm(`¿Seguro que deseas eliminar el programa "${name}"? Se anularán todas las asignaciones de clientes activas.`)) return;
-    await storage.deleteProgram(id);
-    toast.success('Programa eliminado');
-    setPrograms(prev => prev.filter(p => p.id !== id));
-    setSelectedIds(prev => prev.filter(sid => sid !== id));
+  const handleDelete = async (p) => {
+    if (!window.confirm(`¿Eliminar el programa "${p.name}"? No se puede eliminar si está asignado a algún cliente: cancela antes sus asignaciones.`)) return;
+    try {
+      await storage.deleteProgram(p.id);
+      toast.success('Programa eliminado');
+      setPrograms(prev => prev.filter(x => x.id !== p.id));
+      setSelectedIds(prev => prev.filter(id => id !== p.id));
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
-  const handleBulkDeletePrograms = async () => {
+  const handleBulkDelete = async () => {
     const count = selectedIds.length;
     if (count === 0) return;
-    if (!window.confirm(`¿Seguro que deseas eliminar ${count} programa${count === 1 ? '' : 's'}? Se anularán todas las asignaciones de clientes activas.`)) return;
-    await Promise.all(selectedIds.map(id => storage.deleteProgram(id)));
-    const idsSet = new Set(selectedIds);
-    setPrograms(prev => prev.filter(p => !idsSet.has(p.id)));
+    if (!window.confirm(`¿Eliminar ${count} programa${count === 1 ? '' : 's'}? Los que estén asignados no se podrán eliminar.`)) return;
+    const done = [];
+    for (const id of selectedIds) {
+      try { await storage.deleteProgram(id); done.push(id); } catch (err) { toast.error(err.message); }
+    }
+    setPrograms(prev => prev.filter(p => !done.includes(p.id)));
     setSelectedIds([]);
   };
 
-  const toggleSelected = (id) => {
-    setSelectedIds(prev => prev.includes(id) ? prev.filter(sid => sid !== id) : [...prev, id]);
+  const toggleSelected = (id) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+
+  const askCancel = (programId, list = null) => {
+    const prog = programs.find(p => String(p.id) === String(programId));
+    const target = list || activeOf(programId);
+    if (target.length === 0) { toast.info('Este programa no tiene clientes activos.'); return; }
+    setCancelling({ programName: prog?.name || 'Programa', assignments: target });
   };
 
-  const toggleSelectAllVisible = () => {
-    const visibleIds = filteredPrograms.map(p => p.id);
-    const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
-    setSelectedIds(allSelected ? [] : visibleIds);
-  };
+  const clientName = (id) => fullName(clients.find(c => String(c.id) === String(id))) || `Cliente #${id}`;
 
-  // --- CRUD Asignaciones ---
-  const handleDeleteAssignment = async (id) => {
-    if (!window.confirm("¿Seguro que deseas anular este programa para el deportista? Se removerán sus sesiones pendientes del calendario.")) return;
-    await storage.deleteProgramAssignment(id);
-    toast.success('Asignación de programa eliminada');
-    setAssignments(prev => prev.filter(a => a.id !== id));
-  };
-
-  // --- Filtrado ---
-  const filteredPrograms = useMemo(() => {
-    let result = programs;
-
-    // 3. Buscador
-    if (search.trim()) {
-      const query = stripAccents(search);
-      result = result.filter(p => {
-        const nameMatch = stripAccents(p.name).includes(query);
-        const descMatch = stripAccents(p.description || '').includes(query);
-        return nameMatch || descMatch;
-      });
+  const inFolder = (p, key) => {
+    if (key === 'none') {
+      const t = getTagIds(p);
+      return t.groupIds.length === 0 && t.subgroupIds.length === 0 && t.clientIds.length === 0;
     }
+    if (key.startsWith('g:')) return workoutTaggedWith(p, key.slice(2), subgroups);
+    if (key.startsWith('c:')) return getTagIds(p).clientIds.includes(key.slice(2));
+    return true;
+  };
 
-    return result;
-  }, [programs, search]);
+  const folderSections = useMemo(
+    () => buildFolderSections(programs, groups, subgroups, clients),
+    [programs, groups, subgroups, clients]
+  );
 
-  if (loading) {
-    return <div className="el__placeholder"><p>Cargando módulo de programas...</p></div>;
-  }
+  const folderLabel = (() => {
+    if (folder === 'all') return 'Todos los programas';
+    if (folder === 'none') return 'Sin etiquetar';
+    if (folder.startsWith('c:')) return fullName(clients.find(c => String(c.id) === folder.slice(2))) || 'Cliente';
+    return groupDisplayName(folder.slice(2), groups, subgroups) || 'Grupo';
+  })();
+
+  const filtered = useMemo(() => {
+    let result = programs;
+    if (folder !== 'all') result = result.filter(p => inFolder(p, folder));
+    if (search.trim()) {
+      const q = stripAccents(search);
+      result = result.filter(p => stripAccents(p.name).includes(q) || stripAccents(p.description).includes(q));
+    }
+    const sorted = [...result];
+    if (sortOrder === 'name') sorted.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' }));
+    else {
+      const field = sortOrder === 'updated' ? 'updatedAt' : 'createdAt';
+      sorted.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
+    }
+    return sorted;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [programs, search, sortOrder, folder, subgroups]);
+
+  const visible = showAll ? filtered : filtered.slice(0, PAGE_SIZE);
+  const allVisibleSelected = visible.length > 0 && visible.every(p => selectedIds.includes(p.id));
+
+  const trackRows = useMemo(() => assignments
+    .filter(a => a.status === 'active' || a.status === 'completed')
+    .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), [assignments]);
 
   if (showBuilder) {
     return (
       <ProgramBuilderView
         editingProgram={editingProgram}
-        onClose={() => {
-          setShowBuilder(false);
-          setEditingProgram(null);
-        }}
+        onClose={() => { setShowBuilder(false); setEditingProgram(null); }}
         onSave={loadData}
       />
     );
   }
 
-  return (
-    <section className="cm" aria-label="Programas de Entrenamiento">
+  const renderItem = (p) => {
+    const chips = workoutTagChips(p, groups, subgroups, clients);
+    const selected = selectedIds.includes(p.id);
+    const active = activeOf(p.id).length;
+    const sessions = sessionsOf(p);
+    return (
+      <li key={p.id} className={`wl__item ${selected ? 'wl__item--selected' : ''}`} onClick={() => setPreviewProgram(p)}>
+        <div className="wl__cell wl__cell--main">
+          <input
+            type="checkbox"
+            className="wl__check"
+            checked={selected}
+            onChange={() => toggleSelected(p.id)}
+            onClick={e => e.stopPropagation()}
+            aria-label={`Seleccionar ${p.name}`}
+          />
+          <div className="wl__main-text">
+            <div className="wl__name-row">
+              <button type="button" className="wl__name" onClick={e => { e.stopPropagation(); setPreviewProgram(p); }}>
+                {p.name || 'Sin nombre'}
+              </button>
+            </div>
+            {chips.length === 0 && view === 'grid' && <div className="wl__chips" aria-hidden="true" />}
+            {chips.length > 0 && (
+              <div className="gp__chips wl__chips">
+                {chips.map(t => (
+                  <span key={t.key} className={`gp__chip ${t.kind === 'client' ? 'gp__chip--client' : ''}`} title={t.title}>
+                    {t.kind === 'client' && <User size={11} strokeWidth={2} aria-hidden="true" />}
+                    {t.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <p className={`wl__cell wl__desc ${p.description ? '' : 'wl__desc--empty'}`}>{p.description || 'Sin descripción'}</p>
+        <p className="wl__cell wl__date">
+          {p.durationWeeks} sem. · {sessions} sesion{sessions === 1 ? '' : 'es'}
+          {active > 0 && ` · ${active} activo${active === 1 ? '' : 's'}`}
+        </p>
+        <div className="wl__cell wl__actions" onClick={e => e.stopPropagation()}>
+          <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignProgramIds([p.id])}>
+            <Send size={14} strokeWidth={2} aria-hidden="true" />
+            Asignar
+          </button>
+          <button type="button" className="wl__btn" onClick={() => handleOpenEdit(p)}>
+            <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+            Editar
+          </button>
+          <div className="wl__extra">
+            <button type="button" className="wl__btn wl__btn--icon" onClick={() => handleDuplicate(p)} title="Crear una copia de este programa" aria-label={`Duplicar ${p.name}`}>
+              <Copy size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+            {active > 0 && (
+              <button type="button" className="wl__btn wl__btn--icon" onClick={() => askCancel(p.id)} title="Cancelar el programa a sus clientes" aria-label={`Cancelar ${p.name}`}>
+                <Ban size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="wl__btn wl__btn--icon wl__btn--danger" onClick={() => handleDelete(p)} title="Eliminar definitivamente" aria-label={`Eliminar ${p.name}`}>
+              <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </li>
+    );
+  };
 
-      {/* Cabecera */}
+  return (
+    <section className="cm wl-page" aria-label="Entrenamientos: programas">
       <PageHeader
         title="Entrenamientos"
         subtitle="Programas: planificaciones de varias semanas que asocian sesiones a tus clientes."
@@ -175,10 +281,6 @@ export default function ProgramManager() {
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
               Grupos
             </button>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setShowFromSessions(true)}>
-              <Layers size={16} strokeWidth={2} aria-hidden="true" />
-              Crear desde sesiones
-            </button>
             <button type="button" className="ph__btn" onClick={handleOpenCreate}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
               Crear programa
@@ -187,228 +289,169 @@ export default function ProgramManager() {
         }
       >
         <TrainingTabs />
-      </PageHeader>
-
-      {/* Toolbar filtros */}
-      <div className="cm__toolbar">
-        <div className="cm__search-wrap">
-          <svg className="cm__search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
+        <div className="ph__search">
+          <Search size={16} strokeWidth={2} aria-hidden="true" />
           <input
-            type="text"
-            className="cm__search"
-            placeholder="Buscar programa por nombre o descripción..."
+            type="search"
+            placeholder="Buscar programa por nombre o descripción…"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => { setSearch(e.target.value); setShowAll(false); }}
             aria-label="Buscar programas"
           />
         </div>
+      </PageHeader>
 
-        {selectedIds.length > 0 && (
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--gray-500)', fontWeight: 600 }}>
-              {selectedIds.length} seleccionado{selectedIds.length === 1 ? '' : 's'}
-            </span>
-            <button
-              className="el__btn el__btn--primary"
-              style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem' }}
-              onClick={() => setAssignProgramIds(selectedIds)}
-            >
-              Asignar seleccionados
-            </button>
-            <button
-              className="el__btn el__btn--ghost"
-              style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem', color: '#e53e3e', borderColor: '#fbc2c2' }}
-              onClick={handleBulkDeletePrograms}
-            >
-              Eliminar seleccionados
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div style={{ marginBottom: '16px', fontSize: '0.8125rem', color: 'var(--gray-400)' }}>
-        Mostrando <strong>{filteredPrograms.length}</strong> de {programs.length} programas.
-      </div>
-
-      {/* Lista de Programas: misma tabla que los entrenamientos — fila
-          completa clicable para editar, sin lápiz. */}
-      {filteredPrograms.length === 0 ? (
-        <div className="cm__empty" style={{ padding: '60px 24px' }}>
-          <p>No se encontraron programas de entrenamiento.</p>
-          <span>Ajusta los filtros o empieza creando una nueva planificación.</span>
+      {loading ? (
+        <p className="wl__state" role="status">Cargando programas…</p>
+      ) : errorMsg ? (
+        <div className="wl__state wl__state--error" role="alert">
+          <p>No se pudieron cargar los programas: {errorMsg}</p>
+          <button type="button" className="wl__btn" onClick={loadData}>Reintentar</button>
         </div>
       ) : (
-        <div className="table-responsive">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th style={{ width: '32px' }}>
-                  <input
-                    type="checkbox"
-                    checked={filteredPrograms.length > 0 && filteredPrograms.every(p => selectedIds.includes(p.id))}
-                    onChange={toggleSelectAllVisible}
-                    aria-label="Seleccionar todos los programas visibles"
-                  />
-                </th>
-                <th>Programa</th>
-                <th>Duración</th>
-                <th style={{ textAlign: 'center' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredPrograms.map(p => {
-                const activeCount = assignments.filter(a => a.programId === p.id && a.status === 'active').length;
+        <div className={`wl__layout ${foldersCollapsed ? 'wl__layout--collapsed' : ''}`}>
+          {!foldersCollapsed && (
+            <WorkoutFolders
+              sections={folderSections}
+              folder={folder}
+              onSelect={(key) => { setFolder(key); setShowAll(false); }}
+              open={openFolders}
+              onToggle={(id) => setOpenFolders(prev => ({ ...prev, [id]: !prev[id] }))}
+              onCollapse={() => setFoldersCollapsed(true)}
+            />
+          )}
 
-                return (
-                  <tr key={p.id} className="wk__row" onClick={() => handleOpenEdit(p)}>
-                    <td onClick={e => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(p.id)}
-                        onChange={() => toggleSelected(p.id)}
-                        aria-label={`Seleccionar ${p.name}`}
-                      />
-                    </td>
-                    <td>
-                      {/* La fila entera responde al ratón; con teclado se usa
-                          este botón (Tab + Enter). */}
-                      <button
-                        type="button"
-                        className="wk__name-btn"
-                        onClick={e => { e.stopPropagation(); handleOpenEdit(p); }}
-                        aria-label={`Editar programa ${p.name}`}
-                      >
-                        {p.name}
-                      </button>
-                      {p.description && (
-                        <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: '2px' }}>{p.description}</div>
-                      )}
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      {p.durationWeeks} semanas · {activeCount} atleta{activeCount === 1 ? '' : 's'} activo{activeCount === 1 ? '' : 's'}
-                    </td>
-                    <td onClick={e => e.stopPropagation()}>
-                      <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                        <button
-                          className="el__btn el__btn--primary"
-                          style={{ height: '30px', padding: '0 10px', fontSize: '0.75rem' }}
-                          onClick={() => {
-                            setAssignProgramIds([p.id]);
-                            setAssignDurationWeeks(p.durationWeeks);
-                          }}
-                        >
-                          Asignar
-                        </button>
-                        <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0 }} onClick={() => handleDuplicateProgram(p.id)} title="Duplicar programa" aria-label={`Duplicar programa ${p.name}`}>
-                          📋
-                        </button>
-                        <button className="el__btn el__btn--ghost" style={{ height: '30px', width: '30px', padding: 0, color: '#e53e3e', borderColor: '#fbc2c2' }} onClick={() => handleDeleteProgram(p.id, p.name)} title="Eliminar definitivamente" aria-label={`Eliminar programa ${p.name}`}>
-                          ✕
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="wl__main">
+            <div className="wl__toolbar">
+              {foldersCollapsed && (
+                <button type="button" className="wl__btn" onClick={() => setFoldersCollapsed(false)} aria-label="Mostrar el panel de grupos">
+                  <PanelLeftOpen size={15} strokeWidth={2} aria-hidden="true" />
+                  Grupos
+                </button>
+              )}
+              <p className="wl__count" aria-live="polite">
+                <strong>{folderLabel}</strong> · {filtered.length} programa{filtered.length === 1 ? '' : 's'}
+              </p>
+
+              {selectedIds.length > 0 && (
+                <div className="wl__bulk">
+                  <span>{selectedIds.length} seleccionado{selectedIds.length === 1 ? '' : 's'}</span>
+                  <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignProgramIds(selectedIds)}>Asignar seleccionados</button>
+                  <button type="button" className="wl__btn wl__btn--danger" onClick={handleBulkDelete}>Eliminar seleccionados</button>
+                </div>
+              )}
+
+              <div className="wl__tools">
+                <label className="wl__select-all">
+                  <input type="checkbox" checked={allVisibleSelected} onChange={() => setSelectedIds(allVisibleSelected ? [] : visible.map(p => p.id))} />
+                  Seleccionar todos
+                </label>
+                <select className="wl__sort" value={sortOrder} onChange={e => setSortOrder(e.target.value)} aria-label="Ordenar programas">
+                  <option value="recent">Más recientes</option>
+                  <option value="name">Alfabético (A-Z)</option>
+                  <option value="updated">Últimos modificados</option>
+                </select>
+                <div className="wl__views" role="group" aria-label="Vista de la lista">
+                  <button type="button" className={`wl__view ${view === 'grid' ? 'wl__view--active' : ''}`} aria-pressed={view === 'grid'} onClick={() => setView('grid')} title="Vista en tarjetas">
+                    <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />
+                    <span className="sr-only">Tarjetas</span>
+                  </button>
+                  <button type="button" className={`wl__view ${view === 'rows' ? 'wl__view--active' : ''}`} aria-pressed={view === 'rows'} onClick={() => setView('rows')} title="Vista en filas">
+                    <Rows3 size={16} strokeWidth={2} aria-hidden="true" />
+                    <span className="sr-only">Filas</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="wl__empty">
+                <p>{programs.length === 0 ? 'Todavía no hay programas.' : 'No hay programas con este filtro.'}</p>
+                <span>{programs.length === 0 ? 'Crea el primero con "Crear programa".' : 'Prueba con otro grupo o cambia la búsqueda.'}</span>
+              </div>
+            ) : (
+              <>
+                {view === 'rows' && (
+                  <div className="wl__rows-head" aria-hidden="true">
+                    <span>Programa</span>
+                    <span>Descripción</span>
+                    <span>Estructura</span>
+                    <span>Acciones</span>
+                  </div>
+                )}
+                <ul className={`wl__list wl__list--${view}`} aria-label="Programas">
+                  {visible.map(renderItem)}
+                </ul>
+                {!showAll && filtered.length > PAGE_SIZE && (
+                  <button type="button" className="wl__btn wl__more" onClick={() => setShowAll(true)}>
+                    Ver todos ({filtered.length - PAGE_SIZE} más)
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* Clientes con un programa asignado y su progreso */}
+            <section className="pm__track" aria-label="Seguimiento de planificación">
+              <h3 className="pm__track-title">Clientes con programa</h3>
+              {trackRows.length === 0 ? (
+                <p className="pm__track-empty">Ningún cliente tiene un programa asignado.</p>
+              ) : (
+                <ul className="pm__track-list">
+                  {trackRows.map(a => {
+                    const prog = programs.find(p => String(p.id) === String(a.programId));
+                    const pct = Number(a.progressPercentage) || 0;
+                    const end = a.endDate || endKey(a.startDate, prog?.durationWeeks);
+                    return (
+                      <li key={a.id} className="pm__track-row">
+                        <span className="pm__track-who">{clientName(a.clientId)}</span>
+                        <span className="pm__track-prog">{prog?.name || 'Programa eliminado'}</span>
+                        <span className="pm__track-dates">{a.startDate ? formatDayKey(a.startDate) : '—'} → {end ? formatDayKey(end) : '—'}</span>
+                        <span className="pm__track-bar" title={`${pct} %`}>
+                          <span className="pm__progress-bar-wrap"><span className="pm__progress-bar-fill" style={{ width: `${pct}%` }} /></span>
+                          <span className="pm__track-pct">{pct} %</span>
+                        </span>
+                        {a.status === 'active'
+                          ? <button type="button" className="wl__btn" onClick={() => askCancel(a.programId, [a])}>Cancelar</button>
+                          : <span className="pm__track-done">Completado</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
         </div>
       )}
 
-      {/* ══ APARTADO 3: ATLETAS PLANIFICADOS Y PROGRESO ══════════ */}
-      <div style={{ marginTop: '48px', borderTop: '1px solid var(--gray-200)', paddingTop: '32px' }}>
-        <h3 className="wb__section-title">Seguimiento de Planificación Activa</h3>
-        
-        {assignments.length === 0 ? (
-          <p style={{ fontSize: '0.8125rem', color: 'var(--gray-400)', textAlign: 'center', padding: '24px', background: 'var(--off-white)', borderRadius: 'var(--radius-sm)' }}>
-            No hay deportistas planificados actualmente.
-          </p>
-        ) : (
-          <div style={{ overflowX: 'auto', border: '1px solid var(--gray-200)', borderRadius: 'var(--radius-sm)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8125rem', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ background: 'var(--off-white)', borderBottom: '1px solid var(--gray-200)' }}>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: 'var(--gray-700)' }}>Deportista</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: 'var(--gray-700)' }}>Programa asignado</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: 'var(--gray-700)' }}>Procedencia</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: 'var(--gray-700)' }}>Vigencia</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: 'var(--gray-700)' }}>Progreso del Plan</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'center' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assignments.map(a => {
-                  const pName = programs.find(p => p.id === a.programId)?.name || 'Programa eliminado';
-                  const clientObj = clients.find(cl => cl.id === a.clientId);
-                  const clientName = clientObj ? `${clientObj.firstName} ${clientObj.lastName}` : `Atleta ID #${a.clientId}`;
-                  
-                  let groupName = 'Plan Individual';
-                  if (a.groupId) {
-                    const gName = groupDisplayName(a.groupId, groups, subgroups);
-                    groupName = gName ? `👥 Grupo: ${gName}` : 'Grupo no encontrado';
-                  }
-
-                  const progressVal = Number(a.progressPercentage) || 0;
-
-                  return (
-                    <tr key={a.id} style={{ borderBottom: '1px solid var(--gray-100)' }}>
-                      <td style={{ padding: '12px 16px', fontWeight: '600' }}>{clientName}</td>
-                      <td style={{ padding: '12px 16px' }}>{pName}</td>
-                      <td style={{ padding: '12px 16px', color: 'var(--gray-500)' }}>{groupName}</td>
-                      <td style={{ padding: '12px 16px' }}>
-                        {formatDate(a.startDate)} al {formatDate(a.endDate)}
-                      </td>
-                      <td style={{ padding: '12px 16px', width: '180px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 'bold', width: '32px' }}>{progressVal}%</span>
-                          <div className="pm__progress-bar-wrap" style={{ flex: 1, margin: 0 }}>
-                            <div className="pm__progress-bar-fill" style={{ width: `${progressVal}%` }} />
-                          </div>
-                        </div>
-                      </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'center' }}>
-                        <button className="el__card-admin-btn el__card-admin-btn--delete" onClick={() => handleDeleteAssignment(a.id)} title="Cancelar planificación">
-                          Anular
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* MODALES */}
-      {showFromSessions && (
-        <ProgramFromSessionsModal
-          onClose={() => setShowFromSessions(false)}
-          onGenerate={(draft) => {
-            // El borrador se abre en el constructor y no se guarda hasta pulsar Guardar.
-            setShowFromSessions(false);
-            setEditingProgram(draft);
-            setShowBuilder(true);
-          }}
+      {previewProgram && (
+        <ProgramPreviewModal
+          program={previewProgram}
+          activeAssignments={activeOf(previewProgram.id).length}
+          onClose={() => setPreviewProgram(null)}
+          onEdit={() => handleOpenEdit(previewProgram)}
+          onDuplicate={() => { handleDuplicate(previewProgram); setPreviewProgram(null); }}
+          onAssign={() => { setAssignProgramIds([previewProgram.id]); setPreviewProgram(null); }}
+          onCancel={() => { const p = previewProgram; setPreviewProgram(null); askCancel(p.id); }}
         />
       )}
 
       {assignProgramIds && (
         <ProgramAssignmentModal
           programIds={assignProgramIds}
-          durationWeeks={assignDurationWeeks}
           onClose={() => setAssignProgramIds(null)}
-          onSave={() => {
-            setAssignProgramIds(null);
-            setSelectedIds([]);
-            loadData();
-          }}
+          onSave={() => { setAssignProgramIds(null); setSelectedIds([]); loadData(); }}
         />
       )}
 
-
+      {cancelling && (
+        <ProgramCancelModal
+          programName={cancelling.programName}
+          assignments={cancelling.assignments}
+          clients={clients}
+          onClose={() => setCancelling(null)}
+          onDone={loadData}
+        />
+      )}
     </section>
   );
 }

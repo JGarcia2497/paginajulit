@@ -658,7 +658,7 @@ export const storage = {
             type: b.type || 'free',
             name: b.name,
             description: b.description || '',
-            order: b.order,
+            order: b.order ?? 0,
             rounds: Number(b.rounds) || 1,
             // Estructura de los bloques de cardio (fase 8), solo si la hay.
             ...(b.intervals ? { intervals: b.intervals } : {}),
@@ -898,6 +898,37 @@ export const storage = {
     return saved;
   },
 
+  // Sesiones de una asignación de programa (por cliente, para que las reglas
+  // dejen leer). status opcional: 'pending'...
+  getProgramAssignmentSessions: async (pa) => {
+    const orgId = sessionService.getOrgId();
+    if (!orgId || !pa?.clientId) return [];
+    return firestoreService.getDocumentsByQuery('workout_assignments', [
+      { field: 'orgId', op: '==', value: orgId },
+      { field: 'clientId', op: '==', value: String(pa.clientId) },
+      { field: 'programAssignmentId', op: '==', value: String(pa.id) }
+    ]);
+  },
+
+  // Cancela asignaciones de programa. Con removePending también cancela sus
+  // sesiones aún no hechas (pendientes); las hechas se conservan siempre.
+  // → { cancelled, removed }
+  cancelProgramAssignments: async (assignments, { removePending = true } = {}) => {
+    let removed = 0;
+    for (const pa of assignments) {
+      if (removePending) {
+        const sessions = await storage.getProgramAssignmentSessions(pa);
+        for (const wa of sessions.filter(x => x.status === 'pending')) {
+          await cancelAssignmentTx(wa.id, 'Programa cancelado');
+          removed += 1;
+        }
+      }
+      await storage.saveProgramAssignment({ ...pa, status: 'cancelled', cancelledAt: new Date().toISOString(), forceOverlap: true });
+      if (removePending) await storage.updateAssignmentProgress(pa.id).catch(() => {});
+    }
+    return { cancelled: assignments.length, removed };
+  },
+
   deleteProgramAssignment: async (id) => {
     await firestoreService.deleteDocument('program_assignments', String(id));
     return true;
@@ -906,6 +937,8 @@ export const storage = {
   updateAssignmentProgress: async (assignmentId) => {
     const assign = await firestoreService.getDocument('program_assignments', String(assignmentId));
     if (!assign) return;
+    // Un programa cancelado no cambia de estado por el progreso.
+    if (assign.status === 'cancelled') return;
     const waList = await getCollection('workout_assignments');
     // Las canceladas no cuentan para el progreso.
     const linked = waList.filter(wa => String(wa.programAssignmentId) === String(assignmentId) && wa.status !== 'cancelled');

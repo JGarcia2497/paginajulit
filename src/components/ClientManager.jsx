@@ -8,6 +8,7 @@ import { Tags, Plus, ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
+import ClientPrograms from './ClientPrograms';
 import ClientMarks from './ClientMarks';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
@@ -674,11 +675,8 @@ function ClientDetail({
         )}
 
         {activeTab === 'programs' && (
-          <div className="cm__placeholder">
-            <h4 className="cm__placeholder-title">Sin programas asignados</h4>
-            <p className="cm__placeholder-desc">
-              No hay planes de larga duración vinculados. La asignación masiva de programas se implementará en la **Fase 6**.
-            </p>
+          <div className="cm__detail-section">
+            <ClientPrograms client={client} />
           </div>
         )}
 

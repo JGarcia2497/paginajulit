@@ -1,9 +1,20 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy, useDroppable, pointerWithin, closestCenter } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
-import { X, Save } from 'lucide-react';
+import { X, Save, GripVertical } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
+import SegmentedControl from './ui/SegmentedControl';
+import FilterSelect from './ui/FilterSelect';
+import TagSelector from './builder/TagSelector';
+import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, sortTransition, LibraryDraggable } from './builder/dnd';
+import { SESSION_KINDS, sessionKind } from '../utils/blockTypes';
+import { loadGroupCatalog } from '../utils/clientGroups';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import './builder/Builder.css';
 
 function stripAccents(str) {
   if (!str) return '';
@@ -28,6 +39,69 @@ function semanaVacia(numero) {
   };
 }
 
+
+// Copia la semana 1 (qué sesión va cada día) a todas las demás: es lo que hace el modo fácil.
+function repetirSemanaUno(weeks) {
+  if (weeks.length < 2) return weeks;
+  const base = weeks[0].days;
+  return weeks.map((w, i) => i === 0 ? w : {
+    ...w,
+    days: w.days.map((d, k) => ({
+      ...d,
+      restDay: base[k].restDay,
+      workoutId: base[k].workoutId,
+      workoutVersion: base[k].workoutVersion || 1
+    }))
+  });
+}
+
+function sameDayPlan(a, b) {
+  return a.restDay === b.restDay && String(a.workoutId || '') === String(b.workoutId || '');
+}
+
+/* Destino al arrastrar: lo que hay bajo el puntero (día o pestaña de semana);
+   si no hay nada, el día más cercano, para que el hueco no desaparezca. */
+function programCollision(args) {
+  const hit = pointerWithin(args);
+  if (hit.length > 0) {
+    const tab = hit.find(h => String(h.id).startsWith('week:'));
+    const day = hit.find(h => String(h.id).startsWith('day:'));
+    return [day || tab || hit[0]];
+  }
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(c => String(c.id).startsWith('day:'))
+  });
+}
+
+// Pestaña de semana: también acepta soltar una sesión encima (la lleva a esa semana).
+function WeekTab({ idx, active, hasSessions, canDrop, onClick }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `week:${idx}`, disabled: !canDrop });
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={`wb__week-tab ${active ? 'wb__week-tab--active' : ''} ${isOver ? 'pb__tab--over' : ''}`}
+      onClick={onClick}
+    >
+      S{idx + 1}
+      {hasSessions && <span className="wb__week-tab-dot" />}
+    </button>
+  );
+}
+
+// Fila de día ordenable: la tarjeta sigue al puntero y los demás días se apartan.
+function DayRow({ id, reduceMotion, sortable, children }) {
+  const s = useSortable({
+    id,
+    animateLayoutChanges: () => !reduceMotion,
+    transition: sortTransition(reduceMotion),
+    disabled: !sortable
+  });
+  const style = { transform: CSS.Translate.toString(s.transform), transition: s.transition || undefined };
+  return children({ setNodeRef: s.setNodeRef, listeners: s.listeners, isDragging: s.isDragging, isOver: s.isOver, style });
+}
+
 export default function ProgramBuilderView({
   editingProgram = null,
   onClose,
@@ -39,7 +113,24 @@ export default function ProgramBuilderView({
   // Formulario del Programa
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [weeks, setWeeks] = useState([]);
+  const [weeks, setWeeksRaw] = useState([]);
+  const [tags, setTags] = useState([]);
+  const [groupCatalog, setGroupCatalog] = useState({ groups: [], subgroups: [] });
+  const [clients, setClients] = useState([]);
+  // 'normal': cualquier sesión cualquier día. 'easy': una sesión por día de la
+  // semana, repetida en todas las semanas.
+  const [mode, setMode] = useState('normal');
+  const modeRef = useRef('normal');
+  const setWeeks = (updater) => setWeeksRaw(prev => {
+    const next = typeof updater === 'function' ? updater(prev) : updater;
+    return modeRef.current === 'easy' ? repetirSemanaUno(next) : next;
+  });
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const sensors = useSensors(
+    useSensor(FieldSafeMouseSensor, MOUSE_OPTIONS),
+    useSensor(FieldSafeTouchSensor, TOUCH_OPTIONS)
+  );
+  const [dragInfo, setDragInfo] = useState(null);
 
   const [activeWeekIdx, setActiveWeekIdx] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
@@ -48,7 +139,7 @@ export default function ProgramBuilderView({
   // distinto, hay cambios sin guardar y se avisa antes de salir.
   const [initialSnapshot, setInitialSnapshot] = useState(null);
   const isDirty = initialSnapshot !== null
-    && JSON.stringify({ name, description, weeks }) !== initialSnapshot;
+    && JSON.stringify({ name, description, tags, weeks }) !== initialSnapshot;
   const confirmLeave = useUnsavedChangesGuard(
     isDirty,
     'Tienes cambios sin guardar en este programa. ¿Salir y descartarlos?'
@@ -57,8 +148,6 @@ export default function ProgramBuilderView({
     if (confirmLeave()) onClose();
   };
 
-  // Arrastrar un entrenamiento desde la biblioteca hasta un día
-  const [dropDayOffset, setDropDayOffset] = useState(null);
   // Selector de día que abre el botón "+" de cada rutina de la biblioteca
   const [dayPickerFor, setDayPickerFor] = useState(null);
 
@@ -68,10 +157,13 @@ export default function ProgramBuilderView({
 
   useEffect(() => {
     loadData();
+    loadGroupCatalog().then(setGroupCatalog).catch(err => console.error('Error cargando grupos', err));
+    storage.getClients().then(setClients).catch(err => console.error('Error cargando clientes', err));
 
     if (editingProgram) {
       setName(editingProgram.name || '');
       setDescription(editingProgram.description || '');
+      setTags(Array.isArray(editingProgram.tags) ? editingProgram.tags : []);
 
       const mappedWeeks = (editingProgram.weeks || []).map(w => {
         const days = Array.from({ length: 7 }, (_, i) => {
@@ -94,21 +186,23 @@ export default function ProgramBuilderView({
         };
       });
       const loadedWeeks = mappedWeeks.length > 0 ? mappedWeeks : [semanaVacia(1)];
-      setWeeks(loadedWeeks);
+      setWeeksRaw(loadedWeeks);
       setActiveWeekIdx(0);
       // Un borrador generado desde sesiones cuenta como "con cambios" hasta guardarlo.
       setInitialSnapshot(!editingProgram.id ? '' : JSON.stringify({
         name: editingProgram.name || '',
         description: editingProgram.description || '',
+        tags: Array.isArray(editingProgram.tags) ? editingProgram.tags : [],
         weeks: loadedWeeks
       }));
     } else {
       const emptyWeeks = [semanaVacia(1)];
       setName('');
       setDescription('');
-      setWeeks(emptyWeeks);
+      setWeeksRaw(emptyWeeks);
+      setTags([]);
       setActiveWeekIdx(0);
-      setInitialSnapshot(JSON.stringify({ name: '', description: '', weeks: emptyWeeks }));
+      setInitialSnapshot(JSON.stringify({ name: '', description: '', tags: [], weeks: emptyWeeks }));
     }
   }, [editingProgram]);
 
@@ -116,7 +210,7 @@ export default function ProgramBuilderView({
   const handleAddWeek = () => {
     setWeeks(prev => {
       const next = [...prev, semanaVacia(prev.length + 1)];
-      setActiveWeekIdx(next.length - 1);
+      setActiveWeekIdx(modeRef.current === 'easy' ? 0 : next.length - 1);
       return next;
     });
   };
@@ -129,7 +223,7 @@ export default function ProgramBuilderView({
         .map((w, i) => ({ ...w, weekNumber: i + 1, name: w.name === `Semana ${w.weekNumber}` ? `Semana ${i + 1}` : w.name }));
       return next;
     });
-    setActiveWeekIdx(idx0 => Math.max(0, Math.min(idx0, idx - 1)));
+    setActiveWeekIdx(idx0 => modeRef.current === 'easy' ? 0 : Math.max(0, Math.min(idx0, idx - 1)));
   };
 
   // --- Campos de semana y día ---
@@ -186,23 +280,84 @@ export default function ProgramBuilderView({
       : w));
   };
 
-  // --- Arrastrar rutina desde la biblioteca hasta un día ---
-  const handleDragStartLibrary = (e, workout) => {
-    e.dataTransfer.setData('text/plain', String(workout.id));
-    e.dataTransfer.effectAllowed = 'copy';
+  // --- Modo normal / fácil ---
+  const changeMode = (next) => {
+    if (next === mode) return;
+    if (next === 'easy') {
+      const base = weeks[0];
+      const differs = weeks.slice(1).some(w => w.days.some((d, k) => !sameDayPlan(d, base.days[k])));
+      if (differs && !window.confirm('El modo fácil repite la semana 1 en todas las semanas. Las sesiones que hayas puesto distintas en las demás semanas se sustituirán. ¿Continuar?')) return;
+      modeRef.current = 'easy';
+      setActiveWeekIdx(0);
+      setWeeksRaw(prev => repetirSemanaUno(prev));
+    } else {
+      // Al volver a normal se queda el programa generado, editable semana a semana.
+      modeRef.current = 'normal';
+    }
+    setMode(next);
   };
 
-  const handleDragOverDay = (e, dayOffset) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-    if (dropDayOffset !== dayOffset) setDropDayOffset(dayOffset);
+  // --- Arrastrar y soltar (misma configuración que el creador de sesiones) ---
+  const dayIdOf = (weekIdx, offset) => `day:${weekIdx}:${offset}`;
+  const parseDay = (id) => {
+    const [, w, d] = String(id).split(':');
+    return { weekIdx: Number(w), offset: Number(d) };
   };
+  const handleDragStart = ({ active }) => {
+    document.body.classList.add('bld-dragging');
+    const data = active.data.current || {};
+    if (data.type === 'library') {
+      setDragInfo({ name: data.name, sub: data.sub });
+    } else {
+      const { weekIdx, offset } = parseDay(active.id);
+      const day = weeks[weekIdx]?.days[offset];
+      const wo = workouts.find(x => x.id === day?.workoutId);
+      setDragInfo({ name: wo?.name || 'Sesión', sub: `${DAY_NAMES[offset]} · S${weekIdx + 1}`, kind: wo });
+    }
+  };
+  const endDrag = () => { document.body.classList.remove('bld-dragging'); setDragInfo(null); };
+  const handleDragEnd = ({ active, over }) => {
+    endDrag();
+    if (!over) return;
+    const data = active.data.current || {};
+    const overId = String(over.id);
+    const target = overId.startsWith('week:')
+      ? { weekIdx: Number(overId.split(':')[1]), offset: data.type === 'library' ? null : parseDay(active.id).offset }
+      : overId.startsWith('day:') ? parseDay(overId) : null;
+    if (!target) return;
 
-  const handleDropOnDay = (e, dayOffset) => {
-    e.preventDefault();
-    setDropDayOffset(null);
-    const workoutId = e.dataTransfer.getData('text/plain');
-    if (workoutId) handleAddWorkoutToDay(activeWeekIdx, dayOffset, workoutId);
+    if (data.type === 'library') {
+      if (target.offset === null) return;
+      handleAddWorkoutToDay(target.weekIdx, target.offset, data.workoutId);
+      return;
+    }
+
+    const from = parseDay(active.id);
+    if (from.weekIdx === target.weekIdx) {
+      if (from.offset === target.offset) return;
+      // Dentro de la semana: la sesión se coloca donde se suelta y los días de en medio se desplazan.
+      setWeeks(prev => prev.map((w, i) => {
+        if (i !== from.weekIdx) return w;
+        const moved = arrayMove(w.days, from.offset, target.offset).map((d, k) => ({ ...d, dayOffset: k }));
+        return { ...w, days: moved };
+      }));
+      return;
+    }
+    // A otra semana: ocupa el mismo día de esa semana y lo que había allí pasa al día de origen (intercambio).
+    setWeeks(prev => prev.map((w, i) => {
+      if (i !== from.weekIdx && i !== target.weekIdx) return w;
+      const src = prev[from.weekIdx].days[from.offset];
+      const dst = prev[target.weekIdx].days[target.offset];
+      return {
+        ...w,
+        days: w.days.map(d => {
+          if (i === target.weekIdx && d.dayOffset === target.offset) return { ...src, dayOffset: d.dayOffset };
+          if (i === from.weekIdx && d.dayOffset === from.offset) return { ...dst, dayOffset: d.dayOffset };
+          return d;
+        })
+      };
+    }));
+    setActiveWeekIdx(target.weekIdx);
   };
 
   // --- Botón "+" de la biblioteca: elegir a qué día de la semana va ---
@@ -226,6 +381,7 @@ export default function ProgramBuilderView({
     const payload = {
       name: trimmedName,
       description: description.trim(),
+      tags,
       durationWeeks: weeks.length,
       weeks: weeks.map(w => ({
         weekNumber: w.weekNumber,
@@ -327,6 +483,15 @@ export default function ProgramBuilderView({
         subtitle={`${weeks.length} semana${weeks.length === 1 ? '' : 's'} · ${totalSesiones} sesión${totalSesiones === 1 ? '' : 'es'}`}
         actions={
           <>
+            <SegmentedControl
+              ariaLabel="Modo del editor"
+              value={mode}
+              onChange={changeMode}
+              options={[
+                { value: 'normal', label: 'Normal', title: 'Cualquier sesión cualquier día; semanas editables una a una' },
+                { value: 'easy', label: 'Fácil', title: 'Una sesión por día de la semana, repetida en todas las semanas' }
+              ]}
+            />
             <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit}>
               <X size={16} strokeWidth={2} aria-hidden="true" />
               Salir del editor
@@ -339,6 +504,15 @@ export default function ProgramBuilderView({
         }
       />
 
+      <DndContext
+        sensors={sensors}
+        collisionDetection={programCollision}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={endDrag}
+        accessibility={{ screenReaderInstructions: { draggable: 'Para mover una sesión con teclado usa el selector de día de la biblioteca.' } }}
+      >
       <div className="wb__grid">
 
         {/* ══ COLUMNA IZQUIERDA: CABECERA Y CALENDARIO SEMANAL ══ */}
@@ -381,22 +555,34 @@ export default function ProgramBuilderView({
             </div>
           </div>
 
+          <TagSelector
+            groups={groupCatalog.groups}
+            subgroups={groupCatalog.subgroups}
+            clients={clients}
+            value={tags}
+            onChange={setTags}
+          />
+
           {errorMsg && <p className="wb__error">{errorMsg}</p>}
 
-          {/* ══ PESTAÑAS DE SEMANA ══ */}
-          <div className="wb__week-tabs">
-            {weeks.map((w, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`wb__week-tab ${activeWeekIdx === idx ? 'wb__week-tab--active' : ''}`}
-                onClick={() => setActiveWeekIdx(idx)}
-              >
-                S{idx + 1}
-                {w.days.some(d => !d.restDay && d.workoutId) && <span className="wb__week-tab-dot" />}
-              </button>
-            ))}
-          </div>
+          {/* ══ PESTAÑAS DE SEMANA (en modo fácil no hacen falta: todas son iguales) ══ */}
+          {mode === 'normal' && (
+            <div className="wb__week-tabs">
+              {weeks.map((w, idx) => (
+                <WeekTab
+                  key={idx}
+                  idx={idx}
+                  active={activeWeekIdx === idx}
+                  hasSessions={w.days.some(d => !d.restDay && d.workoutId)}
+                  canDrop={!!dragInfo}
+                  onClick={() => setActiveWeekIdx(idx)}
+                />
+              ))}
+            </div>
+          )}
+          {mode === 'easy' && (
+            <p className="pb__easy-hint">Modo fácil: elige una sesión por día y se repite en las {weeks.length} semanas. Cambia a Normal para ajustar semanas sueltas.</p>
+          )}
 
           {/* ══ SEMANA ACTIVA ══ */}
           {activeWeek && (
@@ -410,10 +596,10 @@ export default function ProgramBuilderView({
                   onChange={e => handleUpdateWeekField(activeWeekIdx, 'name', e.target.value)}
                   placeholder="Nombre de la semana..."
                 />
-                <div className="wb__block-header-actions">
+                {mode === 'normal' && <div className="wb__block-header-actions">
                   <button type="button" className="wb__icon-btn" onClick={() => handleDuplicateWeek(activeWeekIdx)} title="Duplicar esta estructura en otra semana">⧉</button>
                   <button type="button" className="wb__icon-btn wb__icon-btn--danger" onClick={() => handleRemoveWeek(activeWeekIdx)} disabled={weeks.length <= 1} title="Eliminar esta semana">✕</button>
-                </div>
+                </div>}
               </div>
 
               <div className="wb__week-fields">
@@ -440,40 +626,61 @@ export default function ProgramBuilderView({
                 />
               </div>
 
+              <SortableContext items={activeWeek.days.map(d => dayIdOf(activeWeekIdx, d.dayOffset))} strategy={verticalListSortingStrategy}>
               <div className="wb__block-exercises-list">
                 {activeWeek.days.map(day => {
                   const workoutObj = workouts.find(wo => wo.id === day.workoutId);
+                  const kind = workoutObj ? SESSION_KINDS[sessionKind(workoutObj.blocks, workoutObj.kindOverride)] : null;
+                  const hasSession = !day.restDay && day.workoutId;
                   return (
-                    <div
-                      key={day.dayOffset}
-                      className={'wb__day-row' + (dropDayOffset === day.dayOffset ? ' wb__day-row--drop' : '')}
-                      onDragOver={e => handleDragOverDay(e, day.dayOffset)}
-                      onDragLeave={() => setDropDayOffset(null)}
-                      onDrop={e => handleDropOnDay(e, day.dayOffset)}
-                    >
-                      <span className="wb__day-name">{DAY_SHORT[day.dayOffset]}</span>
+                    <DayRow key={day.dayOffset} id={dayIdOf(activeWeekIdx, day.dayOffset)} reduceMotion={reduceMotion} sortable={!!hasSession && mode === 'normal'}>
+                      {({ setNodeRef, listeners, isDragging, isOver, style }) => (
+                        <div
+                          ref={setNodeRef}
+                          style={style}
+                          className={'wb__day-row pb__day' + (hasSession && mode === 'normal' ? ' pb__day--grab' : '') + (isDragging ? ' bld__ex--ghost' : '') + (isOver && !isDragging ? ' wb__day-row--drop' : '')}
+                          {...(hasSession && mode === 'normal' ? listeners : {})}
+                        >
+                          <span className="wb__day-name">{DAY_SHORT[day.dayOffset]}</span>
 
-                      {day.restDay ? (
-                        <span className="wb__day-rest">Descanso · arrastra un entrenamiento o pulsa + en la biblioteca</span>
-                      ) : (
-                        <span className="wb__day-workout">🏋️ {workoutObj ? workoutObj.name : `Entrenamiento no encontrado`}</span>
+                          {mode === 'easy' ? (
+                            <div className="pb__day-pick" data-no-dnd>
+                              <FilterSelect
+                                value={hasSession ? day.workoutId : null}
+                                onChange={v => v ? handleAddWorkoutToDay(activeWeekIdx, day.dayOffset, v) : handleClearDay(activeWeekIdx, day.dayOffset)}
+                                options={workouts.map(w => ({ value: w.id, label: w.name }))}
+                                placeholder="Descanso · elige una sesión"
+                              />
+                            </div>
+                          ) : day.restDay ? (
+                            <span className="wb__day-rest">Descanso · arrastra una sesión o pulsa + en la biblioteca</span>
+                          ) : (
+                            <span className="wb__day-workout">
+                              {kind && <span className="pb__bar" style={{ background: kind.color }} title={`Sesión de ${kind.label.toLowerCase()}`} aria-hidden="true" />}
+                              {workoutObj ? workoutObj.name : 'Sesión no encontrada'}
+                            </span>
+                          )}
+
+                          <input
+                            type="text"
+                            className="wb__day-notes"
+                            placeholder="Notas del día..."
+                            aria-label={`Notas del ${DAY_NAMES[day.dayOffset].toLowerCase()}`}
+                            value={day.notes}
+                            onChange={e => handleUpdateDayField(activeWeekIdx, day.dayOffset, 'notes', e.target.value)}
+                          />
+
+                          {hasSession && mode === 'normal' && <GripVertical size={14} className="pb__grip" aria-hidden="true" />}
+                          {hasSession && mode === 'normal' && (
+                            <button type="button" className="wb__icon-btn wb__icon-btn--danger" aria-label={`Quitar la sesión del ${DAY_NAMES[day.dayOffset].toLowerCase()}`} onClick={() => handleClearDay(activeWeekIdx, day.dayOffset)} title="Quitar la sesión de este día">✕</button>
+                          )}
+                        </div>
                       )}
-
-                      <input
-                        type="text"
-                        className="wb__day-notes"
-                        placeholder="Notas del día..."
-                        value={day.notes}
-                        onChange={e => handleUpdateDayField(activeWeekIdx, day.dayOffset, 'notes', e.target.value)}
-                      />
-
-                      {!day.restDay && (
-                        <button type="button" className="wb__icon-btn wb__icon-btn--danger" onClick={() => handleClearDay(activeWeekIdx, day.dayOffset)} title="Quitar entrenamiento de este día">✕</button>
-                      )}
-                    </div>
+                    </DayRow>
                   );
                 })}
               </div>
+              </SortableContext>
             </div>
           )}
         </div>
@@ -496,11 +703,12 @@ export default function ProgramBuilderView({
             )}
 
             {filteredWorkouts.map(w => (
+              <LibraryDraggable key={w.id} id={`lib:${w.id}`} data={{ type: 'library', workoutId: w.id, name: w.name, sub: `${w.estimatedDurationMinutes || 0} min` }}>
+              {({ setNodeRef, listeners, isDragging }) => (
               <div
-                key={w.id}
-                className="wb__library-item"
-                draggable
-                onDragStart={e => handleDragStartLibrary(e, w)}
+                ref={setNodeRef}
+                {...listeners}
+                className={'wb__library-item' + (isDragging ? ' bld__lib-card--dragging' : '')}
                 title="Arrástrala a un día de la semana activa, o pulsa +"
               >
                 <div className="wb__library-item-info">
@@ -541,11 +749,26 @@ export default function ProgramBuilderView({
                   )}
                 </div>
               </div>
+              )}
+              </LibraryDraggable>
             ))}
           </div>
         </div>
 
       </div>
+
+      <DragOverlay dropAnimation={reduceMotion ? null : { duration: 180, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
+        {dragInfo ? (
+          <div className="bld__overlay">
+            {dragInfo.kind && <span className="pb__bar" style={{ background: SESSION_KINDS[sessionKind(dragInfo.kind.blocks, dragInfo.kind.kindOverride)].color }} aria-hidden="true" />}
+            <div className="pb__overlay-text">
+              <strong>{dragInfo.name}</strong>
+              {dragInfo.sub && <span>{dragInfo.sub}</span>}
+            </div>
+          </div>
+        ) : null}
+      </DragOverlay>
+      </DndContext>
     </div>
   );
 }

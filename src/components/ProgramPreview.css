@@ -1,0 +1,21 @@
+/* Vista previa de un programa (ProgramPreviewModal.jsx) */
+.el__modal.ppv { max-width: 640px; }
+.ppv__head { display: flex; flex-direction: column; min-width: 0; }
+.ppv__sub { font-size: 0.8125rem; color: var(--gray-500); }
+.ppv__body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px; display: flex; flex-direction: column; gap: 14px; }
+.ppv__desc { margin: 0; font-size: 0.875rem; color: var(--gray-700); }
+.ppv__muted { margin: 0; font-size: 0.8125rem; color: var(--gray-500); }
+.ppv__week { display: flex; flex-direction: column; gap: 6px; }
+.ppv__week-name { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--gray-900); }
+.ppv__week-note { font-weight: 400; font-size: 0.8125rem; color: var(--gray-500); }
+.ppv__days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ppv__day {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 12px;
+  background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+}
+.ppv__dow { flex: 0 0 34px; font-size: 0.75rem; font-weight: 600; color: var(--gray-500); text-transform: uppercase; }
+.ppv__bar { flex: 0 0 4px; width: 4px; height: 18px; border-radius: 2px; }
+.ppv__name { font-size: 0.875rem; font-weight: 600; color: var(--gray-900); overflow-wrap: anywhere; }
+.ppv__foot { flex-wrap: wrap; }
+.ppv__cancel { margin-right: auto; }
+@media (max-width: 768px) { .ppv__body { padding: 12px 16px; } }

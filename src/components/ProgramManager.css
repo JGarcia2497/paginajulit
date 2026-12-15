@@ -16,3 +16,39 @@
   transition: width 0.3s ease;
 }
 
+
+/* Seguimiento de planificación bajo la lista (fase 9b) */
+.pm__track { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gray-200); display: flex; flex-direction: column; gap: 8px; }
+.pm__track-title { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--gray-900); }
+.pm__track-empty { margin: 0; font-size: 0.8125rem; color: var(--gray-500); }
+.pm__track-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pm__track-row {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 190px 150px 96px; gap: 12px; align-items: center;
+  min-height: 44px; padding: 4px 12px; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-sm); font-size: 0.875rem;
+}
+.pm__track-who { font-weight: 600; color: var(--gray-900); overflow-wrap: anywhere; }
+.pm__track-prog { color: var(--gray-700); overflow-wrap: anywhere; }
+.pm__track-dates { font-size: 0.8125rem; color: var(--gray-500); font-variant-numeric: tabular-nums; }
+.pm__track-bar { display: flex; align-items: center; gap: 8px; }
+.pm__track-bar .pm__progress-bar-wrap { flex: 1; margin: 0; }
+.pm__track-pct { width: 36px; font-size: 0.8125rem; color: var(--gray-700); font-variant-numeric: tabular-nums; text-align: right; }
+.pm__track-done { font-size: 0.8125rem; color: var(--gray-500); text-align: center; }
+@media (max-width: 900px) {
+  .pm__track-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding: 8px 12px; }
+  .pm__track-prog, .pm__track-dates, .pm__track-bar { grid-column: 1 / -1; }
+}
+.pm__track-row--client { grid-template-columns: minmax(0, 1.4fr) 190px 150px 96px; }
+@media (max-width: 900px) { .pm__track-row--client { grid-template-columns: minmax(0, 1fr) auto; } .pm__track-row--client .pm__track-dates, .pm__track-row--client .pm__track-bar { grid-column: 1 / -1; } }
+
+/* ── Editor de programas: arrastrar sesiones y modo fácil ── */
+.pb__bar { display: inline-block; flex-shrink: 0; width: 4px; height: 18px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+.pb__day { min-height: 44px; touch-action: manipulation; }
+.pb__day--grab { cursor: grab; }
+.pb__grip { flex-shrink: 0; color: var(--gray-400); }
+.pb__day-pick { flex: 1; min-width: 0; }
+.pb__tab--over { outline: 2px dashed var(--accent); outline-offset: 1px; background: var(--accent-soft); }
+.pb__easy-hint { margin: 0; font-size: 13px; color: var(--gray-500); }
+.pb__overlay-text { display: flex; flex-direction: column; min-width: 0; }
+.pb__overlay-text strong { font-size: 14px; font-weight: 600; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb__overlay-text span { font-size: 13px; color: var(--gray-500); }
+.pb__day.bld__ex--ghost .pb__grip { visibility: hidden; }

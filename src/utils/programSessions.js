@@ -1,7 +1,5 @@
 /* Paquetes de sesiones y calendario de un programa (fase 9).
 
-   - `buildProgramFromSessions`: genera semana a semana un programa a partir de
-     varias sesiones, cada una con sus días de la semana.
    - `programSessionPlan`: de un programa y una fecha de inicio saca las
      sesiones que toca crear, ordenadas por fecha.
    - `planCycleOccurrences`: para un cliente, qué aparición de cada ciclo
@@ -17,8 +15,6 @@ export const WEEKDAYS = [
   { offset: 6, short: 'D', label: 'domingo' },
 ];
 
-export const MAX_PACKAGE_WEEKS = 24;
-
 const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseKey = (key) => {
@@ -26,49 +22,12 @@ const parseKey = (key) => {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 };
 
-function emptyDay(i) {
-  return { dayOffset: i, restDay: true, workoutId: null, workoutVersion: 1, notes: '' };
-}
-
 /** Lunes de la semana de una fecha 'AAAA-MM-DD'. */
 export function mondayOf(key) {
   const d = parseKey(key);
   if (!d) return null;
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return keyOf(d);
-}
-
-/**
- * items: [{ workoutId, days: [0..6] }] en el orden elegido.
- * Devuelve { program } o { error } si dos sesiones caen el mismo día.
- */
-export function buildProgramFromSessions({ name, items, weeks }) {
-  const total = Math.min(MAX_PACKAGE_WEEKS, Math.max(1, Number(weeks) || 1));
-  const chosen = items.filter(it => it.workoutId);
-  if (chosen.length === 0) return { error: 'Elige al menos una sesión.' };
-  const used = new Map();
-  for (const it of chosen) {
-    if (!it.days || it.days.length === 0) return { error: 'Marca al menos un día de la semana en cada sesión.' };
-    for (const d of it.days) {
-      if (used.has(d)) {
-        return { error: `El ${WEEKDAYS[d].label} tiene dos sesiones. En un programa cada día lleva una sola.` };
-      }
-      used.set(d, it.workoutId);
-    }
-  }
-  const weekList = Array.from({ length: total }, (_, w) => ({
-    weekNumber: w + 1,
-    name: `Semana ${w + 1}`,
-    phase: '',
-    objectives: '',
-    notes: '',
-    days: Array.from({ length: 7 }, (_, i) => (
-      used.has(i)
-        ? { dayOffset: i, restDay: false, workoutId: used.get(i), workoutVersion: 1, notes: '' }
-        : emptyDay(i)
-    )),
-  }));
-  return { program: { name: (name || '').trim(), description: '', durationWeeks: total, weeks: weekList } };
 }
 
 /**
