@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ClipboardCheck, HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
+import { Activity, Timer, ClipboardCheck, HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
@@ -328,6 +328,28 @@ export function LoadCard({ state, error, items, todayKey, onRetry, collapsed, on
               <span className="today__row-detail">{item.last} frente a {item.avg} de media · ratio {fmtRatio(item.ratio)}</span>
             </div>
             <span className="today__item-date">{relativeDay(item.weekKey, todayKey)}</span>
+          </li>
+        )} />
+      </BlockState>
+    </Card>
+  );
+}
+
+/* Tests pendientes ───────────────────────────────────────── */
+export function TestsCard({ state, error, items, onRetry, collapsed, onToggle }) {
+  return (
+    <Card id="today-tests" icon={Timer} title="Tests pendientes" count={state === 'ready' ? items.length : undefined}
+      help="Tests con frecuencia (Ajustes → Catálogos → Tests) que un deportista no ha repetido a tiempo o nunca ha hecho."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'No hay tests pendientes.' : null}>
+        <LimitedList items={items} render={item => (
+          <li key={item.clientId} className="today__row">
+            <div className="today__row-main">
+              <ClientLink id={item.clientId} name={item.clientName} tab="valoraciones" />
+              <span className="today__row-detail">
+                {item.tests.map(t => `${t.def.name}${t.lastDate ? ` (hace ${Math.round((t.daysLate + (Number(t.def.frequencyWeeks) * 7)) / 7)} sem.)` : ' (nunca)'}`).join(' · ')}
+              </span>
+            </div>
           </li>
         )} />
       </BlockState>

@@ -70,7 +70,7 @@ function ClientDetail({
   const [savingCoach, setSavingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
   // ?pestana=marcas abre la ficha directamente en Marcas (enlace de la vista previa de ciclos).
-  const [activeTab, setActiveTab] = useState(() => ({ marcas: 'marks', seguimiento: 'tracking', cargas: 'loads' }[new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana')] || 'info'));
+  const [activeTab, setActiveTab] = useState(() => ({ marcas: 'marks', seguimiento: 'tracking', cargas: 'loads', valoraciones: 'assessments' }[new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana')] || 'info'));
   const [notes, setNotes] = useState([]);
   const [newNoteText, setNewNoteText] = useState('');
   const [editingNoteId, setEditingNoteId] = useState(null);

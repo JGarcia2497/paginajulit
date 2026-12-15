@@ -7,9 +7,10 @@ import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutR
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import SessionCalendar from '../calendar/SessionCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard, LoadCard } from './TodayCards';
+import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard, LoadCard, TestsCard } from './TodayCards';
 import { lowWellness } from '../../utils/wellness';
 import { loadRatio, LOAD_ALERT } from '../../utils/trainingLoad';
+import { pendingTestsFor, testFrequency } from '../../utils/periodicTests';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
 import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, formatShortDay } from './todayUtils';
@@ -117,6 +118,28 @@ export default function TodayDashboard() {
     }
   }, [loadClients, todayKey]);
   useEffect(() => { loadLoad(); }, [loadLoad]);
+
+  // ── Tests periódicos pendientes ──
+  const [testsPending, setTestsPending] = useState({ state: 'loading', error: '', items: [] });
+  const loadTests = useCallback(async () => {
+    try {
+      const [cls, defs] = await Promise.all([clientsPromise.current || loadClients(), storage.getTestDefinitions()]);
+      const periodic = defs.filter(d => testFrequency(d));
+      if (periodic.length === 0) { setTestsPending({ state: 'ready', error: '', items: [] }); return; }
+      const lists = await Promise.all(cls.map(c => storage.getTestResults(c.id).catch(err => { console.error('Tests', err); return []; })));
+      const items = [];
+      cls.forEach((cl, i) => {
+        const tests = pendingTestsFor(periodic, lists[i], todayKey);
+        if (tests.length) items.push({ clientId: cl.id, clientName: clientFullName(cl), tests });
+      });
+      items.sort((a, b) => a.clientName.localeCompare(b.clientName, 'es'));
+      setTestsPending({ state: 'ready', error: '', items });
+    } catch (err) {
+      console.error(err);
+      setTestsPending({ state: 'error', error: err.message || '', items: [] });
+    }
+  }, [loadClients, todayKey]);
+  useEffect(() => { loadTests(); }, [loadTests]);
 
   // ── Calendario ──
   const [anchor, setAnchor] = useState(() => new Date());
@@ -382,6 +405,7 @@ export default function TodayDashboard() {
           { id: 'rev', label: 'Por revisar', target: 'today-review', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
           { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
           { id: 'chk', label: 'Check-ins por revisar', target: 'today-checkins', value: checkinReview.state === 'ready' ? checkinItems.length : null },
+          { id: 'tst', label: 'Tests pendientes', target: 'today-tests', value: testsPending.state === 'ready' ? testsPending.items.length : null },
           { id: 'car', label: 'Carga alta', target: 'today-load', value: loadAlert.state === 'ready' ? loadAlert.items.length : null },
           { id: 'bie', label: 'Bienestar bajo', target: 'today-wellness', value: wellness.state === 'ready' ? wellness.items.length : null },
           { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
@@ -416,6 +440,7 @@ export default function TodayDashboard() {
           <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
           <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
           <WellnessCard {...wellness} todayKey={todayKey} onRetry={loadWellness} {...fold('today-wellness')} />
+          <TestsCard {...testsPending} onRetry={loadTests} {...fold('today-tests')} />
           <LoadCard {...loadAlert} todayKey={todayKey} onRetry={loadLoad} {...fold('today-load')} />
           <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
           <NoUpcomingCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}

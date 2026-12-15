@@ -230,3 +230,10 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
     `TeamLoads` (un ejercicio, una fila por deportista de los que deja el filtro de
     grupo/entrenador; columnas ordenables; miniatura de 12 semanas). Cálculo: `teamRow`
     de `loadAnalytics.js`. Una consulta de resultados por cliente.
+  - Tests periódicos (parte 7): `utils/periodicTests.js`. Una definición de test lleva
+    `frequencyWeeks` (Ajustes → Catálogos → Tests → Definiciones, "Repetir cada") y,
+    los de salto, `isJump: true` (botón "Añadir tests de salto": CMJ, SJ, Abalakov, DJ
+    en la categoría "Saltos", en cm). Un resultado de salto admite `extras`
+    (métricas escritas a mano: nombre, valor, unidad). Hoy: tarjeta "Tests pendientes"
+    (nunca hechos o pasados de fecha). La gráfica de evolución, en Valoraciones →
+    Historial, compara con la mejor marca.

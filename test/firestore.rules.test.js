@@ -270,6 +270,41 @@ describe('Firestore Security Rules', () => {
     });
   });
 
+  // ── Tests periódicos y saltos (fase 10) ──
+  describe('Tests periódicos y saltos', () => {
+    const result = (clientId, extra = {}) => ({
+      orgId: 'orgA', clientId, testDefinitionId: 'defCmj', performedAt: '2026-12-10T10:00:00.000Z', numericValue: 38.5, unit: 'cm',
+      extras: [{ label: 'Tiempo de vuelo', value: 560, unit: 'ms' }], ...extra
+    });
+
+    it('El entrenador crea tests con frecuencia y de salto; el deportista solo los lee', async () => {
+      const def = { name: 'CMJ', orgId: 'orgA', isJump: true, frequencyWeeks: 4, unit: 'cm' };
+      await assertSucceeds(getDb('coachA').collection('test_definitions').doc('defCmj').set(def));
+      await assertFails(getDb('clientA').collection('test_definitions').doc('defX').set(def));
+      await assertSucceeds(getDb('clientA').collection('test_definitions').doc('defCmj').get());
+      await assertFails(getDb('clientA').collection('test_definitions').doc('defCmj').update({ frequencyWeeks: 1 }));
+    });
+
+    it('El entrenador guarda un salto con métricas extra y lo corrige', async () => {
+      const ref = getDb('coachA').collection('test_results').doc('jumpA');
+      await assertSucceeds(ref.set(result('clientDocA')));
+      await assertSucceeds(ref.update({ numericValue: 40, extras: [{ label: 'RSI', value: 1.9, unit: '' }] }));
+    });
+
+    it('El deportista lee los suyos pero no corrige los resultados guardados', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('test_results').doc('jumpRead').set(result('clientDocA'));
+      });
+      const db = getDb('clientA');
+      await assertSucceeds(db.collection('test_results').where('orgId', '==', 'orgA').where('clientId', '==', 'clientDocA').get());
+      await assertFails(db.collection('test_results').doc('jumpRead').update({ numericValue: 99 }));
+    });
+
+    it('No se guardan resultados en la ficha de otro deportista', async () => {
+      await assertFails(getDb('clientA').collection('test_results').doc('jumpOther').set(result('clientDocA2')));
+    });
+  });
+
   // ── Carga de entrenamiento (fase 10) ──
   describe('Carga de entrenamiento', () => {
     const result = (clientId, extra = {}) => ({

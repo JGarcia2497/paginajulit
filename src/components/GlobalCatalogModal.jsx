@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment } from 'react';
 import { toast } from '../utils/toast';
 import { storage, KEYS } from '../services/storage';
+import { MAX_FREQUENCY_WEEKS, JUMP_TESTS } from '../utils/periodicTests';
 import './GlobalCatalogModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -57,6 +58,8 @@ export default function GlobalCatalogModal({
   const [newDefinitionType, setNewDefinitionType] = useState('number');
   const [newDefinitionUnit, setNewDefinitionUnit] = useState('');
   const [newDefinitionAllowClientEntry, setNewDefinitionAllowClientEntry] = useState(false);
+  const [newDefinitionFreq, setNewDefinitionFreq] = useState('');
+  const [editingDefinitionFreq, setEditingDefinitionFreq] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   // Estados para edición inline
@@ -101,6 +104,7 @@ export default function GlobalCatalogModal({
         setNewDefinitionType('number');
         setNewDefinitionUnit('');
         setNewDefinitionAllowClientEntry(false);
+        setNewDefinitionFreq('');
       }
     }
     loadCatalogItems();
@@ -111,6 +115,42 @@ export default function GlobalCatalogModal({
     data.sort((a, b) => a.name.localeCompare(b.name));
     setItems(data);
     if (onRefresh) onRefresh();
+  }
+
+  // Cada cuántas semanas se repite un test (vacío = no es periódico).
+  function parseFrequency(raw) {
+    const t = String(raw).trim();
+    if (!t) return { ok: true, value: null };
+    const n = Number(t);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_FREQUENCY_WEEKS) return { ok: false };
+    return { ok: true, value: n };
+  }
+
+  // Añade al catálogo los tests de salto (CMJ, SJ, Abalakov, DJ) en una
+  // categoría "Saltos", sin repetir los que ya existan.
+  async function handleAddJumpTests() {
+    setErrorMsg('');
+    try {
+      const cats = await storage.getEntities(KEYS.TEST_CATEGORIES);
+      let cat = cats.find(c => c.name.trim().toLowerCase() === 'saltos');
+      if (!cat) cat = await storage.saveEntity(KEYS.TEST_CATEGORIES, { name: 'Saltos' });
+      const defs = await storage.getEntities(KEYS.TEST_DEFINITIONS);
+      let added = 0;
+      for (const t of JUMP_TESTS) {
+        if (defs.some(d => d.name.trim().toLowerCase() === t.name.toLowerCase())) continue;
+        await storage.saveEntity(KEYS.TEST_DEFINITIONS, {
+          name: t.name, categoryId: String(cat.id), type: 'number', valueType: 'number', unit: 'cm', defaultUnit: 'cm',
+          comparisonDirection: 'higher', protocol: t.protocol, isJump: true, allowClientEntry: false, frequencyWeeks: null
+        });
+        added += 1;
+      }
+      toast.success(added ? `${added} ${added === 1 ? 'test de salto añadido' : 'tests de salto añadidos'}` : 'Los tests de salto ya están en el catálogo');
+      const testCats = await storage.getEntities(KEYS.TEST_CATEGORIES);
+      setTestCategories(testCats);
+      await refreshList();
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
   }
 
   // --- Operaciones CRUD ---
@@ -139,6 +179,9 @@ export default function GlobalCatalogModal({
       payload.type = newDefinitionType;
       payload.unit = newDefinitionUnit.trim() || null;
       payload.allowClientEntry = !!newDefinitionAllowClientEntry;
+      const f = parseFrequency(newDefinitionFreq);
+      if (!f.ok) { setErrorMsg(`Repetir cada: escribe un número de semanas entre 1 y ${MAX_FREQUENCY_WEEKS}, o déjalo vacío.`); return; }
+      payload.frequencyWeeks = f.value;
     }
 
     try {
@@ -174,6 +217,9 @@ export default function GlobalCatalogModal({
       payload.type = editingDefinitionType;
       payload.unit = editingDefinitionUnit.trim() || null;
       payload.allowClientEntry = !!editingDefinitionAllowClientEntry;
+      const f = parseFrequency(editingDefinitionFreq);
+      if (!f.ok) { setErrorMsg(`Repetir cada: escribe un número de semanas entre 1 y ${MAX_FREQUENCY_WEEKS}, o déjalo vacío.`); return; }
+      payload.frequencyWeeks = f.value;
     }
 
     try {
@@ -288,7 +334,7 @@ export default function GlobalCatalogModal({
                     subDetail = item.description;
                                     } else if (activeKey === KEYS.TEST_DEFINITIONS) {
                     const catName = testCategories.find(c => c.id === item.categoryId)?.name || 'Sin categoría';
-                    subDetail = `Categoría: ${catName} | Tipo: ${item.type} ${item.unit ? `(${item.unit})` : ''} | ${item.allowClientEntry ? '🔓 Auto-registro' : '🔒 Coach only'}`;
+                    subDetail = `Categoría: ${catName} | Tipo: ${item.type} ${item.unit ? `(${item.unit})` : ''} | ${item.allowClientEntry ? '🔓 Auto-registro' : '🔒 Coach only'}${item.frequencyWeeks ? ` | Cada ${item.frequencyWeeks} sem.` : ''}`;
                   }
 
                   return (
@@ -344,7 +390,7 @@ export default function GlobalCatalogModal({
                           )}
 
                           {activeKey === KEYS.TEST_DEFINITIONS && (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', marginTop: '8px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', marginTop: '8px' }}>
                               <div className="el__field" style={{ margin: 0 }}>
                                 <label className="el__label" style={{ fontSize: '0.7rem' }}>Categoría de test</label>
                                 <select
@@ -391,6 +437,11 @@ export default function GlobalCatalogModal({
                                   Auto-registro
                                 </label>
                               </div>
+                              <div className="el__field" style={{ margin: 0 }}>
+                                <label className="el__label" style={{ fontSize: '0.7rem' }} htmlFor="gc-edit-freq">Repetir cada (semanas)</label>
+                                <input id="gc-edit-freq" type="number" min="1" max={MAX_FREQUENCY_WEEKS} inputMode="numeric" className="el__input" style={{ height: '36px' }}
+                                  placeholder="no se repite" value={editingDefinitionFreq} onChange={e => setEditingDefinitionFreq(e.target.value)} />
+                              </div>
                             </div>
                           )}
                         </div>
@@ -419,6 +470,7 @@ export default function GlobalCatalogModal({
                                   setEditingDefinitionType(item.type);
                                   setEditingDefinitionUnit(item.unit || '');
                                   setEditingDefinitionAllowClientEntry(!!item.allowClientEntry);
+                                  setEditingDefinitionFreq(item.frequencyWeeks ? String(item.frequencyWeeks) : '');
                                 }
                               }}
                             >
@@ -485,7 +537,7 @@ export default function GlobalCatalogModal({
               )}
 
               {activeKey === KEYS.TEST_DEFINITIONS && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '10px', marginTop: '10px', width: '100%' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '10px', width: '100%' }}>
                   <div className="el__field" style={{ margin: 0 }}>
                     <label className="el__label">Categoría del test *</label>
                     <select
@@ -531,7 +583,18 @@ export default function GlobalCatalogModal({
                       Auto-registro
                     </label>
                   </div>
+                  <div className="el__field" style={{ margin: 0 }}>
+                    <label className="el__label" htmlFor="gc-new-freq">Repetir cada (semanas)</label>
+                    <input id="gc-new-freq" type="number" min="1" max={MAX_FREQUENCY_WEEKS} inputMode="numeric" className="el__input"
+                      placeholder="no se repite" value={newDefinitionFreq} onChange={e => setNewDefinitionFreq(e.target.value)} />
+                  </div>
                 </div>
+              )}
+
+              {activeKey === KEYS.TEST_DEFINITIONS && (
+                <button type="button" className="el__btn el__btn--ghost" style={{ alignSelf: 'flex-start' }} onClick={handleAddJumpTests}>
+                  Añadir tests de salto (CMJ, SJ, Abalakov, DJ)
+                </button>
               )}
 
               <button type="submit" className="el__btn el__btn--primary" style={{ alignSelf: 'flex-end' }}>

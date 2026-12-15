@@ -226,3 +226,10 @@
   font-weight: 700;
   color: var(--accent);
 }
+
+/* Tests de salto: métricas extra y gráfica de evolución */
+.as__extras { border: 1px solid var(--gray-200); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.as__extra-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 80px 36px; gap: 8px; align-items: center; }
+.as__result-extras { margin: 4px 0 0; font-size: 0.8125rem; color: var(--gray-600); }
+.as__history-chart { margin: 8px 0 12px; }
+@media (max-width: 640px) { .as__extra-row { grid-template-columns: 1fr 1fr; } }

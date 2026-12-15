@@ -7,6 +7,8 @@ import { Tags } from 'lucide-react';
 import { catalogPath } from '../utils/catalogLinks';
 import './AssessmentTab.css';
 import { overlayCloseProps } from '../utils/overlayClose';
+import Chart from './ui/Chart';
+import { isJumpTest, cleanExtras, testSeries, JUMP_EXTRA_HINTS, MAX_EXTRAS } from '../utils/periodicTests';
 
 /* ─── Helpers y Validaciones de Tiempos ──────────────────── */
 
@@ -51,6 +53,7 @@ const DEFAULT_FORM_STATE = {
   unit: '',
   attemptNumber: '1',
   observations: '',
+  extras: [], // métricas extra de un test de salto: [{ label, value, unit }]
   // Subformulario para test nuevo
   newName: '',
   newDescription: '',
@@ -205,6 +208,7 @@ export default function AssessmentTab({ clientId }) {
       unit: res.unit || '',
       attemptNumber: String(res.attemptNumber || 1),
       observations: res.observations || '',
+      extras: (res.extras || []).map(x => ({ label: x.label, value: String(x.value), unit: x.unit || '' })),
       newName: '',
       newDescription: '',
       newProtocol: '',
@@ -318,6 +322,10 @@ export default function AssessmentTab({ clientId }) {
       attemptNumber: form.attemptNumber ? Number(form.attemptNumber) : 1,
       observations: form.observations.trim()
     };
+
+    // Tests de salto: métricas extra escritas a mano (opcionales)
+    const defForExtras = testDefinitions.find(d => String(d.id) === String(defId));
+    if (isJumpTest(defForExtras)) resultData.extras = cleanExtras(form.extras);
 
     if (editingResult) {
       resultData.id = editingResult.id;
@@ -591,6 +599,9 @@ export default function AssessmentTab({ clientId }) {
                         <span>{formatDateTime(res.performedAt)}</span>
                         {res.attemptNumber && <span>Intento #{res.attemptNumber}</span>}
                       </div>
+                      {res.extras?.length > 0 && (
+                        <p className="as__result-extras">{res.extras.map(x => `${x.label}: ${String(x.value).replace('.', ',')}${x.unit ? ` ${x.unit}` : ''}`).join(' · ')}</p>
+                      )}
                       {res.observations && <p className="as__result-obs">"{res.observations}"</p>}
                     </div>
 
@@ -629,6 +640,28 @@ export default function AssessmentTab({ clientId }) {
                   {selectedHistoryDefId === def.id && (
                     <div className="as__history-drawer">
                       <h5 className="as__history-title">Progresión temporal de {def.name}</h5>
+                      {def.valueType === 'number' && (() => {
+                        const serie = testSeries(def, results);
+                        if (serie.points.length === 0) return null;
+                        const unit = serie.points[serie.points.length - 1].unit;
+                        return (
+                          <div className="as__history-chart">
+                            <Chart
+                              height={190}
+                              labels={serie.points.map(p => p.date.split('-').reverse().slice(0, 2).join('/'))}
+                              formatLeft={(v) => String(Math.round(v * 10) / 10).replace('.', ',')}
+                              lines={[
+                                { id: 'v', label: def.name, color: 'var(--accent)', values: serie.points.map(p => p.value), dots: true },
+                                { id: 'b', label: `Mejor marca (${String(serie.best.value).replace('.', ',')} ${unit})`, color: 'var(--green)', dashed: true, values: serie.points.map(() => serie.best.value) }
+                              ]}
+                              formatValue={(sr, v) => `${String(v).replace('.', ',')} ${unit}`}
+                              tooltipTitle={(i) => serie.points[i].date.split('-').reverse().join('/')}
+                              tooltipExtra={(i) => serie.points[i].extras.map(x => `${x.label}: ${String(x.value).replace('.', ',')}${x.unit ? ` ${x.unit}` : ''}`)}
+                              ariaLabel={`Evolución de ${def.name} comparada con la mejor marca`}
+                            />
+                          </div>
+                        );
+                      })()}
                       <div className="as__history-timeline">
                         {testEvolutionData.map(evo => {
                           let hVal = '';
@@ -791,6 +824,31 @@ export default function AssessmentTab({ clientId }) {
                     />
                   </div>
                 </div>
+              )}
+
+              {/* Métricas extra (solo tests de salto) */}
+              {isJumpTest(testDefinitions.find(d => String(d.id) === String(form.testDefinitionId))) && (
+                <fieldset className="as__extras">
+                  <legend className="el__label">Métricas extra (opcional)</legend>
+                  <datalist id="as-extra-hints">{JUMP_EXTRA_HINTS.map(h => <option key={h.label} value={h.label} />)}</datalist>
+                  {form.extras.map((x, i) => (
+                    <div key={i} className="as__extra-row">
+                      <input className="el__input" list="as-extra-hints" placeholder="Nombre (ej. Tiempo de vuelo)" aria-label={`Nombre de la métrica ${i + 1}`}
+                        value={x.label} onChange={e => setForm(f => ({ ...f, extras: f.extras.map((y, j) => j === i ? { ...y, label: e.target.value, unit: y.unit || JUMP_EXTRA_HINTS.find(h => h.label === e.target.value)?.unit || '' } : y) }))} />
+                      <input className="el__input" inputMode="decimal" placeholder="Valor" aria-label={`Valor de la métrica ${i + 1}`}
+                        value={x.value} onChange={e => setForm(f => ({ ...f, extras: f.extras.map((y, j) => j === i ? { ...y, value: e.target.value } : y) }))} />
+                      <input className="el__input" placeholder="Unidad" aria-label={`Unidad de la métrica ${i + 1}`}
+                        value={x.unit} onChange={e => setForm(f => ({ ...f, extras: f.extras.map((y, j) => j === i ? { ...y, unit: e.target.value } : y) }))} />
+                      <button type="button" className="el__card-admin-btn el__card-admin-btn--delete" aria-label={`Quitar la métrica ${i + 1}`}
+                        onClick={() => setForm(f => ({ ...f, extras: f.extras.filter((_, j) => j !== i) }))}>✕</button>
+                    </div>
+                  ))}
+                  {form.extras.length < MAX_EXTRAS && (
+                    <button type="button" className="el__btn el__btn--ghost" onClick={() => setForm(f => ({ ...f, extras: [...f.extras, { label: '', value: '', unit: '' }] }))}>
+                      + Añadir métrica
+                    </button>
+                  )}
+                </fieldset>
               )}
 
               {/* Fecha y hora */}
