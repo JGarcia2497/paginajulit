@@ -7,7 +7,7 @@ import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutR
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import SessionCalendar from '../calendar/SessionCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard } from './TodayCards';
+import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard } from './TodayCards';
 import { lowWellness } from '../../utils/wellness';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
@@ -64,6 +64,8 @@ export default function TodayDashboard() {
 
   // ── Bienestar (check-ins) ──
   const [wellness, setWellness] = useState({ state: 'loading', error: '', items: [] });
+  const [checkinReview, setCheckinReview] = useState({ state: 'loading', error: '', items: [] });
+  const [checkinHandled, setCheckinHandled] = useState(() => new Set());
   const loadWellness = useCallback(async () => {
     try {
       const cls = await (clientsPromise.current || loadClients());
@@ -77,11 +79,21 @@ export default function TodayDashboard() {
       });
       items.sort((a, b) => b.drop - a.drop);
       setWellness({ state: 'ready', error: '', items });
+      // Check-ins de las últimas semanas que el entrenador aún no ha visto.
+      const since = addDaysKey(todayKey, -30);
+      const nameById = new Map(cls.map(c => [String(c.id), clientFullName(c)]));
+      setCheckinReview({
+        state: 'ready', error: '',
+        items: all.filter(c => !c.reviewedAt && c.weekKey >= since)
+          .map(c => ({ checkin: c, clientId: c.clientId, clientName: nameById.get(String(c.clientId)) || 'Deportista', dayKey: c.weekKey }))
+          .sort((a, b) => b.dayKey.localeCompare(a.dayKey)),
+      });
     } catch (err) {
       console.error(err);
       setWellness({ state: 'error', error: err.message || '', items: [] });
+      setCheckinReview({ state: 'error', error: err.message || '', items: [] });
     }
-  }, [loadClients]);
+  }, [loadClients, todayKey]);
   useEffect(() => { loadWellness(); }, [loadWellness]);
 
   // ── Calendario ──
@@ -203,6 +215,17 @@ export default function TodayDashboard() {
       toast.success(`Feedback enviado a ${item.clientName}`);
     } catch (err) {
       toast.error('No se pudo enviar el feedback: ' + err.message);
+    }
+  };
+
+  const checkinItems = checkinReview.items.filter(i => !checkinHandled.has(i.checkin.id));
+  const handleCheckinReview = async (item, text) => {
+    try {
+      await storage.reviewCheckin(item.checkin.id, text, reviewerName);
+      setCheckinHandled(prev => new Set(prev).add(item.checkin.id));
+      toast.success(text ? `Respuesta enviada a ${item.clientName}` : 'Check-in marcado como visto');
+    } catch (err) {
+      toast.error('No se pudo guardar: ' + err.message);
     }
   };
 
@@ -336,6 +359,7 @@ export default function TodayDashboard() {
           { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
           { id: 'rev', label: 'Por revisar', target: 'today-review', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
           { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
+          { id: 'chk', label: 'Check-ins por revisar', target: 'today-checkins', value: checkinReview.state === 'ready' ? checkinItems.length : null },
           { id: 'bie', label: 'Bienestar bajo', target: 'today-wellness', value: wellness.state === 'ready' ? wellness.items.length : null },
           { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
         ]}
@@ -366,6 +390,7 @@ export default function TodayDashboard() {
             items={upcoming?.today || []} onOpen={sessionActions.openMenu} onRetry={loadPlan} {...fold('today-training')} />
           <ReviewCard {...block('review')} items={reviewItems} todayKey={todayKey}
             onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} {...fold('today-review')} />
+          <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
           <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
           <WellnessCard {...wellness} todayKey={todayKey} onRetry={loadWellness} {...fold('today-wellness')} />
           <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />

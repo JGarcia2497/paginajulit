@@ -3,6 +3,7 @@ import { storage } from '../services/storage';
 import Chart from './ui/Chart';
 import { WELLNESS_ITEMS, wellnessSeries, fmtScore, lowWellness } from '../utils/wellness';
 import { addDaysKey, parseKey } from './today/todayUtils';
+import { checkinSummary } from '../utils/checkins';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const dayMonth = (key) => { const d = parseKey(key); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
@@ -55,6 +56,21 @@ export default function ClientTracking({ clientId }) {
           />
         )}
       </section>
+
+      {checkins.length > 0 && (
+        <section className="trk__card" aria-labelledby="trk-checkins">
+          <h3 id="trk-checkins" className="trk__title">Check-ins</h3>
+          <ul className="trk__list">
+            {[...checkins].sort((a, b) => String(b.weekKey).localeCompare(String(a.weekKey))).slice(0, 12).map(c => (
+              <li key={c.id} className="trk__row">
+                <span className="trk__row-date">{dayMonth(c.weekKey)}</span>
+                <span className="trk__row-score">{fmtScore(c.wellnessScore ?? null)}{c.wellnessScore ? ' / 5' : ''}</span>
+                <span className="trk__row-text" title={checkinSummary(c)}>{checkinSummary(c) || '—'}{c.coachReply ? ` · Respuesta: ${c.coachReply}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

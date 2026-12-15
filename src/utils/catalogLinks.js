@@ -6,6 +6,7 @@ export const CATALOG_SECTIONS = {
   tests: 'Tests',
   grupos: 'Grupos y etiquetas',
   festivos: 'Festivos',
+  checkin: 'Check-in',
 };
 
 export function catalogPath(section) {

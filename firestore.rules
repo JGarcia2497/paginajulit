@@ -586,6 +586,29 @@ service cloud.firestore {
       allow delete: if canManageClientData(resource.data);
     }
 
+    // ── Plantilla del check-in (Ajustes › Catálogos › Check-in) ──
+    // Una por organización: el id es el orgId. La leen los usuarios de la
+    // organización (el deportista la necesita para rellenar el check-in) y la
+    // edita el entrenador u owner.
+    function validCheckinTemplate(orgId, data) {
+      return data.keys().hasOnly(['id', 'orgId', 'dayOfWeek', 'questions', 'updatedAt'])
+        && data.id == orgId
+        && data.orgId == orgId
+        && data.dayOfWeek is int
+        && data.dayOfWeek >= 0
+        && data.dayOfWeek <= 6
+        && data.questions is list
+        && data.questions.size() <= 30;
+    }
+
+    match /checkin_templates/{orgId} {
+      allow read: if belongsToOrganization(orgId);
+      allow create, update: if isCoach()
+        && belongsToOrganization(orgId)
+        && validCheckinTemplate(orgId, request.resource.data);
+      allow delete: if isCoach() && belongsToOrganization(orgId);
+    }
+
     match /change_history/{docId} {
       allow read: if canManageClientData(resource.data)
         || isOwnClientData(resource.data);

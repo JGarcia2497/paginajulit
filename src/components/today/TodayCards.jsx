@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
+import { ClipboardCheck, HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
-import { fmtScore } from '../../utils/wellness';
+import { fmtScore, wellnessScore } from '../../utils/wellness';
+import { checkinSummary } from '../../utils/checkins';
 
 /* Tarjetas de la derecha de la pantalla Hoy. Cada una con sus estados de
    carga, vacío y error. */
@@ -216,6 +217,75 @@ export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, 
               </div>
               <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
             </li>
+        )} />
+      </BlockState>
+    </Card>
+  );
+}
+
+/* Check-ins por revisar ──────────────────────────────────── */
+function CheckinItem({ item, todayKey, onReview }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const c = item.checkin;
+  const score = wellnessScore(c.wellness);
+  const summary = checkinSummary(c);
+  const detail = [score !== null ? `Bienestar ${fmtScore(score)}` : '', summary].filter(Boolean).join(' · ');
+  const run = async (reply) => {
+    setBusy(true);
+    try { await onReview(item, reply); } finally { setBusy(false); }
+  };
+  const fieldId = `ci-reply-${c.id}`;
+  return (
+    <li className={`today__row today__row--review ${open ? 'today__row--open' : ''}`}>
+      <div className="today__row-line">
+        <div className="today__row-main">
+          <span className="today__row-top">
+            <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
+            <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
+          </span>
+          <span className="today__row-detail" title={detail}>{detail || 'Check-in enviado'}</span>
+        </div>
+        {!open && (
+          <span className="today__row-actions">
+            <button type="button" className="today__icon-btn" onClick={() => run('')} disabled={busy}
+              aria-label={`Marcar como visto el check-in de ${item.clientName}`} title="Marcar como visto">
+              <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button type="button" className="today__icon-btn today__icon-btn--primary" onClick={() => setOpen(true)} disabled={busy}
+              aria-label={`Responder a ${item.clientName}`} title="Responder" aria-expanded={false}>
+              <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </span>
+        )}
+      </div>
+      {open && (
+        <form className="today__reply" onSubmit={(e) => { e.preventDefault(); if (text.trim()) run(text.trim()); }}>
+          <label className="sr-only" htmlFor={fieldId}>Respuesta para {item.clientName}</label>
+          <textarea id={fieldId} className="el__input el__input--textarea" rows="3" value={text} onChange={e => setText(e.target.value)}
+            placeholder={`Respuesta para ${item.clientName}…`} autoFocus />
+          <div className="today__actions">
+            <button type="button" className="el__btn el__btn--ghost" onClick={() => setOpen(false)} disabled={busy}>Cancelar</button>
+            <button type="submit" className="el__btn el__btn--primary" disabled={busy || !text.trim()}>
+              <Send size={15} strokeWidth={1.75} aria-hidden="true" />
+              {busy ? 'Enviando…' : 'Enviar'}
+            </button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}
+
+export function CheckinReviewCard({ state, error, items, todayKey, onReview, onRetry, collapsed, onToggle }) {
+  return (
+    <Card id="today-checkins" icon={ClipboardCheck} title="Check-ins por revisar" count={state === 'ready' ? items.length : undefined}
+      subtitle="30 días" help="Check-ins semanales enviados en los últimos 30 días que aún no has visto ni respondido."
+      collapsed={collapsed} onToggle={onToggle}>
+      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todos los check-ins revisados.' : null}>
+        <LimitedList items={items} render={item => (
+          <CheckinItem key={item.checkin.id} item={item} todayKey={todayKey} onReview={onReview} />
         )} />
       </BlockState>
     </Card>

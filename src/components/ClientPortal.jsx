@@ -15,7 +15,8 @@ import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import ClientMarks from './ClientMarks';
 import CheckinModal from './CheckinModal';
-import { checkinWeekKey, DEFAULT_CHECKIN_DAY } from '../utils/checkins';
+import { addDaysKey } from './today/todayUtils';
+import { checkinWeekKey, normalizeTemplate } from '../utils/checkins';
 import './Checkin.css';
 import './ClientPortal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -990,6 +991,7 @@ export default function ClientPortal() {
   // Check-in semanal (fase 10)
   const [checkins, setCheckins] = useState([]);
   const [showCheckin, setShowCheckin] = useState(false);
+  const [checkinTemplate, setCheckinTemplate] = useState(() => normalizeTemplate(null));
 
   // Sesión y Ejercicio Activo
   const [activeAssignment, setActiveAssignment] = useState(null);
@@ -1015,7 +1017,8 @@ export default function ClientPortal() {
       dbTestResults,
       prs,
       clientAnamnesis,
-      dbCheckins
+      dbCheckins,
+      dbTemplate
     ] = await Promise.all([
       storage.getClientById(cId),
       storage.getWorkoutAssignments(cId),
@@ -1027,7 +1030,8 @@ export default function ClientPortal() {
         return [];
       }),
       storage.getAnamnesisByClientId(cId),
-      storage.getClientCheckins(cId).catch(err => { console.error('Error cargando check-ins', err); return []; })
+      storage.getClientCheckins(cId).catch(err => { console.error('Error cargando check-ins', err); return []; }),
+      storage.getCheckinTemplate()
     ]);
 
     setClient(currentClient || null);
@@ -1044,6 +1048,7 @@ export default function ClientPortal() {
     setClientPRs(prs);
     setAnamnesis(clientAnamnesis || null);
     setCheckins(dbCheckins);
+    setCheckinTemplate(dbTemplate);
 
     if (dbTestDefs.length > 0) {
       // Filtrar sólo los tests que permiten entrada de cliente
@@ -1162,8 +1167,12 @@ export default function ClientPortal() {
   };
 
   // Check-in pendiente: el de la semana actual (desde el domingo) si no se ha enviado.
-  const checkinKey = checkinWeekKey(toDateKey(new Date()), DEFAULT_CHECKIN_DAY);
+  const checkinKey = checkinWeekKey(toDateKey(new Date()), checkinTemplate.dayOfWeek);
   const checkinPending = !sinFicha && !!client && !checkins.some(c => c.weekKey === checkinKey);
+
+  // Última respuesta del entrenador a un check-in de las dos últimas semanas.
+  const lastReply = [...checkins].filter(c => c.coachReply && c.weekKey >= addDaysKey(checkinKey, -14))
+    .sort((a, b) => String(b.weekKey).localeCompare(String(a.weekKey)))[0] || null;
 
   const handleSubmitCheckin = async (data) => {
     await storage.saveCheckin({ clientId: client.id, weekKey: checkinKey, ...data });
@@ -1235,6 +1244,12 @@ export default function ClientPortal() {
             <span className="ci__banner-sub">Menos de un minuto: cuéntale a tu entrenador cómo has estado.</span>
           </div>
           <button type="button" className="el__btn el__btn--primary" onClick={() => setShowCheckin(true)}>Hacer check-in</button>
+        </div>
+      )}
+
+      {lastReply && (
+        <div className="ci__reply" role="status">
+          <strong>Tu entrenador respondió a tu check-in:</strong> {lastReply.coachReply}
         </div>
       )}
 
@@ -1894,7 +1909,7 @@ export default function ClientPortal() {
       )}
 
       {showCheckin && client && (
-        <CheckinModal onClose={() => setShowCheckin(false)} onSubmit={handleSubmitCheckin} />
+        <CheckinModal template={checkinTemplate} onClose={() => setShowCheckin(false)} onSubmit={handleSubmitCheckin} />
       )}
 
       {/* MODAL SESIÓN LIBRE */}

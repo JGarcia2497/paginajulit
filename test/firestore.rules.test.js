@@ -324,6 +324,44 @@ describe('Firestore Security Rules', () => {
     });
   });
 
+  describe('Plantilla del check-in', () => {
+    const plantilla = (orgId, extra = {}) => ({ id: orgId, orgId, dayOfWeek: 6, questions: [{ id: 'a', type: 'scale', label: 'Sueño' }], updatedAt: '2026-12-01T10:00:00.000Z', ...extra });
+
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('checkin_templates').doc('orgA').set(plantilla('orgA'));
+      });
+    });
+
+    it('La leen los de la organización (deportista incluido), no los de otra', async () => {
+      await assertSucceeds(getDb('clientA').collection('checkin_templates').doc('orgA').get());
+      await assertSucceeds(getDb('coachA').collection('checkin_templates').doc('orgA').get());
+      await assertFails(getDb('clientB').collection('checkin_templates').doc('orgA').get());
+      await assertFails(getDb('pendingUser').collection('checkin_templates').doc('orgA').get());
+      await assertFails(getUnauthDb().collection('checkin_templates').doc('orgA').get());
+    });
+
+    it('La edita el entrenador u owner de su organización', async () => {
+      await assertSucceeds(getDb('coachA').collection('checkin_templates').doc('orgA').set(plantilla('orgA', { dayOfWeek: 5 })));
+      await assertSucceeds(getDb('ownerA').collection('checkin_templates').doc('orgA').set(plantilla('orgA')));
+      await assertFails(getDb('coachB').collection('checkin_templates').doc('orgA').set(plantilla('orgA')));
+    });
+
+    it('El deportista no la toca', async () => {
+      const ref = getDb('clientA').collection('checkin_templates').doc('orgA');
+      await assertFails(ref.set(plantilla('orgA')));
+      await assertFails(ref.delete());
+    });
+
+    it('Valida el día, el id y el tamaño', async () => {
+      const ref = getDb('coachA').collection('checkin_templates').doc('orgA');
+      await assertFails(ref.set(plantilla('orgA', { dayOfWeek: 7 })));
+      await assertFails(ref.set(plantilla('orgA', { id: 'otra' })));
+      await assertFails(ref.set(plantilla('orgA', { extra: 1 })));
+      await assertFails(ref.set(plantilla('orgA', { questions: Array.from({ length: 31 }, (_, i) => ({ id: `q${i}` })) })));
+    });
+  });
+
   // ── Marcas (1RM) del deportista ──
   describe('Marcas (1RM)', () => {
     const marca = (clientId, extra = {}) => ({ id: 'm', createdBy: 'coachA', createdAt: '2026-02-01T10:00:00.000Z', orgId: 'orgA', clientId, exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 120, date: '2026-02-01', source: 'coach', ...extra });

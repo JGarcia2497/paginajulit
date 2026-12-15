@@ -6,6 +6,7 @@ import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
 import { wellnessScore } from '../utils/wellness.js';
+import { normalizeTemplate } from '../utils/checkins.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
   // Catálogos Normalizados V4
@@ -534,6 +535,27 @@ export const storage = {
     if (weight !== null && weight !== undefined && weight !== '') saved.weight = Number(weight);
     await firestoreService.setDocument('checkins', id, saved, false);
     return saved;
+  },
+
+  // Plantilla del check-in de la organización (Ajustes › Catálogos › Check-in).
+  // Sin plantilla guardada (o sin permiso para leerla) se usa la de por defecto.
+  getCheckinTemplate: async () => {
+    const orgId = sessionService.getOrgId();
+    if (!orgId) return normalizeTemplate(null);
+    try {
+      return normalizeTemplate(await firestoreService.getDocument('checkin_templates', String(orgId)));
+    } catch (err) {
+      console.warn('Plantilla de check-in no disponible, se usa la de por defecto', err);
+      return normalizeTemplate(null);
+    }
+  },
+  saveCheckinTemplate: async (template) => {
+    const orgId = sessionService.getOrgId();
+    const clean = normalizeTemplate(template);
+    const now = new Date().toISOString();
+    const saved = { id: String(orgId), orgId, dayOfWeek: clean.dayOfWeek, questions: clean.questions, updatedAt: now };
+    await firestoreService.setDocument('checkin_templates', String(orgId), saved, true);
+    return clean;
   },
 
   // El entrenador marca el check-in como visto y, si quiere, responde.

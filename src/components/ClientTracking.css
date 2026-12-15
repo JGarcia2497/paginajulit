@@ -5,3 +5,8 @@
 .trk__meta { font-size: 0.8125rem; color: var(--gray-500); font-variant-numeric: tabular-nums; }
 .trk__flag { color: var(--orange-text); }
 .trk__state { margin: 0; font-size: 0.8125rem; color: var(--gray-500); }
+.trk__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.trk__row { display: grid; grid-template-columns: 64px 64px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--gray-100); font-size: 0.875rem; color: var(--gray-800); }
+.trk__row:first-child { border-top: 0; }
+.trk__row-date, .trk__row-score { font-variant-numeric: tabular-nums; color: var(--gray-600); }
+.trk__row-text { font-size: 0.8125rem; color: var(--gray-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

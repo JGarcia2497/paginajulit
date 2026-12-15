@@ -20,3 +20,11 @@
   .ci__banner { flex-direction: column; align-items: stretch; }
   .ci__banner .el__btn { width: 100%; min-height: 44px; }
 }
+.ci__opt { font-weight: 400; color: var(--gray-500); font-size: 0.8125rem; }
+.ci__choice { flex: 1 0 auto; padding: 0 14px; }
+.ci__input { width: 100%; min-height: 44px; }
+.ci__number { display: flex; align-items: center; gap: 8px; }
+.ci__number .ci__input { max-width: 160px; }
+.ci__unit { font-size: 0.875rem; color: var(--gray-600); }
+.ci__reply { margin-top: 0; padding: 10px 16px; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); font-size: 0.875rem; color: var(--gray-700); }
+.ci__reply strong { color: var(--gray-900); font-weight: 600; }

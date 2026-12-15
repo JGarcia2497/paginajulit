@@ -3,6 +3,7 @@ import { KEYS } from '../../services/storage';
 import GlobalCatalogModal from '../GlobalCatalogModal';
 import ExerciseCategoryManager from '../ExerciseCategoryManager';
 import HolidayCatalog from './HolidayCatalog';
+import CheckinTemplateEditor from './CheckinTemplateEditor';
 import { CATALOG_SECTIONS } from '../../utils/catalogLinks';
 
 // Qué catálogos se gestionan en cada apartado. Las "etiquetas" de los
@@ -12,12 +13,14 @@ const SECTION_KEYS = {
   tests: [KEYS.TEST_CATEGORIES, KEYS.TEST_DEFINITIONS],
   grupos: [KEYS.GROUPS, KEYS.SUBGROUPS],
   festivos: [],
+  checkin: [],
 };
 
 const SECTION_HELP = {
   ejercicios: 'Categorías y subcategorías para ordenar y filtrar la librería de ejercicios.',
   tests: 'Categorías de tests y los tests que se registran en la valoración de cada deportista.',
   grupos: 'Grupos y subgrupos de deportistas. También sirven de etiquetas para los entrenamientos y programas.',
+  checkin: 'Las preguntas del check-in semanal que ve el deportista en su portal. Las escalas de bienestar forman la primera pantalla.',
 };
 
 export default function CatalogSettings() {
@@ -45,6 +48,8 @@ export default function CatalogSettings() {
 
       {section === 'festivos' ? (
         <HolidayCatalog />
+      ) : section === 'checkin' ? (
+        <CheckinTemplateEditor />
       ) : section === 'ejercicios' ? (
         // La misma ventana de Categorías que se abre desde Ejercicios.
         <ExerciseCategoryManager inline />
