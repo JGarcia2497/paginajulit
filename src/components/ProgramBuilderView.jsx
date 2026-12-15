@@ -109,6 +109,8 @@ export default function ProgramBuilderView({
 }) {
   const [workouts, setWorkouts] = useState([]);
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('recent');
 
   // Formulario del Programa
   const [name, setName] = useState('');
@@ -469,8 +471,14 @@ export default function ProgramBuilderView({
       const query = stripAccents(search);
       result = result.filter(w => stripAccents(w.name).includes(query));
     }
-    return result;
-  }, [workouts, search]);
+    if (kindFilter !== 'all') {
+      result = result.filter(w => sessionKind(w.blocks, w.kindOverride) === kindFilter);
+    }
+    const when = (w) => String(w.createdAt || w.updatedAt || '');
+    return [...result].sort((a, b) => sortBy === 'az'
+      ? String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' })
+      : when(b).localeCompare(when(a)));
+  }, [workouts, search, kindFilter, sortBy]);
 
   const activeWeek = weeks[activeWeekIdx];
   const totalSesiones = weeks.reduce((n, w) => n + w.days.filter(d => !d.restDay && d.workoutId).length, 0);
@@ -687,15 +695,40 @@ export default function ProgramBuilderView({
 
         {/* ══ COLUMNA DERECHA: BIBLIOTECA DE ENTRENAMIENTOS ═════════ */}
         <div className="wb__col wb__col--right">
-          <h2 className="wb__section-title">Entrenamientos</h2>
+          <h2 className="wb__section-title">Sesiones</h2>
 
-          <input
-            type="text"
-            className="wb__field-input"
-            placeholder="Buscar entrenamiento..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
+          <div className="pb__lib-tools">
+            <input
+              type="text"
+              className="wb__field-input"
+              placeholder="Buscar sesión..."
+              aria-label="Buscar sesión"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+            <SegmentedControl
+              ariaLabel="Tipo de sesión"
+              size="sm"
+              value={kindFilter}
+              onChange={setKindFilter}
+              options={[
+                { value: 'all', label: 'Todas' },
+                { value: 'strength', label: 'Fuerza' },
+                { value: 'mixed', label: 'Mixto' },
+                { value: 'cardio', label: 'Cardio' }
+              ]}
+            />
+            <SegmentedControl
+              ariaLabel="Orden de las sesiones"
+              size="sm"
+              value={sortBy}
+              onChange={setSortBy}
+              options={[
+                { value: 'recent', label: 'Añadidas recientemente' },
+                { value: 'az', label: 'A-Z' }
+              ]}
+            />
+          </div>
 
           <div className="wb__library-list">
             {filteredWorkouts.length === 0 && (

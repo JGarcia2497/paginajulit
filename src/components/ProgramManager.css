@@ -52,3 +52,9 @@
 .pb__overlay-text strong { font-size: 14px; font-weight: 600; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb__overlay-text span { font-size: 13px; color: var(--gray-500); }
 .pb__day.bld__ex--ghost .pb__grip { visibility: hidden; }
+
+/* El editor de programas: la columna izquierda se desplaza y nada se encoge,
+   así se ven siempre los 7 días de la semana. */
+.wb__col--left { display: flex; flex-direction: column; gap: 0.75rem; }
+.wb__col--left > * { flex-shrink: 0; }
+.pb__lib-tools { display: flex; flex-direction: column; gap: 8px; }

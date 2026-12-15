@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { overlayCloseProps } from '../../utils/overlayClose';
 import { normalizeCycle, occurrences, occurrenceText, sessionLetter, cellText, cellKey } from '../../utils/cycles';
+import { ExerciseThumb } from './ExercisePanel';
 import '../assign/WorkoutAssignmentModal.css';
 import './CycleBlockPanel.css';
 
@@ -9,7 +10,7 @@ import './CycleBlockPanel.css';
    su ojo): nombre, semanas y sesiones, los ejercicios con su carga en la
    aparición elegida y una tira de semanas con la actual marcada. Desde aquí
    se cambia la aparición de ejemplo (`occurrence` = índice, 0 = S1-A). */
-export default function CycleBlockPanel({ cycle: rawCycle, occurrence, exerciseNameById, onChange, onClose }) {
+export default function CycleBlockPanel({ cycle: rawCycle, occurrence, exerciseNameById, exerciseById, onChange, onClose }) {
   const cycle = useMemo(() => normalizeCycle(rawCycle), [rawCycle]);
   const occs = useMemo(() => occurrences(cycle), [cycle]);
   const current = occs[Math.min(Math.max(0, occurrence), occs.length - 1)] || occs[0];
@@ -74,7 +75,10 @@ export default function CycleBlockPanel({ cycle: rawCycle, occurrence, exerciseN
                 const text = cellText(row, row.cells[cellKey(current.week, current.session)]);
                 return (
                   <li key={row.id} className="cbp__row">
-                    <span className="cbp__name">{exerciseNameById.get(String(row.exerciseId)) || 'Ejercicio'}</span>
+                    <span className="cbp__ex">
+                      <ExerciseThumb image={exerciseById?.get(String(row.exerciseId))?.image} videoUrl={exerciseById?.get(String(row.exerciseId))?.videoUrl} className="cbp__thumb" />
+                      <span className="cbp__name">{exerciseNameById.get(String(row.exerciseId)) || 'Ejercicio'}</span>
+                    </span>
                     <span className="cbp__dose">{text || '—'}</span>
                   </li>
                 );

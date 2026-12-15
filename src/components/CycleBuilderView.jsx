@@ -18,7 +18,7 @@ import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
 import { useStoredState } from '../hooks/useStoredState';
 import { loadGroupCatalog } from '../utils/clientGroups';
 import { sortByName } from '../utils/exerciseCatalog';
-import { normalizeCycle, addRule, removeRule, moveRule, pruneCells, sameContent, rowsMissingMark, totalOccurrences, MAX_WEEKS, MAX_PER_WEEK, MAX_ROWS } from '../utils/cycles';
+import { normalizeCycle, recomputeCycle, addRule, removeRule, moveRule, pruneCells, sameContent, rowsMissingMark, totalOccurrences, MAX_WEEKS, MAX_PER_WEEK, MAX_ROWS } from '../utils/cycles';
 import './builder/Builder.css';
 import './cycles/CycleBuilder.css';
 
@@ -108,7 +108,8 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
   const update = (patch) => setCycle(c => ({ ...c, ...patch }));
   const setStructure = (field, raw, max) => {
     const n = Math.min(max, Math.max(1, Math.round(Number(raw)) || 1));
-    setCycle(c => pruneCells({ ...c, [field]: n }));
+    // Al añadir semanas o sesiones, las casillas nuevas siguen las reglas del ejercicio.
+    setCycle(c => recomputeCycle(pruneCells({ ...c, [field]: n })));
   };
 
   const addExercise = (ex) => {

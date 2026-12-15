@@ -1432,6 +1432,7 @@ export default function WorkoutBuilderView({
           cycle={cyclePanelCycle}
           occurrence={Number(cyclePanelBlock.exampleOccurrence) || 0}
           exerciseNameById={new Map(exercises.map(e => [String(e.id), e.name]))}
+          exerciseById={new Map(exercises.map(e => [String(e.id), e]))}
           onChange={(index) => handleExampleOccurrence(cyclePanelBlock.id, index)}
           onClose={() => setCyclePanelBlockId(null)}
         />

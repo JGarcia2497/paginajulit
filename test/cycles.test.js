@@ -146,3 +146,11 @@ describe('Marcas', () => {
     expect(marks).toMatchObject([{ exerciseId: 'e2', value: 85, date: '2026-10-05', source: 'test' }]);
   });
 });
+
+describe('semanas nuevas', () => {
+  it('al añadir semanas las casillas nuevas siguen las reglas', () => {
+    const c = addRule(base(), { type: 'sets', step: 1, scope: 'all' }, 'r2').cycle;
+    const mas = recomputeCycle(pruneCells({ ...c, weeks: 6 }));
+    expect(mas.rows[1].cells['6-0'].sets).toBe(8);
+  });
+});
