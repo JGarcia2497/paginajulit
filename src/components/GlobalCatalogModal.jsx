@@ -59,6 +59,9 @@ export default function GlobalCatalogModal({
   const [newDefinitionUnit, setNewDefinitionUnit] = useState('');
   const [newDefinitionAllowClientEntry, setNewDefinitionAllowClientEntry] = useState(false);
   const [newDefinitionFreq, setNewDefinitionFreq] = useState('');
+  // Qué se considera mejorar en el test (para el color del cambio en la ficha)
+  const [newDefinitionDirection, setNewDefinitionDirection] = useState('higher');
+  const [editingDefinitionDirection, setEditingDefinitionDirection] = useState('higher');
   const [editingDefinitionFreq, setEditingDefinitionFreq] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -105,6 +108,7 @@ export default function GlobalCatalogModal({
         setNewDefinitionUnit('');
         setNewDefinitionAllowClientEntry(false);
         setNewDefinitionFreq('');
+        setNewDefinitionDirection('higher');
       }
     }
     loadCatalogItems();
@@ -182,6 +186,7 @@ export default function GlobalCatalogModal({
       const f = parseFrequency(newDefinitionFreq);
       if (!f.ok) { setErrorMsg(`Repetir cada: escribe un número de semanas entre 1 y ${MAX_FREQUENCY_WEEKS}, o déjalo vacío.`); return; }
       payload.frequencyWeeks = f.value;
+      payload.comparisonDirection = newDefinitionDirection;
     }
 
     try {
@@ -220,6 +225,7 @@ export default function GlobalCatalogModal({
       const f = parseFrequency(editingDefinitionFreq);
       if (!f.ok) { setErrorMsg(`Repetir cada: escribe un número de semanas entre 1 y ${MAX_FREQUENCY_WEEKS}, o déjalo vacío.`); return; }
       payload.frequencyWeeks = f.value;
+      payload.comparisonDirection = editingDefinitionDirection;
     }
 
     try {
@@ -442,6 +448,14 @@ export default function GlobalCatalogModal({
                                 <input id="gc-edit-freq" type="number" min="1" max={MAX_FREQUENCY_WEEKS} inputMode="numeric" className="el__input" style={{ height: '36px' }}
                                   placeholder="no se repite" value={editingDefinitionFreq} onChange={e => setEditingDefinitionFreq(e.target.value)} />
                               </div>
+                        <div className="el__field" style={{ margin: 0 }}>
+                          <label className="el__label" htmlFor="gc-edit-dir">Mejor si…</label>
+                          <select id="gc-edit-dir" className="el__input el__input--select" value={editingDefinitionDirection} onChange={e => setEditingDefinitionDirection(e.target.value)}>
+                            <option value="higher">Sube (más es mejor)</option>
+                            <option value="lower">Baja (menos es mejor)</option>
+                            <option value="neutral">Sin preferencia</option>
+                          </select>
+                        </div>
                             </div>
                           )}
                         </div>
@@ -471,6 +485,7 @@ export default function GlobalCatalogModal({
                                   setEditingDefinitionUnit(item.unit || '');
                                   setEditingDefinitionAllowClientEntry(!!item.allowClientEntry);
                                   setEditingDefinitionFreq(item.frequencyWeeks ? String(item.frequencyWeeks) : '');
+                                  setEditingDefinitionDirection(item.comparisonDirection || 'higher');
                                 }
                               }}
                             >
@@ -587,6 +602,14 @@ export default function GlobalCatalogModal({
                     <label className="el__label" htmlFor="gc-new-freq">Repetir cada (semanas)</label>
                     <input id="gc-new-freq" type="number" min="1" max={MAX_FREQUENCY_WEEKS} inputMode="numeric" className="el__input"
                       placeholder="no se repite" value={newDefinitionFreq} onChange={e => setNewDefinitionFreq(e.target.value)} />
+                  </div>
+                  <div className="el__field" style={{ margin: 0 }}>
+                    <label className="el__label" htmlFor="gc-new-dir">Mejor si…</label>
+                    <select id="gc-new-dir" className="el__input el__input--select" value={newDefinitionDirection} onChange={e => setNewDefinitionDirection(e.target.value)}>
+                      <option value="higher">Sube (más es mejor)</option>
+                      <option value="lower">Baja (menos es mejor)</option>
+                      <option value="neutral">Sin preferencia</option>
+                    </select>
                   </div>
                 </div>
               )}

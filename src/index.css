@@ -23,6 +23,7 @@
 
   --accent:      #4F46E5; /* Indigo 600 */
   --accent-soft: #EEF2FF;
+  --accent-light: #C7D2FE; /* barras de gráficas que no son la actual */
   --accent-dark: #4338CA;
 
   --green:       #10B981;

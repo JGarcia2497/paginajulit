@@ -48,4 +48,52 @@
 .cs__session-aux { font-size: 13px; color: var(--gray-500); }
 
 .cs__skeleton { display: flex; flex-direction: column; gap: 12px; }
-.cs__skeleton span { height: 72px; border-radius: var(--radius-md); background: var(--gray-100); }
+.cs__skeleton span { height: 160px; border-radius: var(--radius-md); background: var(--gray-100); }
+.cs__skeleton .cs__sk-strip { height: 72px; }
+
+/* Tira de cifras: todas del mismo tamaño, con barrita de color a la izquierda */
+.cs__figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.cs__fig {
+  position: relative;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 10px 14px 10px 18px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.cs__fig .cs__bar { top: 10px; bottom: 10px; left: 6px; }
+.cs__fig-label { font-size: 12px; color: var(--gray-500); }
+.cs__fig-value { font-size: 20px; font-weight: 600; color: var(--gray-900); line-height: 1.25; }
+.cs__fig-aux { font-size: 13px; color: var(--gray-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Dos columnas con tarjetas del mismo alto */
+.cs__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: stretch; }
+.cs__cols > .cs__card { height: 100%; }
+.cs__muted { font-size: 13px; color: var(--gray-500); }
+.cs__note { margin: 8px 0 0; font-size: 12px; color: var(--gray-500); }
+.cs__ex-select { width: 200px; max-width: 60%; }
+
+.cs__table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cs__table th, .cs__table td { padding: 0 8px; height: 40px; text-align: right; border-bottom: 1px solid var(--gray-100); white-space: nowrap; }
+.cs__table thead th { height: 30px; font-size: 12px; font-weight: 600; color: var(--gray-500); }
+.cs__table tbody th { text-align: left; font-weight: 500; color: var(--gray-900); white-space: normal; padding-left: 0; }
+.cs__table th:first-child { text-align: left; padding-left: 0; }
+.cs__table tr:last-child th, .cs__table tr:last-child td { border-bottom: 0; }
+.cs__up { color: var(--green-text); font-weight: 600; }
+.cs__down { color: var(--red); font-weight: 600; }
+
+.cs__program { margin-top: 14px; }
+.cs__program-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.cs__program-name { font-size: 14px; font-weight: 500; color: var(--gray-900); }
+.cs__progress { height: 6px; border-radius: 3px; background: var(--gray-100); overflow: hidden; }
+.cs__progress span { display: block; height: 100%; background: var(--accent); }
+
+@media (max-width: 600px) {
+  .cs__session { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 8px; }
+  .cs__ex-select { width: 150px; }
+}

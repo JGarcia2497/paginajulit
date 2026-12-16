@@ -105,6 +105,16 @@ seguridad va en `firestore.rules`:
   `programas` · `chat` (vacío por ahora). Los enlaces antiguos `?pestana=` aún
   se entienden. La pestaña "Notas Privadas" se quitó de la interfaz, pero la
   colección `private_notes` no se ha tocado ni se ha borrado ningún dato.
+- Resumen de la ficha (9c · parte 4): `ClientSummary` pide en paralelo eventos
+  del calendario, resultados, marcas, tests y programas; todas las cifras salen
+  de `utils/clientSummary.js` (con tests). Cada bloque se oculta si no hay
+  datos. Gráficas reutilizables, en SVG propio y sin librerías, en
+  `components/charts/` (`BarChart`, `LineChart`, `ActivityStrip`; el valor se ve
+  al pasar el ratón, enfocar o tocar). Las barras que no son la actual usan
+  `--accent-light`. Las definiciones de test llevan `comparisonDirection`
+  (higher | lower | neutral, "Mejor si…" en Ajustes → Catálogos → Tests): el
+  cambio en "Últimos tests" sale verde si mejora y rojo si empeora; sin campo
+  cuenta como "higher".
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`
