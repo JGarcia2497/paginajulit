@@ -9,6 +9,7 @@ import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import ClientPrograms from './ClientPrograms';
 import ClientSummary from './ClientSummary';
+import AssessmentForm from './assessment/AssessmentForm';
 import ValoracionTab from './assessment/ValoracionTab';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
@@ -107,7 +108,9 @@ function ClientDetail({
   }, { replace: true });
   const [trackSub, setTrackSub] = useState(tabParams.get('pestana') === 'cargas' ? 'cargas' : 'resumen');
   const [historySub, setHistorySub] = useState('lista');
-  const [assessmentReload] = useState(0);
+  // Formulario de valoración abierto ({ section }) y recarga de la pestaña al cerrarlo
+  const [assessmentForm, setAssessmentForm] = useState(null);
+  const [assessmentReload, setAssessmentReload] = useState(0);
   // Workouts data
   const [workouts, setWorkouts] = useState([]);
   const [results, setResults] = useState([]);
@@ -239,6 +242,20 @@ function ClientDetail({
   const coachLabel = client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId)
     ? (userProfile?.fullName || userProfile?.email || 'Tú')
     : 'Sin asignar';
+
+  // Formulario de valoración a pantalla completa: sustituye a la cabecera y las pestañas.
+  if (assessmentForm) {
+    return (
+      <div className="cm__detail">
+        <AssessmentForm
+          client={client}
+          options={assessmentForm}
+          onClose={() => { setAssessmentForm(null); setAssessmentReload(n => n + 1); }}
+          onSaved={(saved, patched) => { if (patched) setClient(patched); setAssessmentForm(null); setAssessmentReload(n => n + 1); }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="cm__detail">
@@ -379,7 +396,7 @@ function ClientDetail({
         )}
 
         {activeTab === 'valoracion' && (
-          <ValoracionTab client={client} reloadKey={assessmentReload} />
+          <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} reloadKey={assessmentReload} />
         )}
 
         {activeTab === 'seguimiento' && (

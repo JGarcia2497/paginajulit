@@ -8,6 +8,7 @@ import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycl
 import { wellnessScore } from '../utils/wellness.js';
 import { resolveTrackLoads } from '../utils/loadTracking';
 import { normalizeTemplate } from '../utils/checkins.js';
+import { cleanForSave } from '../utils/assessments.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
   // Catálogos Normalizados V4
@@ -510,6 +511,26 @@ export const storage = {
   getAssessments: async (clientId) => {
     if (!clientId) return [];
     return firestoreService.getDocumentsByQuery(`clients/${clientId}/assessments`, []);
+  },
+  // Guarda una valoración (borrador o guardada). Solo los campos que admiten las reglas.
+  saveAssessment: async (clientId, assessment) => {
+    const orgId = sessionService.getOrgId();
+    const now = new Date().toISOString();
+    const saved = cleanForSave({
+      id: assessment.id,
+      orgId,
+      clientId: String(clientId),
+      status: assessment.status === 'saved' ? 'saved' : 'draft',
+      date: assessment.date || null,
+      savedAt: assessment.savedAt || null,
+      createdBy: assessment.createdBy || sessionService.getUserId() || '',
+      createdAt: assessment.createdAt || now,
+      updatedAt: now,
+      sections: assessment.sections || {},
+      quant: assessment.quant || [],
+    });
+    await firestoreService.setDocument(`clients/${clientId}/assessments`, saved.id, saved);
+    return saved;
   },
   // Objetivos y limitantes del deportista (fase 9c). Los valores que faltan se
   // guardan como null: Firestore no admite undefined.

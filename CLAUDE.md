@@ -137,6 +137,13 @@ seguridad va en `firestore.rules`:
   (campos y tarjetas vacíos no salen; saltos de línea respetados), tabla de
   Valoración cuantitativa desde `test_results`, tarjeta PDF arriba a la derecha
   con "Anteriores", y debajo las Valoraciones antiguas (`AssessmentTab`) y Marcas.
+- Formulario de valoración (9d · parte 4): `assessment/AssessmentForm.jsx`, a pantalla
+  completa dentro de la ficha (`assessmentForm` en `ClientDetail` sustituye a cabecera y
+  pestañas). Todo texto libre; borrador autoguardado (1,2 s) en `clients/{id}/assessments`
+  vía `storage.saveAssessment`; "Guardar y generar PDF" la marca `saved`, actualiza la
+  ficha con los apartados 1 y 2 (`clientPatch`) y escribe los tests en `test_results`
+  (la fila guarda `resultId` para no duplicar). La primera valoración copia a texto
+  lo que había en anamnesis, `client_goals` y `client_limitations` (sin borrarlos).
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`
