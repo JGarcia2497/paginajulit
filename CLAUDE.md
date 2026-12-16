@@ -132,6 +132,11 @@ seguridad va en `firestore.rules`:
   texto de Objetivos y Limitantes de la última valoración (`ui/ClampText`); sin
   valoraciones usa los objetivos y limitantes de la 9c (`client_goals`,
   `client_limitations`), que siguen en la base de datos pero ya no se editan.
+- Pestaña Valoración (9d · parte 3): `components/assessment/ValoracionTab.jsx` (+ `assessment.css`).
+  Tarjetas bajas en dos columnas con lo guardado en la última valoración
+  (campos y tarjetas vacíos no salen; saltos de línea respetados), tabla de
+  Valoración cuantitativa desde `test_results`, tarjeta PDF arriba a la derecha
+  con "Anteriores", y debajo las Valoraciones antiguas (`AssessmentTab`) y Marcas.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`

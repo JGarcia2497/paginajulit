@@ -7,10 +7,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
-import AssessmentTab from './AssessmentTab';
 import ClientPrograms from './ClientPrograms';
 import ClientSummary from './ClientSummary';
-import ClientMarks from './ClientMarks';
+import ValoracionTab from './assessment/ValoracionTab';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
 import TeamLoads from './TeamLoads';
@@ -108,6 +107,7 @@ function ClientDetail({
   }, { replace: true });
   const [trackSub, setTrackSub] = useState(tabParams.get('pestana') === 'cargas' ? 'cargas' : 'resumen');
   const [historySub, setHistorySub] = useState('lista');
+  const [assessmentReload] = useState(0);
   // Workouts data
   const [workouts, setWorkouts] = useState([]);
   const [results, setResults] = useState([]);
@@ -379,13 +379,7 @@ function ClientDetail({
         )}
 
         {activeTab === 'valoracion' && (
-          <div className="cm__stack">
-            <AssessmentTab clientId={client.id} />
-            <section className="cm__section" aria-label="Marcas 1RM">
-              <h3 className="cm__section-title">Marcas (1RM)</h3>
-              <ClientMarks clientId={client.id} />
-            </section>
-          </div>
+          <ValoracionTab client={client} reloadKey={assessmentReload} />
         )}
 
         {activeTab === 'seguimiento' && (

@@ -1,0 +1,69 @@
+/* Pestaña Valoración y formulario de valoración (9d). Tarjetas más bajas que
+   las de otras pantallas, a propósito (se leen muchas a la vez). */
+.vt { display: flex; flex-direction: column; gap: 12px; }
+.vt__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.vt__top-main { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.vt__title { margin: 0; font-size: 18px; font-weight: 600; color: var(--gray-900); }
+.vt__sub { margin: 0 0 4px; font-size: 13px; color: var(--gray-500); }
+.vt__create {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--white);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.vt__create:hover { background: var(--accent-dark); }
+
+.vt__pdf {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); max-width: 100%;
+}
+.vt__pdf-icon { color: var(--red); flex-shrink: 0; }
+.vt__pdf-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vt__pdf-name { font-size: 13px; font-weight: 600; color: var(--gray-900); }
+.vt__pdf-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.vt__mini {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px;
+  border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white);
+  color: var(--gray-700); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.vt__mini:hover:not(:disabled) { background: var(--gray-50); border-color: var(--gray-300); }
+.vt__mini:disabled { opacity: 0.5; cursor: default; }
+.vt__prev {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 300px; max-width: calc(100vw - 32px);
+  margin: 0; padding: 4px; list-style: none; background: var(--white);
+  border: 1px solid var(--gray-200); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+}
+.vt__prev-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 2px 6px; font-size: 13px; color: var(--gray-800); }
+.vt__prev-actions { display: flex; gap: 4px; }
+
+.vt__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.vt__grid > :last-child:nth-child(odd), .vt__card--wide { grid-column: 1 / -1; }
+.vt__card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 8px 11px 9px; min-width: 0; }
+.vt__card-head { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.vt__bar { width: 3px; height: 13px; border-radius: 2px; flex-shrink: 0; }
+.vt__card-title { margin: 0; flex: 1; font-size: 14px; font-weight: 600; color: var(--gray-900); }
+.vt__edit { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent-text); cursor: pointer; }
+.vt__edit:hover { text-decoration: underline; }
+.vt__field + .vt__field { margin-top: 5px; }
+.vt__label { display: block; font-size: 11px; color: var(--gray-500); line-height: 1.3; }
+.vt__value { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--gray-800); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.vt__two > div { min-width: 0; }
+.vt__state { margin: 0; padding: 16px 0; font-size: 14px; color: var(--gray-500); }
+
+.vt__table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.vt__table th, .vt__table td { height: 30px; padding: 0 6px; text-align: right; border-bottom: 1px solid var(--gray-100); white-space: nowrap; }
+.vt__table thead th { height: 24px; font-size: 11px; font-weight: 500; color: var(--gray-500); }
+.vt__table tbody th { text-align: left; font-weight: 500; color: var(--gray-900); white-space: normal; padding-left: 0; }
+.vt__table th:first-child { text-align: left; padding-left: 0; }
+.vt__table tr:last-child th, .vt__table tr:last-child td { border-bottom: 0; }
+.vt__muted { color: var(--gray-500); }
+.vt__up { color: var(--green-text); font-weight: 600; }
+.vt__down { color: var(--red); font-weight: 600; }
+
+.vt__old { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--gray-200); display: flex; min-width: 0; overflow-x: hidden; flex-direction: column; gap: 16px; }
+.vt__old-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--gray-900); }
+
+@media (max-width: 760px) {
+  .vt__grid, .vt__two { grid-template-columns: minmax(0, 1fr); }
+  .vt__pdf { width: 100%; }
+}
