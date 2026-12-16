@@ -6,6 +6,7 @@ import { formatShortDay } from './today/todayUtils';
 import { exercisesWithData, buildSessions } from '../utils/loadAnalytics';
 import { oneRmOf } from '../utils/marks';
 import { adherence30, nextSession, meanRpe, tonnageWeeks, activityWeeks, currentProgram, lastTests } from '../utils/clientSummary';
+import { goalCurrent, goalProgress } from '../utils/goals';
 import FilterSelect from './ui/FilterSelect';
 import BarChart from './charts/BarChart';
 import LineChart from './charts/LineChart';
@@ -34,7 +35,7 @@ export default function ClientSummary({ client, onOpenTab }) {
   const today = toDateKey(new Date());
 
   const load = useCallback(async () => {
-    const [events, results, markData, testResults, definitions, programAssignments, programs] = await Promise.all([
+    const [events, results, markData, testResults, definitions, programAssignments, programs, goals, limitations] = await Promise.all([
       ok(storage.getCalendarEvents({ startDate: shift(-84), endDate: shift(120), clientId: client.id, includeCoachInfo: false })),
       ok(storage.getWorkoutResults(client.id)),
       ok(storage.getClientMarkData(client.id)),
@@ -42,6 +43,8 @@ export default function ClientSummary({ client, onOpenTab }) {
       ok(storage.getTestDefinitions()),
       ok(storage.getProgramAssignments(client.id)),
       ok(storage.getPrograms()),
+      ok(storage.getClientGoals(client.id)),
+      ok(storage.getClientLimitations(client.id)),
     ]);
     setData({
       events: (events || []).filter(e => e.type === 'workout' || e.type === 'free_session').map(e => ({ ...e, state: sessionState({ status: e.status, date: e.date, type: e.type }, toDateKey(new Date())) })).filter(e => e.state),
@@ -51,6 +54,8 @@ export default function ClientSummary({ client, onOpenTab }) {
       definitions: definitions || [],
       programAssignments: programAssignments || [],
       programs: programs || [],
+      goals: goals || [],
+      limitations: limitations || [],
     });
   }, [client.id]);
 
@@ -69,7 +74,13 @@ export default function ClientSummary({ client, onOpenTab }) {
     const tests = lastTests(data.definitions, data.testResults);
     const next2 = events.filter(e => e.state === 'scheduled' && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2);
     const last3 = events.filter(e => e.state === 'completed').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
-    return { adh, next, rpe, exercises, tonnage, weeks, program, tests, sessions: [...next2, ...last3], markMap };
+    const ctx = { testResults: data.testResults, definitions: data.definitions, markMap };
+    const goals = data.goals.filter(g => g.status === 'active').map(g => {
+      const cur = goalCurrent(g, ctx);
+      return { ...g, cur, pct: goalProgress(g, cur) };
+    });
+    const limitations = data.limitations.filter(l => l.status === 'active').sort((a, b) => String(b.since || '').localeCompare(String(a.since || '')));
+    return { goals, limitations, adh, next, rpe, exercises, tonnage, weeks, program, tests, sessions: [...next2, ...last3], markMap };
   }, [data, today]);
 
   const currentExercise = view?.exercises.find(e => e.exerciseId === exerciseId) || view?.exercises[0] || null;
@@ -96,9 +107,15 @@ export default function ClientSummary({ client, onOpenTab }) {
   if (view.next) figures.push({ key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent)' });
   if (view.rpe) figures.push({ key: 'rpe', label: 'RPE medio', value: fmtNum(view.rpe.value), aux: `últimas ${view.rpe.count} sesiones`, color: 'var(--gray-400)' });
 
+  if (view.limitations.length) {
+    const zones = [...new Set(view.limitations.map(l => l.zone).filter(Boolean))];
+    figures.push({ key: 'lim', label: 'Molestias activas', value: String(view.limitations.length), aux: zones.join(', ') || view.limitations.map(l => l.title).join(', '), color: 'var(--orange)' });
+  }
+
   const hasTonnage = view.tonnage.some(w => w.tonnage > 0);
   const hasActivity = view.weeks.some(w => w.status !== 'none');
-  const hasTop = view.tests.length > 0;
+  const hasGoals = view.goals.length > 0 || view.limitations.length > 0;
+  const hasTop = view.tests.length > 0 || hasGoals;
 
   if (!figures.length && !hasTop && !view.exercises.length && !hasTonnage && !hasActivity && !view.program && !view.sessions.length) {
     return <p className="cs__empty">Todavía no hay datos de este cliente. Aparecerán aquí cuando tenga sesiones.</p>;
@@ -121,6 +138,40 @@ export default function ClientSummary({ client, onOpenTab }) {
 
       {hasTop && (
         <div className="cs__cols">
+          {hasGoals && (
+            <section className="cs__card" aria-label="Objetivos y limitantes">
+              <header className="cs__card-head">
+                <h3 className="cs__card-title">Objetivos y limitantes</h3>
+                <button type="button" className="cs__link" onClick={() => onOpenTab('valoracion')}>Valoración</button>
+              </header>
+              {view.goals.length > 0 && (
+                <ul className="cs__goals">
+                  {view.goals.map(g => (
+                    <li key={g.id} className="cs__goal">
+                      <span className="cs__goal-name">{g.title}</span>
+                      <span className="cs__muted">
+                        {g.type === 'text' ? g.targetText : `${g.startValue !== null ? fmtNum(g.startValue) : '—'} → ${fmtNum(g.targetValue)}${g.unit ? ` ${g.unit}` : ''}`}
+                      </span>
+                      {g.pct !== null && (
+                        <div className="cs__progress" role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Progreso de ${g.title}`}><span style={{ width: `${g.pct}%` }} /></div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {view.limitations.length > 0 && (
+                <ul className="cs__chips" aria-label="Limitantes activas">
+                  {view.limitations.map(l => (
+                    <li key={l.id} className="cs__chip">
+                      <strong>{l.title}</strong>
+                      {(l.zone || l.since) && <span>{[l.zone, l.since ? `desde ${fmtShort(l.since)}` : ''].filter(Boolean).join(' · ')}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+          {view.tests.length > 0 && (
           <section className="cs__card" aria-label="Últimos tests">
             <header className="cs__card-head">
               <h3 className="cs__card-title">Últimos tests</h3>
@@ -142,6 +193,7 @@ export default function ClientSummary({ client, onOpenTab }) {
               </tbody>
             </table>
           </section>
+          )}
         </div>
       )}
 

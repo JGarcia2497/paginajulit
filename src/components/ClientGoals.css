@@ -1,0 +1,50 @@
+/* Objetivos y limitantes (pestaña Valoración). Comparte controles con Marcas
+   (ClientMarks.css): mismas alturas, tipografía y filas de 44 px. */
+.gl { display: flex; flex-direction: column; gap: 24px; }
+.gl__title { margin: 0; font-size: 15px; font-weight: 600; color: var(--gray-900); }
+.gl__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  align-items: end;
+  padding: 12px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+}
+.gl__wide { grid-column: 1 / -1; }
+.gl__danger { margin-left: auto; color: var(--red); }
+
+.gl__list { list-style: none; margin: 0; padding: 0; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); overflow: hidden; }
+.gl__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) 90px 36px;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--gray-100);
+}
+.gl__row--lim { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) 120px 80px 36px; }
+.gl__row:last-child { border-bottom: 0; }
+.gl__row--off { color: var(--gray-500); }
+.gl__row--off .gl__name { color: var(--gray-500); }
+.gl__bar { position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; }
+.gl__main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gl__name { font-size: 14px; font-weight: 500; color: var(--gray-900); overflow-wrap: anywhere; }
+.gl__aux { font-size: 13px; color: var(--gray-500); overflow-wrap: anywhere; }
+.gl__late { color: var(--orange-text); }
+.gl__zone { color: var(--orange-text); }
+.gl__prog { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gl__track { height: 6px; border-radius: 3px; background: var(--gray-100); overflow: hidden; }
+.gl__track span { display: block; height: 100%; background: var(--accent); }
+.gl__pct { font-size: 12px; color: var(--gray-600); font-variant-numeric: tabular-nums; }
+.gl__state { font-size: 12px; color: var(--gray-500); text-align: right; }
+
+@media (max-width: 700px) {
+  .gl__row { grid-template-columns: minmax(0, 1fr) 36px; row-gap: 4px; }
+  .gl__row--lim { grid-template-columns: minmax(0, 1fr) 36px; }
+  .gl__row > .gl__prog, .gl__row > .gl__state, .gl__row > .gl__aux { grid-column: 1; }
+  .gl__state { text-align: left; }
+}

@@ -115,6 +115,13 @@ seguridad va en `firestore.rules`:
   (higher | lower | neutral, "Mejor si…" en Ajustes → Catálogos → Tests): el
   cambio en "Últimos tests" sale verde si mejora y rojo si empeora; sin campo
   cuenta como "higher".
+- Objetivos y limitantes (9c · parte 5): colecciones `client_goals` y
+  `client_limitations` (por cliente; solo las escribe el entrenador del cliente
+  u owner, el deportista las lee; reglas y tests en `firestore.rules`). Lógica
+  en `utils/goals.js` (valor actual de un objetivo de test o 1RM sale solo del
+  último test o de las Marcas; peso y texto, a mano; progreso inicio → meta).
+  Se gestionan en la pestaña Valoración (`ClientGoals`) y las activas salen en
+  el Resumen (tarjeta "Objetivos y limitantes" y cifra "Molestias activas").
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`

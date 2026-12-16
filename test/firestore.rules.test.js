@@ -56,6 +56,10 @@ beforeEach(async () => {
     }
     // Marcas (1RM): una por cliente de orgA.
     await db.collection('client_marks').doc('marks_A').set({ orgId: 'orgA', clientId: 'clientDocA', exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 100, date: '2026-01-10', source: 'coach' });
+    await db.collection('client_goals').doc('goal_A').set({ orgId: 'orgA', clientId: 'clientDocA', title: 'Sentadilla 140 kg', type: 'oneRm', exerciseId: 'ex1', exerciseName: 'Sentadilla', unit: 'kg', startValue: 100, targetValue: 140, currentValue: null, deadline: null, status: 'active' });
+    await db.collection('client_goals').doc('goal_A2').set({ orgId: 'orgA', clientId: 'clientDocA2', title: 'Bajar peso', type: 'weight', startValue: 80, targetValue: 75, status: 'active' });
+    await db.collection('client_limitations').doc('lim_A').set({ orgId: 'orgA', clientId: 'clientDocA', title: 'Dolor de rodilla', zone: 'Rodilla', since: '2026-11-03', status: 'active', note: '' });
+    await db.collection('client_limitations').doc('lim_A2').set({ orgId: 'orgA', clientId: 'clientDocA2', title: 'Hombro', zone: 'Hombro', since: null, status: 'active' });
     await db.collection('client_marks').doc('marks_A2').set({ orgId: 'orgA', clientId: 'clientDocA2', exerciseId: 'ex1', exerciseName: 'Sentadilla', value: 80, date: '2026-01-10', source: 'coach' });
     await db.collection('cycles').doc('cycleA').set({ orgId: 'orgA', name: 'Ciclo A', weeks: 4, perWeek: 3, rows: [] });
     await db.collection('workouts').doc('workoutA').set({ orgId: 'orgA', name: 'Workout A' });
@@ -443,6 +447,78 @@ describe('Firestore Security Rules', () => {
       await assertFails(ref.set(plantilla('orgA', { id: 'otra' })));
       await assertFails(ref.set(plantilla('orgA', { extra: 1 })));
       await assertFails(ref.set(plantilla('orgA', { questions: Array.from({ length: 31 }, (_, i) => ({ id: `q${i}` })) })));
+    });
+  });
+
+  // ── Objetivos y limitantes del deportista (fase 9c) ──
+  describe('Objetivos y limitantes', () => {
+    const objetivo = (clientId, extra = {}) => ({ id: 'g', createdBy: 'coachA', createdAt: '2026-02-01T10:00:00.000Z', updatedAt: '2026-02-01T10:00:00.000Z', orgId: 'orgA', clientId, title: 'Press banca 100 kg', type: 'oneRm', exerciseId: 'ex2', exerciseName: 'Press banca', unit: 'kg', startValue: 80, targetValue: 100, currentValue: null, targetText: null, deadline: '2026-06-30', status: 'active', ...extra });
+    const limitante = (clientId, extra = {}) => ({ id: 'l', createdBy: 'coachA', createdAt: '2026-02-01T10:00:00.000Z', updatedAt: '2026-02-01T10:00:00.000Z', orgId: 'orgA', clientId, title: 'Tendinitis', zone: 'Codo', since: '2026-01-15', status: 'active', note: 'Evitar dominadas', ...extra });
+    const byClient = (db, coll, clientId, orgId = 'orgA') =>
+      db.collection(coll).where('orgId', '==', orgId).where('clientId', '==', clientId).get();
+
+    it('Sin sesión o sin ficha no se leen', async () => {
+      await assertFails(getUnauthDb().collection('client_goals').doc('goal_A').get());
+      await assertFails(getDb('pendingUser').collection('client_limitations').doc('lim_A').get());
+      await assertFails(byClient(getDb('pendingUser'), 'client_goals', 'clientDocA'));
+    });
+
+    it('El entrenador lee y escribe los de sus clientes, no los de otros', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(byClient(db, 'client_goals', 'clientDocA'));
+      await assertSucceeds(byClient(db, 'client_limitations', 'clientDocA'));
+      await assertFails(byClient(db, 'client_goals', 'clientDocA2'));
+      await assertFails(byClient(db, 'client_limitations', 'clientDocA2'));
+      await assertSucceeds(db.collection('client_goals').doc('nuevo').set(objetivo('clientDocA')));
+      await assertSucceeds(db.collection('client_limitations').doc('nueva').set(limitante('clientDocA')));
+      await assertFails(db.collection('client_goals').doc('ajeno').set(objetivo('clientDocA2')));
+      await assertFails(db.collection('client_limitations').doc('ajena').set(limitante('clientDocA2')));
+      await assertFails(db.collection('client_goals').doc('goal_A2').delete());
+      await assertFails(db.collection('client_limitations').doc('lim_A2').delete());
+      await assertSucceeds(db.collection('client_goals').doc('goal_A').update({ status: 'achieved' }));
+      await assertSucceeds(db.collection('client_limitations').doc('lim_A').delete());
+    });
+
+    it('El owner escribe los de su organización, no los de otra', async () => {
+      await assertSucceeds(getDb('ownerA').collection('client_goals').doc('nuevo').set(objetivo('clientDocA2')));
+      await assertSucceeds(getDb('ownerA').collection('client_limitations').doc('nueva').set(limitante('clientDocA2')));
+      await assertFails(getDb('ownerB').collection('client_goals').doc('goal_A').get());
+      await assertFails(getDb('ownerB').collection('client_limitations').doc('x').set(limitante('clientDocA')));
+    });
+
+    it('El deportista ve los suyos, no los de otro, y no escribe ninguno', async () => {
+      const db = getDb('clientA');
+      await assertSucceeds(db.collection('client_goals').doc('goal_A').get());
+      await assertSucceeds(byClient(db, 'client_goals', 'clientDocA'));
+      await assertSucceeds(byClient(db, 'client_limitations', 'clientDocA'));
+      await assertFails(db.collection('client_goals').doc('goal_A2').get());
+      await assertFails(byClient(db, 'client_limitations', 'clientDocA2'));
+      await assertFails(db.collection('client_goals').doc('mio').set(objetivo('clientDocA')));
+      await assertFails(db.collection('client_limitations').doc('mia').set(limitante('clientDocA')));
+      await assertFails(db.collection('client_goals').doc('goal_A').update({ status: 'achieved' }));
+      await assertFails(db.collection('client_limitations').doc('lim_A').update({ status: 'resolved' }));
+      await assertFails(db.collection('client_goals').doc('goal_A').delete());
+      await assertFails(db.collection('client_limitations').doc('lim_A').delete());
+    });
+
+    it('Un objetivo y una limitante tienen que ser válidos', async () => {
+      const db = getDb('coachA');
+      await assertFails(db.collection('client_goals').doc('v1').set(objetivo('clientDocA', { title: '' })));
+      await assertFails(db.collection('client_goals').doc('v2').set(objetivo('clientDocA', { type: 'otro' })));
+      await assertFails(db.collection('client_goals').doc('v3').set(objetivo('clientDocA', { status: 'hecho' })));
+      await assertFails(db.collection('client_goals').doc('v4').set(objetivo('clientDocA', { targetValue: '100' })));
+      await assertFails(db.collection('client_goals').doc('v5').set(objetivo('clientDocA', { deadline: 'junio' })));
+      await assertFails(db.collection('client_goals').doc('v6').set(objetivo('clientDocA', { extra: 'x' })));
+      await assertFails(db.collection('client_limitations').doc('v7').set(limitante('clientDocA', { status: 'curada' })));
+      await assertFails(db.collection('client_limitations').doc('v8').set(limitante('clientDocA', { since: 'enero' })));
+      await assertFails(db.collection('client_limitations').doc('v9').set(limitante('clientDocA', { title: 'x'.repeat(121) })));
+      await assertFails(db.collection('client_limitations').doc('v10').set(limitante('clientDocA', { extra: 1 })));
+      await assertSucceeds(db.collection('client_goals').doc('ok1').set(objetivo('clientDocA', { type: 'text', startValue: null, targetValue: null, deadline: null, targetText: 'Correr 10 km' })));
+    });
+
+    it('No se cambian de deportista', async () => {
+      await assertFails(getDb('coachA').collection('client_goals').doc('goal_A').update({ clientId: 'clientDocA2' }));
+      await assertFails(getDb('coachA').collection('client_limitations').doc('lim_A').update({ clientId: 'clientDocA2' }));
     });
   });
 

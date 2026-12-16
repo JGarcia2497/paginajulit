@@ -505,6 +505,61 @@ export const storage = {
     return saved;
   },
   deleteClientMark: async (id) => firestoreService.deleteDocument('client_marks', String(id)),
+  // Objetivos y limitantes del deportista (fase 9c). Los valores que faltan se
+  // guardan como null: Firestore no admite undefined.
+  getClientGoals: async (clientId) => getClientCollection('client_goals', clientId),
+  saveClientGoal: async (goal) => {
+    const orgId = sessionService.getOrgId();
+    const now = new Date().toISOString();
+    const nul = (v) => (v === undefined || v === '' ? null : v);
+    const numOrNull = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const saved = {
+      id: goal.id || generateUUID(),
+      orgId,
+      clientId: String(goal.clientId),
+      title: String(goal.title || '').trim(),
+      type: goal.type,
+      testDefinitionId: nul(goal.testDefinitionId),
+      exerciseId: nul(goal.exerciseId),
+      exerciseName: nul(goal.exerciseName),
+      unit: nul(goal.unit),
+      startValue: numOrNull(goal.startValue),
+      targetValue: numOrNull(goal.targetValue),
+      currentValue: numOrNull(goal.currentValue),
+      targetText: nul(goal.targetText),
+      deadline: nul(goal.deadline),
+      status: goal.status || 'active',
+      createdBy: goal.createdBy || sessionService.getUserId() || '',
+      createdAt: goal.createdAt || now,
+      updatedAt: now
+    };
+    await firestoreService.setDocument('client_goals', saved.id, saved);
+    return saved;
+  },
+  deleteClientGoal: async (id) => firestoreService.deleteDocument('client_goals', String(id)),
+  getClientLimitations: async (clientId) => getClientCollection('client_limitations', clientId),
+  saveClientLimitation: async (lim) => {
+    const orgId = sessionService.getOrgId();
+    const now = new Date().toISOString();
+    const nul = (v) => (v === undefined || v === '' ? null : v);
+    const saved = {
+      id: lim.id || generateUUID(),
+      orgId,
+      clientId: String(lim.clientId),
+      title: String(lim.title || '').trim(),
+      zone: nul(lim.zone),
+      since: nul(lim.since),
+      status: lim.status || 'active',
+      note: nul(lim.note),
+      createdBy: lim.createdBy || sessionService.getUserId() || '',
+      createdAt: lim.createdAt || now,
+      updatedAt: now
+    };
+    await firestoreService.setDocument('client_limitations', saved.id, saved);
+    return saved;
+  },
+  deleteClientLimitation: async (id) => firestoreService.deleteDocument('client_limitations', String(id)),
+
   // Todas las marcas vigentes: las anotadas a mano y las de los tests de 1RM.
   // Devuelve { marks, map }: marks = lista plana, map = Map por ejercicio.
   getClientMarkData: async (clientId) => {

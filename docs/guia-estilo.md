@@ -174,3 +174,17 @@ Igual en la web, el portal del deportista y el PDF:
 4. Lo ya guardado (sesiones, programas, asignaciones antiguas) **sigue
    abriéndose bien**.
 5. Repasar esta guía en las pantallas tocadas.
+
+
+## Ficha del cliente y Clientes (fase 9c)
+
+- Tarjetas de cliente: 160 px de ancho mínimo, 56 px de alto, barrita de 3 px
+  (verde con sesiones por delante, naranja sin ninguna). Lista: filas de 44 px,
+  cabecera fija y columnas ordenables. Ambas en `ClientListViews.jsx`.
+- Gráficas reutilizables en `components/charts/` (`BarChart`, `LineChart`,
+  `ActivityStrip`): la barra actual en `--accent`, las demás en
+  `--accent-light` (#C7D2FE); el valor se lee al pasar el ratón, enfocar o tocar.
+- Resumen de la ficha: cifras del mismo tamaño con barrita de color a la
+  izquierda; tarjetas de dos en dos con el mismo alto; cada bloque se oculta si
+  no hay datos. La única excepción de relleno de color: los chips de limitantes
+  activas (naranja suave `--orange-soft`), pedidos así expresamente.

@@ -11,6 +11,7 @@ import AssessmentTab from './AssessmentTab';
 import ClientPrograms from './ClientPrograms';
 import ClientSummary from './ClientSummary';
 import ClientMarks from './ClientMarks';
+import ClientGoals from './ClientGoals';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
 import TeamLoads from './TeamLoads';
@@ -473,6 +474,7 @@ function ClientDetail({
 
         {activeTab === 'valoracion' && (
           <div className="cm__stack">
+            <ClientGoals clientId={client.id} />
             <AssessmentTab clientId={client.id} />
             <section className="cm__section" aria-label="Marcas 1RM">
               <h3 className="cm__section-title">Marcas (1RM)</h3>
