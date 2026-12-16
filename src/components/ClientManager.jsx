@@ -1,10 +1,10 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X } from 'lucide-react';
+import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
@@ -59,7 +59,9 @@ function ClientDetail({
   onDelete,
   groups,
   subgroups,
-  reloadKey
+  reloadKey,
+  neighbors = null,
+  onNavigate
 }) {
   const { userProfile } = useAuth();
   const isOwner = userProfile?.role === 'owner';
@@ -74,6 +76,15 @@ function ClientDetail({
   const [inviteCopied, setInviteCopied] = useState(false);
   const [savingCoach, setSavingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef(null);
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const close = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !moreRef.current?.contains(e.target)) setMoreOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [moreOpen]);
   // ?pestana=marcas abre la ficha directamente en Marcas (enlace de la vista previa de ciclos).
   const [activeTab, setActiveTab] = useState(() => ({ marcas: 'marks', seguimiento: 'tracking', cargas: 'loads', valoraciones: 'assessments' }[new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana')] || 'info'));
   const [notes, setNotes] = useState([]);
@@ -215,6 +226,11 @@ function ClientDetail({
   ].filter(([, valor]) => !!valor);
 
   const age = calculateAge(client.birthDate);
+  const genderLabel = client.gender === 'male' ? 'Masculino' : client.gender === 'female' ? 'Femenino' : client.gender ? 'Otro' : '';
+  // El entrenador que no es owner solo ve sus propias fichas: el nombre es el suyo.
+  const coachLabel = client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId)
+    ? (userProfile?.fullName || userProfile?.email || 'Tú')
+    : 'Sin asignar';
 
   // --- CRUD Notas Privadas ---
   async function handleAddNote(e) {
@@ -258,10 +274,57 @@ function ClientDetail({
 
   return (
     <div className="cm__detail">
-      {/* Cabecera de Ficha */}
+      {/* Cabecera de Ficha: nombre con flechas, una línea de datos y, a la
+          derecha, Volver, Editar perfil y el menú "…" (Eliminar). */}
       <PageHeader
-        title={`${client.firstName} ${client.lastName}`}
-        subtitle={groupNames.length > 0 ? groupNames.join(' · ') : 'Ficha del cliente'}
+        className="cm__ficha-head"
+        title={
+          <span className="cm__ficha-title">
+            {neighbors && (
+              <button type="button" className="cm__ficha-arrow" onClick={() => neighbors.prev && onNavigate(neighbors.prev)} disabled={!neighbors.prev} aria-label="Cliente anterior" title="Cliente anterior">
+                <ChevronLeft size={18} strokeWidth={2.25} aria-hidden="true" />
+              </button>
+            )}
+            <span>{client.firstName} {client.lastName}</span>
+            {neighbors && (
+              <button type="button" className="cm__ficha-arrow" onClick={() => neighbors.next && onNavigate(neighbors.next)} disabled={!neighbors.next} aria-label="Cliente siguiente" title="Cliente siguiente">
+                <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+        }
+        subtitle={
+          <span className="cm__idline">
+            {age !== '' && <span>{age} años</span>}
+            {client.height ? <span>{client.height} cm</span> : null}
+            {client.weight ? <span>{client.weight} kg</span> : null}
+            {client.gender && <span>{genderLabel}</span>}
+            {groupNames.map(n => <span key={n} className="cm__idchip">{n}</span>)}
+            <span className="cm__idcoach">
+              Entrenador:{' '}
+              {isOwner ? (
+                <select
+                  className="cm__coach-mini"
+                  aria-label="Entrenador asignado"
+                  value={client.coachId || ''}
+                  onChange={e => handleAssignCoach(e.target.value)}
+                  disabled={savingCoach}
+                >
+                  <option value="">Sin asignar</option>
+                  {coaches.map(c => (
+                    <option key={c.uid || c.id} value={c.uid || c.id}>
+                      {c.fullName || c.email}{c.role === 'owner' ? ' (owner)' : ''}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <strong>{coachLabel}</strong>
+              )}
+              {savingCoach && <em> guardando…</em>}
+              {coachError && <span className="cm__coach-assign-error"> {coachError}</span>}
+            </span>
+          </span>
+        }
         leading={client.image ? (
           <img src={client.image} alt="" className="ph__avatar" />
         ) : (
@@ -273,42 +336,26 @@ function ClientDetail({
               <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
               Volver
             </button>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => onDelete(client)} aria-label="Eliminar definitivamente">
-              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-              Eliminar
-            </button>
             <button type="button" className="ph__btn" onClick={() => onEdit(client)}>
               <Pencil size={16} strokeWidth={2} aria-hidden="true" />
               Editar perfil
             </button>
+            <div className="cm__more" ref={moreRef}>
+              <button type="button" className="ph__btn ph__btn--ghost cm__more-btn" aria-label="Más acciones" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
+                <MoreHorizontal size={18} strokeWidth={2} aria-hidden="true" />
+              </button>
+              {moreOpen && (
+                <div className="cm__more-menu" role="menu">
+                  <button type="button" role="menuitem" className="cm__more-item cm__more-item--danger" onClick={() => { setMoreOpen(false); onDelete(client); }}>
+                    <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                    Eliminar cliente
+                  </button>
+                </div>
+              )}
+            </div>
           </>
         }
       />
-
-      {/* Asignación de entrenador: solo el owner puede cambiarla */}
-      {isOwner ? (
-        <div className="cm__coach-assign cm__coach-assign--bar">
-          <label className="cm__coach-assign-label" htmlFor="cm-coach-select">
-            Entrenador asignado
-          </label>
-          <select
-            id="cm-coach-select"
-            className="el__input el__input--select cm__coach-assign-select"
-            value={client.coachId || ''}
-            onChange={e => handleAssignCoach(e.target.value)}
-            disabled={savingCoach}
-          >
-            <option value="">— Sin asignar —</option>
-            {coaches.map(c => (
-              <option key={c.uid || c.id} value={c.uid || c.id}>
-                {c.fullName || c.email}{c.role === 'owner' ? ' (owner)' : ''}
-              </option>
-            ))}
-          </select>
-          {savingCoach && <span className="cm__coach-assign-hint">Guardando…</span>}
-          {coachError && <span className="cm__coach-assign-error">{coachError}</span>}
-        </div>
-      ) : null}
 
       <div className="cm__detail-body">
       {/* Tabs */}
@@ -660,7 +707,20 @@ export default function ClientManager() {
   const selectedClientId = searchParams.get('cliente');
   const setSelectedClientId = (id) => {
     setSearchParams(id ? { cliente: String(id) } : {});
+    if (!id) setNavList(null);
   };
+  // Orden de la lista desde la que se abrió la ficha (para las flechas ‹ ›).
+  // Con un enlace directo no hay lista y no hay flechas.
+  const [navList, setNavList] = useState(null);
+  const openFromList = (id) => {
+    setNavList(filteredClients.map(c => String(c.id)));
+    setSelectedClientId(id);
+  };
+  const goToClient = (id) => setSearchParams(prev => {
+    const next = new URLSearchParams(prev);
+    next.set('cliente', String(id));
+    return next;
+  });
 
   /* Modales */
   const [showModal, setShowModal] = useState(false);
@@ -1018,6 +1078,11 @@ export default function ClientManager() {
           groups={groups}
           subgroups={subgroups}
           reloadKey={clients.find(c => String(c.id) === selectedClientId)?.updatedAt}
+          neighbors={(() => {
+            const i = navList ? navList.indexOf(selectedClientId) : -1;
+            return i < 0 ? null : { prev: navList[i - 1] || null, next: navList[i + 1] || null };
+          })()}
+          onNavigate={goToClient}
         />
       ) : (
         <>
@@ -1103,9 +1168,9 @@ export default function ClientManager() {
               )}
             </div>
           ) : vista === 'lista' ? (
-            <ClientTable clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={setSelectedClientId} sort={sort} onSort={handleSort} />
+            <ClientTable clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={openFromList} sort={sort} onSort={handleSort} />
           ) : (
-            <ClientCards clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={setSelectedClientId} />
+            <ClientCards clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={openFromList} />
           )}
         </>
       )}
@@ -1305,7 +1370,7 @@ export default function ClientManager() {
             <div className="el__modal-body" style={{ padding: '0 24px 16px', fontSize: '0.8125rem', color: 'var(--gray-600)', lineHeight: '1.5' }}>
               <p>
                 Estás a punto de borrar definitivamente la ficha de <strong>"{deletingClient.firstName} {deletingClient.lastName}"</strong>.
-                Esta acción es **irreversible** y destruirá todas sus notas privadas.
+                Esta acción no se puede deshacer y borrará también sus notas privadas.
               </p>
               
               <div className="el__field">

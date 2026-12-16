@@ -91,6 +91,12 @@ seguridad va en `firestore.rules`:
   `julit.clientes.vista`). Próxima sesión, programa y adherencia de 30 días de
   cada cliente salen de `utils/clientsOverview.js` con tres consultas de la
   organización en paralelo (no una por cliente). Filtros con `FilterSelect`.
+- Cabecera de la ficha (9c · parte 2): `PageHeader` con avatar, nombre con
+  flechas ‹ › (solo si se abrió desde la lista de Clientes: `navList` guarda
+  el orden y los filtros de esa lista; con un enlace directo no hay flechas),
+  una línea de datos (edad, altura, peso, sexo, grupo, entrenador; lo que no
+  existe no se muestra) y, a la derecha, Volver, Editar perfil y el menú "…"
+  con Eliminar. El owner cambia el entrenador con el desplegable de esa línea.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`
