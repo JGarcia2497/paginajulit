@@ -35,7 +35,6 @@ import { coachFeedbackOf, isReviewed } from '../utils/workoutResult';
 
 const TABS = [
   { id: 'resumen', label: 'Resumen' },
-  { id: 'informacion', label: 'Información personal' },
   { id: 'valoracion', label: 'Valoración' },
   { id: 'seguimiento', label: 'Seguimiento' },
   { id: 'historial', label: 'Historial de entrenamientos' },
@@ -236,12 +235,7 @@ function ClientDetail({
     .map(id => groupDisplayName(id, groups, subgroups))
     .filter(Boolean);
 
-  const datosDeportivos = [
-    ['Grupos', groupNames.join(', ')]
-  ].filter(([, valor]) => !!valor);
-
   const age = calculateAge(client.birthDate);
-  const genderLabel = client.gender === 'male' ? 'Masculino' : client.gender === 'female' ? 'Femenino' : client.gender ? 'Otro' : '';
   // El entrenador que no es owner solo ve sus propias fichas: el nombre es el suyo.
   const coachLabel = client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId)
     ? (userProfile?.fullName || userProfile?.email || 'Tú')
@@ -273,7 +267,8 @@ function ClientDetail({
             {age !== '' && <span>{age} años</span>}
             {client.height ? <span>{client.height} cm</span> : null}
             {client.weight ? <span>{client.weight} kg</span> : null}
-            {client.gender && <span>{genderLabel}</span>}
+            {client.sport && <span>{client.sport}</span>}
+            {client.position && <span>{client.position}</span>}
             {groupNames.map(n => <span key={n} className="cm__idchip">{n}</span>)}
             <span className="cm__idcoach">
               Entrenador:{' '}
@@ -321,6 +316,33 @@ function ClientDetail({
               </button>
               {moreOpen && (
                 <div className="cm__more-menu" role="menu">
+                  <div className="cm__account" role="group" aria-label="Cuenta de acceso">
+                    <span className="cm__account-title">Cuenta de acceso</span>
+                    <span className="cm__account-state">
+                      {client.linkedUserId
+                        ? (linkedAccount ? `Vinculada · ${linkedAccount.email}` : 'Vinculada')
+                        : 'Sin vincular'}
+                    </span>
+                    {!client.linkedUserId && (
+                      <div className="cm__invite">
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={handleCreateInvite} disabled={inviteLoading}>
+                          {inviteLoading ? 'Generando…' : (inviteLink ? 'Generar un enlace nuevo' : 'Generar enlace de invitación')}
+                        </button>
+                        {inviteLink && (
+                          <>
+                            <div className="cm__invite-row">
+                              <input className="cm__invite-input" type="text" readOnly value={inviteLink} aria-label="Enlace de invitación" onFocus={e => e.target.select()} />
+                              <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyInvite}>
+                                {inviteCopied ? 'Copiado' : 'Copiar'}
+                              </button>
+                            </div>
+                            <span className="cm__invite-hint" role="status">Envíaselo al deportista. Caduca en 7 días; generar uno nuevo anula el anterior.</span>
+                          </>
+                        )}
+                        {inviteError && <span className="cm__invite-error" role="alert">{inviteError}</span>}
+                      </div>
+                    )}
+                  </div>
                   <button type="button" role="menuitem" className="cm__more-item cm__more-item--danger" onClick={() => { setMoreOpen(false); onDelete(client); }}>
                     <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
                     Eliminar cliente
@@ -355,121 +377,6 @@ function ClientDetail({
       <div className="cm__detail-tab-content" id="cm-tabpanel" role="tabpanel" aria-labelledby={`cm-tab-${activeTab}`}>
         {activeTab === 'resumen' && (
           <ClientSummary client={client} onOpenTab={setActiveTab} />
-        )}
-
-        {activeTab === 'informacion' && (
-          <div className="cm__info-grid">
-            <div className="cm__info-card">
-              <h3 className="cm__info-card-title">Datos Personales</h3>
-              <div className="cm__info-list">
-                {client.birthDate && (
-                  <div className="cm__info-item">
-                    <span className="cm__info-item-label">Fecha de Nacimiento:</span>
-                    <span className="cm__info-item-value">{client.birthDate}</span>
-                  </div>
-                )}
-                {age !== '' && (
-                  <div className="cm__info-item">
-                    <span className="cm__info-item-label">Edad calculada:</span>
-                    <span className="cm__info-item-value">{age} años</span>
-                  </div>
-                )}
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Sexo:</span>
-                  <span className="cm__info-item-value" style={{ textTransform: 'capitalize' }}>
-                    {client.gender === 'male' ? 'Masculino' : client.gender === 'female' ? 'Femenino' : 'Otro'}
-                  </span>
-                </div>
-                {client.phone && (
-                  <div className="cm__info-item">
-                    <span className="cm__info-item-label">Teléfono:</span>
-                    <span className="cm__info-item-value">{client.phone}</span>
-                  </div>
-                )}
-                {client.email && (
-                  <div className="cm__info-item">
-                    <span className="cm__info-item-label">Email:</span>
-                    <span className="cm__info-item-value">{client.email}</span>
-                  </div>
-                )}
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Cuenta de acceso:</span>
-                  <span className="cm__info-item-value">
-                    {client.linkedUserId
-                      ? (linkedAccount
-                          ? <span className="cm__linked-account">✅ {linkedAccount.email}</span>
-                          : 'Vinculada')
-                      : <span className="cm__linked-none">Sin vincular</span>}
-                  </span>
-                </div>
-                {!client.linkedUserId && (
-                  <div className="cm__invite">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={handleCreateInvite}
-                      disabled={inviteLoading}
-                    >
-                      {inviteLoading ? 'Generando…' : (inviteLink ? 'Generar un enlace nuevo' : 'Generar enlace de invitación')}
-                    </button>
-                    {inviteLink && (
-                      <>
-                        <div className="cm__invite-row">
-                          <input
-                            className="cm__invite-input"
-                            type="text"
-                            readOnly
-                            value={inviteLink}
-                            aria-label="Enlace de invitación"
-                            onFocus={e => e.target.select()}
-                          />
-                          <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyInvite}>
-                            {inviteCopied ? 'Copiado' : 'Copiar'}
-                          </button>
-                        </div>
-                        <span className="cm__invite-hint" role="status">
-                          Envíaselo al deportista. Caduca en 7 días; generar uno nuevo anula el anterior.
-                        </span>
-                      </>
-                    )}
-                    {inviteError && <span className="cm__invite-error" role="alert">{inviteError}</span>}
-                  </div>
-                )}
-                <div className="cm__info-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
-                  <span className="cm__info-item-label">Observaciones Generales:</span>
-                  <span className="cm__info-item-value" style={{ textAlign: 'left', fontWeight: 'normal', color: 'var(--gray-600)', marginTop: '4px' }}>
-                    {client.generalNotes || 'Sin observaciones.'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {(datosDeportivos.length > 0 || client.height || client.weight) && (
-            <div className="cm__info-card">
-              <h3 className="cm__info-card-title">Ficha Deportiva</h3>
-              <div className="cm__info-list">
-                {datosDeportivos.map(([etiqueta, valor]) => (
-                  <div className="cm__info-item" key={etiqueta}>
-                    <span className="cm__info-item-label">{etiqueta}:</span>
-                    <span className="cm__info-item-value">{valor}</span>
-                  </div>
-                ))}
-                {client.height && (
-                  <div className="cm__info-item">
-                    <span className="cm__info-item-label">Altura:</span>
-                    <span className="cm__info-item-value">{client.height} cm</span>
-                  </div>
-                )}
-                {client.weight && (
-                  <div className="cm__info-item">
-                    <span className="cm__info-item-label">Peso Corporal:</span>
-                    <span className="cm__info-item-value">{client.weight} kg</span>
-                  </div>
-                )}
-              </div>
-            </div>
-            )}
-          </div>
         )}
 
         {activeTab === 'valoracion' && (
@@ -662,6 +569,8 @@ export default function ClientManager() {
     email: '',
     height: '',
     weight: '',
+    sport: '',
+    position: '',
     groupIds: [],
     subgroupIds: [],
     image: '',
@@ -869,6 +778,8 @@ export default function ClientManager() {
       email: form.email.trim(),
       height: form.height ? Number(form.height) : null,
       weight: form.weight ? Number(form.weight) : null,
+      sport: form.sport.trim() || null,
+      position: form.position.trim() || null,
       groupIds: form.groupIds,
       subgroupIds: form.subgroupIds,
       // El antiguo campo de un solo grupo queda sustituido por groupIds
@@ -879,7 +790,7 @@ export default function ClientManager() {
 
     if (editingClient) {
       clientData.id = editingClient.id;
-      clientData.createdAt = editingClient.createdAt;
+      if (editingClient.createdAt) clientData.createdAt = editingClient.createdAt; // Firestore rechaza undefined
     }
 
     try {
@@ -912,6 +823,8 @@ export default function ClientManager() {
       email: '',
       height: '',
       weight: '',
+      sport: '',
+      position: '',
       groupIds: [],
       subgroupIds: [],
       image: '',
@@ -940,6 +853,8 @@ export default function ClientManager() {
       email: c.email || '',
       height: c.height || '',
       weight: c.weight || '',
+      sport: c.sport || '',
+      position: c.position || '',
       groupIds: getClientGroupIds(c),
       subgroupIds: getClientSubgroupIds(c),
       image: c.image || '',
@@ -1206,6 +1121,18 @@ export default function ClientManager() {
                     value={form.weight}
                     onChange={e => setForm(f => ({ ...f, weight: e.target.value }))}
                   />
+                </div>
+              </div>
+
+              {/* Deporte y posición (ficha deportiva) */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="el__field">
+                  <label htmlFor="form-sport" className="el__label">Deporte</label>
+                  <input id="form-sport" type="text" className="el__input" placeholder="Balonmano" value={form.sport} onChange={e => setForm(f => ({ ...f, sport: e.target.value }))} />
+                </div>
+                <div className="el__field">
+                  <label htmlFor="form-position" className="el__label">Posición</label>
+                  <input id="form-position" type="text" className="el__input" placeholder="Central" value={form.position} onChange={e => setForm(f => ({ ...f, position: e.target.value }))} />
                 </div>
               </div>
 

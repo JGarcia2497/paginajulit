@@ -94,15 +94,17 @@ seguridad va en `firestore.rules`:
 - Cabecera de la ficha (9c · parte 2): `PageHeader` con avatar, nombre con
   flechas ‹ › (solo si se abrió desde la lista de Clientes: `navList` guarda
   el orden y los filtros de esa lista; con un enlace directo no hay flechas),
-  una línea de datos (edad, altura, peso, sexo, grupo, entrenador; lo que no
+  una línea de datos (edad, altura, peso, deporte, posición, grupo, entrenador; lo que no
   existe no se muestra) y, a la derecha, Volver, Editar perfil y el menú "…"
   con Eliminar. El owner cambia el entrenador con el desplegable de esa línea.
 - Pestañas de la ficha (9c · parte 3), en la URL como `?cliente=ID&tab=...`:
-  `resumen` (por defecto, `ClientSummary`) · `informacion` (datos personales,
-  ficha deportiva, cuenta e invitación) · `valoracion` (`AssessmentTab` + Marcas
+  `resumen` (por defecto, `ClientSummary`) · `valoracion` (`AssessmentTab` + Marcas
   1RM + Objetivos y limitantes) · `seguimiento` (control Resumen/Cargas:
   `ClientTracking` / `ClientLoads`) · `historial` (control Lista/Calendario) ·
-  `programas` · `chat` (vacío por ahora). Los enlaces antiguos `?pestana=` aún
+  `programas` · `chat` (vacío por ahora). (9d) Ya no hay pestaña "Información
+  personal": la cuenta de acceso y la invitación están en el menú "…" de la
+  cabecera y los datos personales irán en la pestaña Valoración. Deporte y
+  posición son campos de la ficha (`clients.sport`, `clients.position`). Los enlaces antiguos `?pestana=` aún
   se entienden. La pestaña "Notas Privadas" se quitó de la interfaz, pero la
   colección `private_notes` no se ha tocado ni se ha borrado ningún dato.
 - Resumen de la ficha (9c · parte 4): `ClientSummary` pide en paralelo eventos
