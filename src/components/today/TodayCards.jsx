@@ -14,7 +14,7 @@ import { checkinSummary } from '../../utils/checkins';
 export function ClientLink({ id, name, tab }) {
   if (!id) return <span>{name}</span>;
   return (
-    <Link className="today__client-link" to={`/coach/clients?cliente=${encodeURIComponent(id)}${tab ? `&pestana=${tab}` : ''}`}>
+    <Link className="today__client-link" to={`/coach/clients?cliente=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`}>
       {name}
     </Link>
   );
@@ -345,7 +345,7 @@ export function TestsCard({ state, error, items, onRetry, collapsed, onToggle })
         <LimitedList items={items} render={item => (
           <li key={item.clientId} className="today__row">
             <div className="today__row-main">
-              <ClientLink id={item.clientId} name={item.clientName} tab="valoraciones" />
+              <ClientLink id={item.clientId} name={item.clientName} tab="valoracion" />
               <span className="today__row-detail">
                 {item.tests.map(t => `${t.def.name}${t.lastDate ? ` (hace ${Math.round((t.daysLate + (Number(t.def.frequencyWeeks) * 7)) / 7)} sem.)` : ' (nunca)'}`).join(' · ')}
               </span>

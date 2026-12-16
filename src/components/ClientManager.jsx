@@ -2,13 +2,14 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
-import { formatDate, formatDateTime } from '../utils/dateUtils';
+import { formatDate } from '../utils/dateUtils';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
+import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
 import ClientPrograms from './ClientPrograms';
+import ClientSummary from './ClientSummary';
 import ClientMarks from './ClientMarks';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
@@ -20,7 +21,6 @@ import { buildClientsOverview } from '../utils/clientsOverview';
 import { useStoredState } from '../hooks/useStoredState';
 import { toDateKey } from '../utils/dateUtils';
 import { ClientCalendarTab } from './ClientCalendarTab';
-import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { useAuth } from '../contexts/AuthProvider';
 import GroupPicker from './GroupPicker';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
@@ -31,6 +31,16 @@ import { sessionService } from '../services/session';
 import { buildInviteLink } from '../utils/invite';
 import ResultSummary from './ResultSummary';
 import { coachFeedbackOf, isReviewed } from '../utils/workoutResult';
+
+const TABS = [
+  { id: 'resumen', label: 'Resumen' },
+  { id: 'informacion', label: 'Información personal' },
+  { id: 'valoracion', label: 'Valoración' },
+  { id: 'seguimiento', label: 'Seguimiento' },
+  { id: 'historial', label: 'Historial de entrenamientos' },
+  { id: 'programas', label: 'Programas' },
+  { id: 'chat', label: 'Chat' },
+];
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -85,28 +95,32 @@ function ClientDetail({
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [moreOpen]);
-  // ?pestana=marcas abre la ficha directamente en Marcas (enlace de la vista previa de ciclos).
-  const [activeTab, setActiveTab] = useState(() => ({ marcas: 'marks', seguimiento: 'tracking', cargas: 'loads', valoraciones: 'assessments' }[new URLSearchParams(window.location.hash.split('?')[1] || '').get('pestana')] || 'info'));
-  const [notes, setNotes] = useState([]);
-  const [newNoteText, setNewNoteText] = useState('');
-  const [editingNoteId, setEditingNoteId] = useState(null);
-  const [editNoteText, setEditNoteText] = useState('');
-
+  // La pestaña va en la URL: ?cliente=ID&tab=valoracion. Los enlaces antiguos
+  // (?pestana=marcas, cargas...) siguen abriendo la pestaña que corresponde.
+  const [tabParams, setTabParams] = useSearchParams();
+  const legacyTab = { marcas: 'valoracion', valoraciones: 'valoracion', seguimiento: 'seguimiento', cargas: 'seguimiento' }[tabParams.get('pestana')];
+  const requestedTab = tabParams.get('tab') || legacyTab || 'resumen';
+  const activeTab = TABS.some(t => t.id === requestedTab) ? requestedTab : 'resumen';
+  const setActiveTab = (id) => setTabParams(prev => {
+    const next = new URLSearchParams(prev);
+    next.delete('pestana');
+    if (id === 'resumen') next.delete('tab'); else next.set('tab', id);
+    return next;
+  }, { replace: true });
+  const [trackSub, setTrackSub] = useState(tabParams.get('pestana') === 'cargas' ? 'cargas' : 'resumen');
+  const [historySub, setHistorySub] = useState('lista');
   // Workouts data
   const [workouts, setWorkouts] = useState([]);
   const [results, setResults] = useState([]);
   const [editingFeedbackId, setEditingFeedbackId] = useState(null);
   const [feedbackText, setFeedbackText] = useState('');
 
-  // Cargar cliente y notas privadas
+  // Cargar cliente y su historial
   useEffect(() => {
     async function loadClientData() {
       const c = await storage.getClientById(clientId);
       if (c) {
         setClient(c);
-        const n = await storage.getPrivateNotes(clientId);
-        setNotes(n.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-        
         // Cargar assignments y resultados para el tab workouts
         const assigns = await storage.getWorkoutAssignments(clientId);
         const res = await storage.getWorkoutResults(clientId);
@@ -232,46 +246,6 @@ function ClientDetail({
     ? (userProfile?.fullName || userProfile?.email || 'Tú')
     : 'Sin asignar';
 
-  // --- CRUD Notas Privadas ---
-  async function handleAddNote(e) {
-    e.preventDefault();
-    if (!newNoteText.trim()) return;
-
-    const newNote = {
-      clientId: client.id,
-      text: newNoteText.trim()
-    };
-
-    const saved = await storage.savePrivateNote(newNote);
-    toast.success('Nota guardada');
-    setNotes(prev => [saved, ...prev]);
-    setNewNoteText('');
-  }
-
-  async function handleSaveEditNote(noteId) {
-    if (!editNoteText.trim()) return;
-    const note = notes.find(n => n.id === noteId);
-    if (!note) return;
-
-    const updated = {
-      ...note,
-      text: editNoteText.trim()
-    };
-
-    const saved = await storage.savePrivateNote(updated);
-    toast.success('Nota actualizada');
-    setNotes(prev => prev.map(n => n.id === noteId ? saved : n));
-    setEditingNoteId(null);
-    setEditNoteText('');
-  }
-
-  async function handleDeleteNote(noteId) {
-    if (!window.confirm("¿Seguro que deseas eliminar esta nota privada de la ficha?")) return;
-    await storage.deletePrivateNote(noteId);
-    toast.success('Nota eliminada');
-    setNotes(prev => prev.filter(n => n.id !== noteId));
-  }
-
   return (
     <div className="cm__detail">
       {/* Cabecera de Ficha: nombre con flechas, una línea de datos y, a la
@@ -358,66 +332,65 @@ function ClientDetail({
       />
 
       <div className="cm__detail-body">
-      {/* Tabs */}
-      <div className="cm__detail-tabs">
-        <button className={`cm__detail-tab-btn ${activeTab === 'info' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('info')}>
-          Información
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'assessments' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('assessments')}>
-          Valoraciones
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'marks' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('marks')}>
-          Marcas
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'tracking' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('tracking')}>
-          Seguimiento
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'loads' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('loads')}>
-          Cargas
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'workouts' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('workouts')}>
-          Historial Entrenamientos
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'programs' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('programs')}>
-          Programas
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'calendar' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('calendar')}>
-          Calendario
-        </button>
-        <button className={`cm__detail-tab-btn ${activeTab === 'notes' ? 'cm__detail-tab-btn--active' : ''}`} onClick={() => setActiveTab('notes')}>
-          Notas Privadas ({notes.length})
-        </button>
+      {/* Pestañas (la activa va en la URL: ?tab=) */}
+      <div className="cm__detail-tabs" role="tablist" aria-label="Secciones de la ficha">
+        {TABS.map(t => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`cm-tab-${t.id}`}
+            aria-selected={activeTab === t.id}
+            aria-controls="cm-tabpanel"
+            className={`cm__detail-tab-btn ${activeTab === t.id ? 'cm__detail-tab-btn--active' : ''}`}
+            onClick={() => setActiveTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Tab Contents */}
-      <div className="cm__detail-tab-content">
-        {activeTab === 'info' && (
+      {/* Contenido de la pestaña */}
+      <div className="cm__detail-tab-content" id="cm-tabpanel" role="tabpanel" aria-labelledby={`cm-tab-${activeTab}`}>
+        {activeTab === 'resumen' && (
+          <ClientSummary client={client} onOpenTab={setActiveTab} />
+        )}
+
+        {activeTab === 'informacion' && (
           <div className="cm__info-grid">
             <div className="cm__info-card">
               <h3 className="cm__info-card-title">Datos Personales</h3>
               <div className="cm__info-list">
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Fecha de Nacimiento:</span>
-                  <span className="cm__info-item-value">{client.birthDate || 'No declarada'}</span>
-                </div>
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Edad calculada:</span>
-                  <span className="cm__info-item-value">{age ? `${age} años` : 'N/A'}</span>
-                </div>
+                {client.birthDate && (
+                  <div className="cm__info-item">
+                    <span className="cm__info-item-label">Fecha de Nacimiento:</span>
+                    <span className="cm__info-item-value">{client.birthDate}</span>
+                  </div>
+                )}
+                {age !== '' && (
+                  <div className="cm__info-item">
+                    <span className="cm__info-item-label">Edad calculada:</span>
+                    <span className="cm__info-item-value">{age} años</span>
+                  </div>
+                )}
                 <div className="cm__info-item">
                   <span className="cm__info-item-label">Sexo:</span>
                   <span className="cm__info-item-value" style={{ textTransform: 'capitalize' }}>
                     {client.gender === 'male' ? 'Masculino' : client.gender === 'female' ? 'Femenino' : 'Otro'}
                   </span>
                 </div>
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Teléfono:</span>
-                  <span className="cm__info-item-value">{client.phone || 'N/A'}</span>
-                </div>
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Email:</span>
-                  <span className="cm__info-item-value">{client.email || 'N/A'}</span>
-                </div>
+                {client.phone && (
+                  <div className="cm__info-item">
+                    <span className="cm__info-item-label">Teléfono:</span>
+                    <span className="cm__info-item-value">{client.phone}</span>
+                  </div>
+                )}
+                {client.email && (
+                  <div className="cm__info-item">
+                    <span className="cm__info-item-label">Email:</span>
+                    <span className="cm__info-item-value">{client.email}</span>
+                  </div>
+                )}
                 <div className="cm__info-item">
                   <span className="cm__info-item-label">Cuenta de acceso:</span>
                   <span className="cm__info-item-value">
@@ -470,6 +443,7 @@ function ClientDetail({
               </div>
             </div>
 
+            {(datosDeportivos.length > 0 || client.height || client.weight) && (
             <div className="cm__info-card">
               <h3 className="cm__info-card-title">Ficha Deportiva</h3>
               <div className="cm__info-list">
@@ -479,36 +453,59 @@ function ClientDetail({
                     <span className="cm__info-item-value">{valor}</span>
                   </div>
                 ))}
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Altura:</span>
-                  <span className="cm__info-item-value">{client.height ? `${client.height} cm` : 'N/A'}</span>
-                </div>
-                <div className="cm__info-item">
-                  <span className="cm__info-item-label">Peso Corporal:</span>
-                  <span className="cm__info-item-value">{client.weight ? `${client.weight} kg` : 'N/A'}</span>
-                </div>
+                {client.height && (
+                  <div className="cm__info-item">
+                    <span className="cm__info-item-label">Altura:</span>
+                    <span className="cm__info-item-value">{client.height} cm</span>
+                  </div>
+                )}
+                {client.weight && (
+                  <div className="cm__info-item">
+                    <span className="cm__info-item-label">Peso Corporal:</span>
+                    <span className="cm__info-item-value">{client.weight} kg</span>
+                  </div>
+                )}
               </div>
             </div>
+            )}
           </div>
         )}
 
-        {activeTab === 'assessments' && (
-          <AssessmentTab clientId={client.id} />
+        {activeTab === 'valoracion' && (
+          <div className="cm__stack">
+            <AssessmentTab clientId={client.id} />
+            <section className="cm__section" aria-label="Marcas 1RM">
+              <h3 className="cm__section-title">Marcas (1RM)</h3>
+              <ClientMarks clientId={client.id} />
+            </section>
+          </div>
         )}
 
-        {activeTab === 'marks' && (
-          <ClientMarks clientId={client.id} />
+        {activeTab === 'seguimiento' && (
+          <div className="cm__stack">
+            <SegmentedControl
+              ariaLabel="Sección de seguimiento"
+              options={[{ value: 'resumen', label: 'Resumen' }, { value: 'cargas', label: 'Cargas' }]}
+              value={trackSub}
+              onChange={setTrackSub}
+            />
+            {trackSub === 'cargas' ? <ClientLoads clientId={client.id} /> : <ClientTracking clientId={client.id} />}
+          </div>
         )}
 
-        {activeTab === 'tracking' && (
-          <ClientTracking clientId={client.id} />
-        )}
-
-        {activeTab === 'loads' && (
-          <ClientLoads clientId={client.id} />
-        )}
-
-        {activeTab === 'workouts' && (
+        {activeTab === 'historial' && (
+          <div className="cm__stack">
+            <SegmentedControl
+              ariaLabel="Vista del historial"
+              options={[{ value: 'lista', label: 'Lista' }, { value: 'calendario', label: 'Calendario' }]}
+              value={historySub}
+              onChange={setHistorySub}
+            />
+            {historySub === 'calendario' ? (
+              <div className="cm__detail-section">
+                <ClientCalendarTab clientId={client.id} />
+              </div>
+            ) : (
           <div className="cm__workouts-list" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {results.filter(r => r.status === 'completed' || r.status === 'submitted').sort((a, b) => new Date(b.performedAt || b.createdAt) - new Date(a.performedAt || a.createdAt)).map(res => {
               const assign = workouts.find(w => w.id === res.workoutAssignmentId);
@@ -519,10 +516,10 @@ function ClientDetail({
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
                     <div>
                       <h4 style={{ margin: 0, fontSize: '1rem' }}>
-                        {isFree ? `🌟 ${res.freeSessionTitle || 'Sesión Libre'} (${res.freeSessionActivityType})` : (assign?.plannedSnapshot?.name || 'Sesión Programada')}
+                        {isFree ? `${res.freeSessionTitle || 'Sesión libre'}${res.freeSessionActivityType ? ` (${res.freeSessionActivityType})` : ''}` : (assign?.plannedSnapshot?.name || 'Sesión Programada')}
                       </h4>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                        📅 Completado el {formatDate(res.performedAt || res.createdAt)}
+                        Completada el {formatDate(res.performedAt || res.createdAt)}
                         {res.durationMinutes ? ` · ${res.durationMinutes} min` : ''}
                       </span>
                     </div>
@@ -582,96 +579,20 @@ function ClientDetail({
               </div>
             )}
           </div>
+            )}
+          </div>
         )}
 
-        {activeTab === 'programs' && (
+        {activeTab === 'programas' && (
           <div className="cm__detail-section">
             <ClientPrograms client={client} />
           </div>
         )}
 
-        {activeTab === 'calendar' && (
-          <div className="cm__detail-section">
-            <ClientCalendarTab clientId={client.id} />
-          </div>
-        )}
-
-        {/* Notas Privadas */}
-        {activeTab === 'notes' && (
-          <div>
-            <div className="cm__notes-timeline">
-              {notes.length === 0 ? (
-                <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem', textAlign: 'center', padding: '24px 0' }}>
-                  No hay anotaciones privadas guardadas para este cliente.
-                </p>
-              ) : (
-                notes.map(note => (
-                  <div key={note.id} className="cm__note-card">
-                    <div className="cm__note-header">
-                      <span className="cm__note-date">
-                        Creado: {formatDateTime(note.createdAt)}
-                        {note.updatedAt !== note.createdAt && ` (Modificado: ${formatDateTime(note.updatedAt)})`}
-                      </span>
-                      <div className="cm__note-actions">
-                        <button
-                          className="el__cat-action-btn el__cat-action-btn--cancel"
-                          style={{ width: '24px', height: '24px', borderWidth: '1px' }}
-                          title="Editar nota"
-                          onClick={() => {
-                            setEditingNoteId(note.id);
-                            setEditNoteText(note.text);
-                          }}
-                        >
-                          ✎
-                        </button>
-                        <button
-                          className="el__cat-action-btn el__cat-action-btn--cancel"
-                          style={{ width: '24px', height: '24px', borderColor: '#fcc', color: '#e53e3e' }}
-                          title="Eliminar nota"
-                          onClick={() => handleDeleteNote(note.id)}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </div>
-
-                    {editingNoteId === note.id ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px' }}>
-                        <textarea
-                          className="el__input el__input--textarea"
-                          value={editNoteText}
-                          onChange={e => setEditNoteText(e.target.value)}
-                        />
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                          <button className="el__btn el__btn--ghost" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEditingNoteId(null)}>
-                            Cancelar
-                          </button>
-                          <button className="el__btn el__btn--primary" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => handleSaveEditNote(note.id)}>
-                            Guardar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="cm__note-text">{note.text}</p>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            <form onSubmit={handleAddNote} className="cm__note-form">
-              <h4 style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--gray-800)' }}>Nueva anotación (Solo visible para ti)</h4>
-              <textarea
-                className="el__input el__input--textarea"
-                placeholder="Escribe comentarios de rendimiento, historial médico o apuntes sobre cargas de entrenamiento..."
-                value={newNoteText}
-                onChange={e => setNewNoteText(e.target.value)}
-                required
-              />
-              <button type="submit" className="el__btn el__btn--primary" style={{ alignSelf: 'flex-end' }}>
-                Añadir Nota
-              </button>
-            </form>
+        {activeTab === 'chat' && (
+          <div className="cm__placeholder">
+            <MessageSquare size={28} strokeWidth={1.5} aria-hidden="true" />
+            <p>El chat con este cliente llegará pronto.</p>
           </div>
         )}
       </div>
@@ -778,18 +699,6 @@ export default function ClientManager() {
     }).catch(err => console.error('Error cargando el resumen de clientes', err));
     return () => { cancelled = true; };
   }, []);
-
-  // Color estable por entrenador, el mismo que usa el calendario
-  const coachColors = useMemo(
-    () => buildCoachColorMap(coaches.map(c => c.uid || c.id)),
-    [coaches]
-  );
-
-  const coachName = (coachId) => {
-    if (!coachId) return null;
-    const c = coaches.find(x => String(x.uid || x.id) === String(coachId));
-    return c ? (c.fullName || c.email) : 'Entrenador';
-  };
 
   // Limpiar filtros
   const handleClearFilters = () => {
@@ -1159,7 +1068,7 @@ export default function ClientManager() {
           </div>
 
           {showLoads && filteredClients.length > 0 ? (
-            <TeamLoads clients={filteredClients} onOpen={(id) => setSearchParams({ cliente: String(id), pestana: 'cargas' })} />
+            <TeamLoads clients={filteredClients} onOpen={(id) => setSearchParams({ cliente: String(id), tab: 'seguimiento' })} />
           ) : filteredClients.length === 0 ? (
             <div className="cm__empty">
               <p>{clients.length === 0 ? 'Todavía no hay clientes.' : 'No hay clientes con estos filtros.'}</p>

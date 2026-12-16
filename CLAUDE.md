@@ -97,6 +97,14 @@ seguridad va en `firestore.rules`:
   una línea de datos (edad, altura, peso, sexo, grupo, entrenador; lo que no
   existe no se muestra) y, a la derecha, Volver, Editar perfil y el menú "…"
   con Eliminar. El owner cambia el entrenador con el desplegable de esa línea.
+- Pestañas de la ficha (9c · parte 3), en la URL como `?cliente=ID&tab=...`:
+  `resumen` (por defecto, `ClientSummary`) · `informacion` (datos personales,
+  ficha deportiva, cuenta e invitación) · `valoracion` (`AssessmentTab` + Marcas
+  1RM + Objetivos y limitantes) · `seguimiento` (control Resumen/Cargas:
+  `ClientTracking` / `ClientLoads`) · `historial` (control Lista/Calendario) ·
+  `programas` · `chat` (vacío por ahora). Los enlaces antiguos `?pestana=` aún
+  se entienden. La pestaña "Notas Privadas" se quitó de la interfaz, pero la
+  colección `private_notes` no se ha tocado ni se ha borrado ningún dato.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`
@@ -218,7 +226,7 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
     Semanas de lunes a domingo; ratio = última semana completa / media de las 4
     anteriores, banda 0,8–1,3, aviso en Hoy por encima de 1,5.
   - Gráficos: `ui/Chart.jsx` (SVG propio, sin librerías). La ficha del cliente
-    tiene la pestaña "Seguimiento" (`ClientTracking`, `?pestana=seguimiento`).
+    tiene la pestaña "Seguimiento" (`ClientTracking`, `?tab=seguimiento`).
   - Seguimiento de cargas por ejercicio (parte 4): `trackLoads` en el ejercicio de la
     biblioteca (casilla en su ventana, filtro "Con seguimiento" y selección múltiple
     con "Activar seguimiento de cargas" / "Quitar"; solo fuerza). En una sesión cada
@@ -231,7 +239,7 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
     RIR objetivo, que si se prescribió RPE es 10 − RPE). `rirLogged` por serie;
     los resultados antiguos sin RIR siguen contando.
   - Analítica de cargas (parte 5): pestaña "Cargas" de la ficha (`ClientLoads`,
-    `?pestana=cargas`; sustituye a "Analítica de Ejercicios"). Todas las cifras salen
+    `?tab=seguimiento`, subvista "Cargas"; sustituye a "Analítica de Ejercicios"). Todas las cifras salen
     de `utils/loadAnalytics.js` (con tests en `test/loadAnalytics.test.js`):
     1RM estimado con Epley sobre repeticiones posibles (hechas + RIR, máx. 12; sin
     RIR, las hechas y "menos fiable"), % 1RM sobre la Marca o, si no hay, el mejor

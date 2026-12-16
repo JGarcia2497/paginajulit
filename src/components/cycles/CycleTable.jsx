@@ -325,7 +325,7 @@ export function MissingMarksNotice({ count, client }) {
     <p className="cyt__missing" role="status">
       <AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
       <strong>{count}</strong> ejercicio{count === 1 ? '' : 's'} sin Marca
-      <Link to={`/coach/clients?cliente=${client.id}&pestana=marcas`}>Ir a la ficha de {client.firstName}</Link>
+      <Link to={`/coach/clients?cliente=${client.id}&tab=valoracion`}>Ir a la ficha de {client.firstName}</Link>
     </p>
   );
 }

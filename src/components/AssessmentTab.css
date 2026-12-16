@@ -45,6 +45,8 @@
 
 .as__section-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--gray-200);
