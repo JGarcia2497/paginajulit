@@ -4,7 +4,7 @@ import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate, formatDateTime } from '../utils/dateUtils';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Tags, Plus, ArrowLeft, Pencil, Trash2 } from 'lucide-react';
+import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { catalogPath } from '../utils/catalogLinks';
 import AssessmentTab from './AssessmentTab';
@@ -14,6 +14,11 @@ import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
 import TeamLoads from './TeamLoads';
 import SegmentedControl from './ui/SegmentedControl';
+import FilterSelect from './ui/FilterSelect';
+import { ClientCards, ClientTable, fullName } from './ClientListViews';
+import { buildClientsOverview } from '../utils/clientsOverview';
+import { useStoredState } from '../hooks/useStoredState';
+import { toDateKey } from '../utils/dateUtils';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { buildCoachColorMap, SIN_ENTRENADOR_COLOR } from './CalendarGrid';
 import { useAuth } from '../contexts/AuthProvider';
@@ -642,8 +647,12 @@ export default function ClientManager() {
   const [search, setSearch] = useState('');
   const [selectedGroupFilter, setSelectedGroupFilter] = useState('Todos');
   const [selectedCoachFilter, setSelectedCoachFilter] = useState('Todos');
-  const [listView, setListView] = useState('lista'); // 'lista' | 'cargas'
-  const [sortOrder, setSortOrder] = useState('name-asc');
+  // Vista elegida (tarjetas o lista): se recuerda en este navegador. "Cargas"
+  // es una tercera pantalla que no se recuerda.
+  const [vista, setVista] = useStoredState('julit.clientes.vista', 'tarjetas');
+  const [showLoads, setShowLoads] = useState(false);
+  const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
+  const [overview, setOverview] = useState(null);
 
   /* Ficha abierta: va en la URL (/coach/clients?cliente=<id>) para que otras
      pantallas (Hoy) puedan abrir una ficha concreta y "atrás" la cierre. */
@@ -694,6 +703,22 @@ export default function ClientManager() {
     loadData();
   }, [isOwner]);
 
+  // Próxima sesión, programa y adherencia de cada cliente: tres consultas de
+  // la organización en paralelo (no una por cliente).
+  useEffect(() => {
+    let cancelled = false;
+    const today = toDateKey(new Date());
+    const shift = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return toDateKey(d); };
+    Promise.all([
+      storage.getWorkoutAssignmentsInRange(shift(-30), shift(365)),
+      storage.getProgramAssignments(),
+      storage.getPrograms(),
+    ]).then(([assignments, programAssignments, programs]) => {
+      if (!cancelled) setOverview(buildClientsOverview({ assignments, programAssignments, programs }, today));
+    }).catch(err => console.error('Error cargando el resumen de clientes', err));
+    return () => { cancelled = true; };
+  }, []);
+
   // Color estable por entrenador, el mismo que usa el calendario
   const coachColors = useMemo(
     () => buildCoachColorMap(coaches.map(c => c.uid || c.id)),
@@ -711,8 +736,31 @@ export default function ClientManager() {
     setSearch('');
     setSelectedGroupFilter('Todos');
     setSelectedCoachFilter('Todos');
-    setSortOrder('name-asc');
   };
+
+  const groupLabel = (c) => [...getClientGroupIds(c), ...getClientSubgroupIds(c)]
+    .map(id => groupDisplayName(id, groups, subgroups))
+    .filter(Boolean)
+    .join(', ');
+
+  const handleSort = (key) => setSort(prev => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+
+  // Opciones del filtro de grupo, cada una con su número de clientes
+  const groupFilterOptions = useMemo(() => {
+    const count = (id) => clients.filter(c => clientInGroup(c, id, subgroups)).length;
+    const opts = buildGroupOptions(groups, subgroups).map(o => ({
+      value: o.id,
+      label: o.isSubgroup ? `↳ ${o.name}` : o.name,
+      count: count(o.id),
+    }));
+    const none = clients.filter(c => getClientGroupIds(c).length === 0 && getClientSubgroupIds(c).length === 0).length;
+    return [...opts, { value: 'none', label: 'Sin grupo', count: none }];
+  }, [clients, groups, subgroups]);
+
+  const coachFilterOptions = useMemo(() => [
+    ...coaches.map(c => ({ value: String(c.uid || c.id), label: c.fullName || c.email })),
+    { value: 'none', label: 'Sin entrenador' },
+  ], [coaches]);
 
   /* ── Lista de clientes filtrada ── */
   const filteredClients = useMemo(() => {
@@ -752,18 +800,32 @@ export default function ClientManager() {
       }
     }
 
-    // 5. Ordenación
+    // 5. Ordenación (por columna; el nombre desempata)
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    const byName = (a, b) => fullName(a).localeCompare(fullName(b), 'es');
+    const info = (c) => overview?.[String(c.id)] || {};
+    const text = {
+      name: fullName,
+      group: groupLabel,
+      program: (c) => info(c).program || '',
+    };
     const sorted = [...result];
-    if (sortOrder === 'name-asc') {
-      sorted.sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
-    } else if (sortOrder === 'name-desc') {
-      sorted.sort((a, b) => `${b.firstName} ${b.lastName}`.localeCompare(`${a.firstName} ${a.lastName}`));
-    } else if (sortOrder === 'newest') {
-      sorted.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    }
+    sorted.sort((a, b) => {
+      let r = 0;
+      if (sort.key === 'next') {
+        const x = info(a).nextDate || '9999';
+        const y = info(b).nextDate || '9999';
+        r = x.localeCompare(y);
+      } else if (sort.key === 'adherence') {
+        r = (info(a).pct ?? -1) - (info(b).pct ?? -1);
+      } else {
+        r = (text[sort.key] || fullName)(a).localeCompare((text[sort.key] || fullName)(b), 'es');
+      }
+      return r !== 0 ? r * dir : byName(a, b);
+    });
 
     return sorted;
-  }, [clients, search, selectedGroupFilter, selectedCoachFilter, sortOrder, groups, subgroups]);
+  }, [clients, search, selectedGroupFilter, selectedCoachFilter, sort, overview, groups, subgroups]);
 
   /* ── Procesamiento de Foto con Canvas y Fondo Blanco ── */
   const handleImageChange = (e) => {
@@ -960,7 +1022,7 @@ export default function ClientManager() {
       ) : (
         <>
           <PageHeader
-            title="Clientes"
+            title={<>Clientes <span className="cm__count" aria-label={`${filteredClients.length} clientes`}>· {filteredClients.length}</span></>}
             subtitle="Gestiona y revisa los datos de tus deportistas y grupos de entrenamiento."
             actions={
               <>
@@ -976,143 +1038,74 @@ export default function ClientManager() {
             }
           />
 
-          {/* Filtros */}
+          {/* Filtros: mismo alto y estilo (44 px) que en Entrenamientos y Ejercicios */}
           <div className="cm__toolbar">
             <div className="cm__search-wrap">
-              <svg className="cm__search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
+              <Search className="cm__search-icon" size={16} strokeWidth={2.25} aria-hidden="true" />
               <input
                 type="text"
                 className="cm__search"
-                placeholder="Buscar por nombre, posición, nivel, deporte o grupo..."
+                placeholder="Buscar cliente por nombre"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 aria-label="Buscar clientes"
               />
               {search && (
-                <button className="cm__search-clear" onClick={() => setSearch('')} aria-label="Limpiar búsqueda">
-                  ✕
+                <button type="button" className="cm__search-clear" onClick={() => setSearch('')} aria-label="Limpiar búsqueda">
+                  <X size={12} strokeWidth={2.5} aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            <div className="cm__select-wrap">
-              <select className="cm__select" value={selectedGroupFilter} onChange={e => setSelectedGroupFilter(e.target.value)} aria-label="Filtrar por grupo">
-                <option value="Todos">Grupo: Todos</option>
-                <option value="none">Sin grupo</option>
-                {buildGroupOptions(groups, subgroups).map(o => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-            </div>
+            <FilterSelect
+              className="cm__filter"
+              placeholder="Grupo"
+              searchPlaceholder="Buscar grupo…"
+              ariaLabel="Filtrar por grupo"
+              value={selectedGroupFilter === 'Todos' ? null : selectedGroupFilter}
+              options={groupFilterOptions}
+              onChange={v => setSelectedGroupFilter(v || 'Todos')}
+              renderOption={o => (
+                <>
+                  <span className="fsel__option-label">{o.label}</span>
+                  <span className="cm__opt-count">{o.count}</span>
+                </>
+              )}
+            />
 
             {isOwner && (
-              <div className="cm__select-wrap">
-                <select className="cm__select" value={selectedCoachFilter} onChange={e => setSelectedCoachFilter(e.target.value)} aria-label="Filtrar por entrenador">
-                  <option value="Todos">Entrenador: Todos</option>
-                  {coaches.map(c => (
-                    <option key={c.uid || c.id} value={c.uid || c.id}>{c.fullName || c.email}</option>
-                  ))}
-                  <option value="none">Sin entrenador</option>
-                </select>
-              </div>
+              <FilterSelect
+                className="cm__filter"
+                placeholder="Entrenador"
+                searchPlaceholder="Buscar entrenador…"
+                ariaLabel="Filtrar por entrenador"
+                value={selectedCoachFilter === 'Todos' ? null : selectedCoachFilter}
+                options={coachFilterOptions}
+                onChange={v => setSelectedCoachFilter(v || 'Todos')}
+              />
             )}
 
-            <div className="cm__select-wrap">
-              <select className="cm__select" value={sortOrder} onChange={e => setSortOrder(e.target.value)} aria-label="Ordenar listado">
-                <option value="name-asc">Nombre (A-Z)</option>
-                <option value="name-desc">Nombre (Z-A)</option>
-                <option value="newest">Más reciente</option>
-              </select>
-            </div>
-
-            {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos' || sortOrder !== 'name-asc') && (
-              <button className="el__btn el__btn--ghost" onClick={handleClearFilters} style={{ padding: '8px 12px', fontSize: '0.8rem' }}>
-                Limpiar filtros
-              </button>
-            )}
-          </div>
-
-          <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--gray-400)' }}>
-              Mostrando <strong>{filteredClients.length}</strong> de {clients.length} clientes.
-            </span>
             <SegmentedControl
               ariaLabel="Vista de clientes"
-              options={[{ value: 'lista', label: 'Fichas' }, { value: 'cargas', label: 'Cargas' }]}
-              value={listView}
-              onChange={setListView}
+              options={[{ value: 'tarjetas', label: 'Tarjetas' }, { value: 'lista', label: 'Lista' }, { value: 'cargas', label: 'Cargas' }]}
+              value={showLoads ? 'cargas' : vista}
+              onChange={v => { if (v === 'cargas') { setShowLoads(true); } else { setShowLoads(false); setVista(v); } }}
             />
           </div>
 
-          {listView === 'cargas' && filteredClients.length > 0 ? (
+          {showLoads && filteredClients.length > 0 ? (
             <TeamLoads clients={filteredClients} onOpen={(id) => setSearchParams({ cliente: String(id), pestana: 'cargas' })} />
-          ) : /* Tarjetas */ filteredClients.length === 0 ? (
+          ) : filteredClients.length === 0 ? (
             <div className="cm__empty">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" strokeWidth="1.5" strokeLinecap="round">
-                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
-              </svg>
-              <p>No se encontraron clientes.</p>
-              <span>Prueba a limpiar filtros o añade un deportista nuevo.</span>
+              <p>{clients.length === 0 ? 'Todavía no hay clientes.' : 'No hay clientes con estos filtros.'}</p>
+              {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos') && (
+                <button type="button" className="el__btn el__btn--ghost" onClick={handleClearFilters}>Quitar filtros</button>
+              )}
             </div>
+          ) : vista === 'lista' ? (
+            <ClientTable clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={setSelectedClientId} sort={sort} onSort={handleSort} />
           ) : (
-            <div className="cm__grid" role="list">
-              {filteredClients.map(c => {
-                // Grupos y subgrupos del deportista (los que ya no existen se
-                // omiten).
-                const groupNames = [...getClientGroupIds(c), ...getClientSubgroupIds(c)]
-                  .map(id => groupDisplayName(id, groups, subgroups))
-                  .filter(Boolean);
-
-                return (
-                  <article key={c.id} className="cm__card" onClick={() => setSelectedClientId(c.id)} role="listitem">
-                    <div className="cm__card-avatar-wrap">
-                      {c.image ? (
-                        <img src={c.image} alt={c.firstName} className="cm__card-avatar" />
-                      ) : (
-                        <div className="cm__card-avatar-fallback">
-                          {c.firstName[0]}
-                        </div>
-                      )}
-                    </div>
-                    
-                    <h3 className="cm__card-name">{c.firstName} {c.lastName}</h3>
-                    {groupNames.length > 0 && (
-                      <div className="cm__card-badges gp__chips" style={{ justifyContent: 'center' }}>
-                        {groupNames.map(name => (
-                          <span key={name} className="gp__chip">{name}</span>
-                        ))}
-                      </div>
-                    )}
-
-                    {isOwner && (
-                      <span className="cm__card-coach">
-                        <span
-                          className="cm__card-coach-dot"
-                          style={{ backgroundColor: c.coachId ? (coachColors[String(c.coachId)] || SIN_ENTRENADOR_COLOR) : SIN_ENTRENADOR_COLOR }}
-                        />
-                        {coachName(c.coachId) || 'Sin entrenador'}
-                      </span>
-                    )}
-
-                    {/* Toda la tarjeta responde al clic con ratón; con teclado
-                        (Tab + Enter/Espacio) se usa este botón. */}
-                    <button
-                      type="button"
-                      className="el__btn el__btn--ghost el__card-btn"
-                      aria-label={`Ver ficha de ${c.firstName} ${c.lastName}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedClientId(c.id);
-                      }}
-                    >
-                      Ver Ficha
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
+            <ClientCards clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={setSelectedClientId} />
           )}
         </>
       )}
