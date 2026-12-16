@@ -10,6 +10,7 @@ import { catalogPath } from '../utils/catalogLinks';
 import ClientPrograms from './ClientPrograms';
 import ClientSummary from './ClientSummary';
 import AssessmentForm from './assessment/AssessmentForm';
+import AssessmentPdfViewer from './assessment/AssessmentPdfViewer';
 import ValoracionTab from './assessment/ValoracionTab';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
@@ -111,6 +112,17 @@ function ClientDetail({
   // Formulario de valoración abierto ({ section }) y recarga de la pestaña al cerrarlo
   const [assessmentForm, setAssessmentForm] = useState(null);
   const [assessmentReload, setAssessmentReload] = useState(0);
+  const [pdfView, setPdfView] = useState(null);
+  const openAssessmentPdf = async (assessment, mode) => {
+    if (mode === 'view') { setPdfView(assessment); return; }
+    try {
+      const { downloadAssessmentPdf } = await import('../utils/assessmentPdf');
+      downloadAssessmentPdf(assessment, { client, coachName: coachLabel === 'Sin asignar' ? '' : coachLabel });
+    } catch (err) {
+      console.error(err);
+      toast.error('No se pudo generar el PDF');
+    }
+  };
   // Workouts data
   const [workouts, setWorkouts] = useState([]);
   const [results, setResults] = useState([]);
@@ -251,7 +263,7 @@ function ClientDetail({
           client={client}
           options={assessmentForm}
           onClose={() => { setAssessmentForm(null); setAssessmentReload(n => n + 1); }}
-          onSaved={(saved, patched) => { if (patched) setClient(patched); setAssessmentForm(null); setAssessmentReload(n => n + 1); }}
+          onSaved={(saved, patched) => { if (patched) setClient(patched); setAssessmentForm(null); setAssessmentReload(n => n + 1); openAssessmentPdf(saved, 'view'); }}
         />
       </div>
     );
@@ -259,6 +271,7 @@ function ClientDetail({
 
   return (
     <div className="cm__detail">
+      {pdfView && <AssessmentPdfViewer assessment={pdfView} client={client} coachName={coachLabel === 'Sin asignar' ? '' : coachLabel} onClose={() => setPdfView(null)} />}
       {/* Cabecera de Ficha: nombre con flechas, una línea de datos y, a la
           derecha, Volver, Editar perfil y el menú "…" (Eliminar). */}
       <PageHeader
@@ -396,7 +409,7 @@ function ClientDetail({
         )}
 
         {activeTab === 'valoracion' && (
-          <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} reloadKey={assessmentReload} />
+          <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} onPdf={openAssessmentPdf} reloadKey={assessmentReload} />
         )}
 
         {activeTab === 'seguimiento' && (

@@ -144,6 +144,11 @@ seguridad va en `firestore.rules`:
   ficha con los apartados 1 y 2 (`clientPatch`) y escribe los tests en `test_results`
   (la fila guarda `resultId` para no duplicar). La primera valoración copia a texto
   lo que había en anamnesis, `client_goals` y `client_limitations` (sin borrarlos).
+- PDF de la valoración (9d · parte 5): `utils/assessmentPdf.js` (jsPDF, A4, se crea
+  al ver o descargar desde lo guardado; tabla cuantitativa con los tests de la propia
+  valoración; paginación "1/4"; archivo "Valoracion Nombre Apellido AAAA-MM-DD.pdf") y
+  `assessment/AssessmentPdfViewer.jsx` (iframe con blob, Descargar y Cerrar). Al
+  "Guardar y generar PDF" se abre la vista previa.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`

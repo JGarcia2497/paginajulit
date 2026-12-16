@@ -123,3 +123,12 @@
   .af__nav { width: 100%; }
   .af__btn--primary { flex: 1 1 100%; justify-content: center; order: -1; }
 }
+
+/* ─── Vista previa del PDF (9d · parte 5) ─── */
+.apv { display: flex; flex-direction: column; height: min(92vh, 900px); padding: 0; }
+.apv__head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--gray-200); }
+.apv__title { margin: 0; flex: 1; font-size: 15px; font-weight: 600; color: var(--gray-900); min-width: 0; }
+.apv__btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--white); font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.apv__btn--ghost { background: var(--white); color: var(--gray-700); border-color: var(--gray-200); font-weight: 400; }
+.apv__frame { flex: 1; width: 100%; border: 0; background: var(--gray-100); }
+.apv__msg { padding: 16px; color: var(--red); font-size: 14px; }
