@@ -124,6 +124,14 @@ seguridad va en `firestore.rules`:
   último test o de las Marcas; peso y texto, a mano; progreso inicio → meta).
   Se gestionan en la pestaña Valoración (`ClientGoals`) y las activas salen en
   el Resumen (tarjeta "Objetivos y limitantes" y cifra "Molestias activas").
+- Valoraciones (9d): `clients/{id}/assessments` (subcolección; solo entrenador
+  u owner, el deportista NO las ve). Modelo y funciones en
+  `utils/assessments.js`: `sections` (apartado → campos de texto libre), `quant`
+  (tests del catálogo), estado `draft` | `saved`. Los apartados 1 y 2 se
+  sincronizan con la ficha del cliente (`clients/{id}`). El Resumen enseña el
+  texto de Objetivos y Limitantes de la última valoración (`ui/ClampText`); sin
+  valoraciones usa los objetivos y limitantes de la 9c (`client_goals`,
+  `client_limitations`), que siguen en la base de datos pero ya no se editan.
 - `src/pages/`: acceso (Login, Register solo con `?token`, ForgotPassword,
   InvitePage).
 - `src/components/`: pantallas y modales. Las grandes: `ClientManager`

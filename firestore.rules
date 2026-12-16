@@ -213,6 +213,32 @@ service cloud.firestore {
         || (isCoach() && resource.data.coachId == request.auth.uid);
     }
 
+    // ── Valoraciones del deportista (fase 9d): clients/{clientId}/assessments ──
+    // Datos personales y de lesiones: solo el entrenador del cliente u owner de
+    // su organización. El deportista NO las lee ni las escribe.
+    function canManageAssessments(clientId) {
+      return (isOwner() && belongsToOrganization(clientDoc(clientId).orgId))
+        || (isCoach() && clientDoc(clientId).coachId == request.auth.uid);
+    }
+    function validAssessment(data, clientId) {
+      return data.keys().hasOnly(['id', 'orgId', 'clientId', 'status', 'date', 'savedAt', 'createdBy', 'createdAt', 'updatedAt', 'sections', 'quant'])
+        && data.clientId == clientId
+        && data.orgId == clientDoc(clientId).orgId
+        && data.status in ['draft', 'saved']
+        && data.sections is map
+        && data.get('quant', []) is list
+        && data.get('quant', []).size() <= 80
+        && (data.get('date', null) == null || (data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+    }
+    match /clients/{clientId}/assessments/{assessmentId} {
+      allow read: if canManageAssessments(clientId);
+      allow create: if canManageAssessments(clientId)
+        && validAssessment(request.resource.data, clientId);
+      allow update: if canManageAssessments(clientId)
+        && validAssessment(request.resource.data, clientId);
+      allow delete: if canManageAssessments(clientId);
+    }
+
     match /client_invitations/{inviteId} {
       // Leer una invitación concreta exige conocer su id (el hash del token
       // del enlace). Listar, solo el entrenador del cliente u owner (para

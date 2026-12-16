@@ -113,3 +113,7 @@
   color: var(--orange-text);
 }
 .cs__chip strong { font-size: 13px; font-weight: 600; }
+
+.cs__text-block { display: flex; flex-direction: column; gap: 2px; }
+.cs__text-block + .cs__text-block { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--gray-100); }
+.cs__text-label { font-size: 12px; font-weight: 600; color: var(--gray-500); }

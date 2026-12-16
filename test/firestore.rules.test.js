@@ -450,6 +450,54 @@ describe('Firestore Security Rules', () => {
     });
   });
 
+  // ── Valoraciones (fase 9d) ──
+  describe('Valoraciones', () => {
+    const val = (clientId, extra = {}) => ({ id: 'v', orgId: 'orgA', clientId, status: 'draft', date: null, createdBy: 'coachA', createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', sections: { injuries: { current: 'Rodilla' } }, quant: [{ testDefinitionId: 't1', value: 30 }], ...extra });
+    const col = (db, clientId) => db.collection('clients').doc(clientId).collection('assessments');
+
+    it('Sin sesión o sin ficha no se leen ni escriben', async () => {
+      await assertFails(col(getUnauthDb(), 'clientDocA').get());
+      await assertFails(col(getDb('pendingUser'), 'clientDocA').get());
+      await assertFails(col(getDb('pendingUser'), 'clientDocA').doc('x').set(val('clientDocA')));
+    });
+
+    it('El entrenador lee y escribe las de sus clientes, no las de otros', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(col(db, 'clientDocA').doc('v1').set(val('clientDocA')));
+      await assertSucceeds(col(db, 'clientDocA').get());
+      await assertSucceeds(col(db, 'clientDocA').doc('v1').update({ status: 'saved', date: '2026-12-12', savedAt: '2026-12-12T10:00:00.000Z' }));
+      await assertFails(col(db, 'clientDocA2').get());
+      await assertFails(col(db, 'clientDocA2').doc('v2').set(val('clientDocA2')));
+      await assertSucceeds(col(db, 'clientDocA').doc('v1').delete());
+    });
+
+    it('El owner escribe las de su organización, no las de otra', async () => {
+      await assertSucceeds(col(getDb('ownerA'), 'clientDocA2').doc('v2').set(val('clientDocA2')));
+      await assertFails(col(getDb('ownerB'), 'clientDocA').get());
+      await assertFails(col(getDb('ownerB'), 'clientDocA').doc('v3').set(val('clientDocA')));
+    });
+
+    it('El deportista no ve ni las suyas ni las de otro', async () => {
+      await getDb('ownerA').collection('clients').doc('clientDocA').collection('assessments').doc('mia').set(val('clientDocA'));
+      const db = getDb('clientA');
+      await assertFails(col(db, 'clientDocA').get());
+      await assertFails(col(db, 'clientDocA').doc('mia').get());
+      await assertFails(col(db, 'clientDocA').doc('nueva').set(val('clientDocA')));
+      await assertFails(col(db, 'clientDocA2').get());
+    });
+
+    it('Una valoración tiene que ser válida', async () => {
+      const db = getDb('coachA');
+      await assertFails(col(db, 'clientDocA').doc('a1').set(val('clientDocA', { status: 'hecha' })));
+      await assertFails(col(db, 'clientDocA').doc('a2').set(val('clientDocA', { date: '12 de diciembre' })));
+      await assertFails(col(db, 'clientDocA').doc('a3').set(val('clientDocA', { extra: 'x' })));
+      await assertFails(col(db, 'clientDocA').doc('a4').set(val('clientDocA', { sections: 'texto' })));
+      await assertFails(col(db, 'clientDocA').doc('a5').set(val('clientDocA', { clientId: 'clientDocA2' })));
+      await assertFails(col(db, 'clientDocA').doc('a6').set(val('clientDocA', { orgId: 'orgB' })));
+      await assertFails(col(db, 'clientDocA').doc('a7').set(val('clientDocA', { quant: Array.from({ length: 81 }, () => ({})) })));
+    });
+  });
+
   // ── Objetivos y limitantes del deportista (fase 9c) ──
   describe('Objetivos y limitantes', () => {
     const objetivo = (clientId, extra = {}) => ({ id: 'g', createdBy: 'coachA', createdAt: '2026-02-01T10:00:00.000Z', updatedAt: '2026-02-01T10:00:00.000Z', orgId: 'orgA', clientId, title: 'Press banca 100 kg', type: 'oneRm', exerciseId: 'ex2', exerciseName: 'Press banca', unit: 'kg', startValue: 80, targetValue: 100, currentValue: null, targetText: null, deadline: '2026-06-30', status: 'active', ...extra });

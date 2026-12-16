@@ -6,7 +6,8 @@ import { formatShortDay } from './today/todayUtils';
 import { exercisesWithData, buildSessions } from '../utils/loadAnalytics';
 import { oneRmOf } from '../utils/marks';
 import { adherence30, nextSession, meanRpe, tonnageWeeks, activityWeeks, currentProgram, lastTests } from '../utils/clientSummary';
-import { goalCurrent, goalProgress } from '../utils/goals';
+import { latestAssessment } from '../utils/assessments';
+import ClampText from './ui/ClampText';
 import FilterSelect from './ui/FilterSelect';
 import BarChart from './charts/BarChart';
 import LineChart from './charts/LineChart';
@@ -35,7 +36,7 @@ export default function ClientSummary({ client, onOpenTab }) {
   const today = toDateKey(new Date());
 
   const load = useCallback(async () => {
-    const [events, results, markData, testResults, definitions, programAssignments, programs, goals, limitations] = await Promise.all([
+    const [events, results, markData, testResults, definitions, programAssignments, programs, goals, limitations, assessments] = await Promise.all([
       ok(storage.getCalendarEvents({ startDate: shift(-84), endDate: shift(120), clientId: client.id, includeCoachInfo: false })),
       ok(storage.getWorkoutResults(client.id)),
       ok(storage.getClientMarkData(client.id)),
@@ -45,6 +46,7 @@ export default function ClientSummary({ client, onOpenTab }) {
       ok(storage.getPrograms()),
       ok(storage.getClientGoals(client.id)),
       ok(storage.getClientLimitations(client.id)),
+      ok(storage.getAssessments(client.id)),
     ]);
     setData({
       events: (events || []).filter(e => e.type === 'workout' || e.type === 'free_session').map(e => ({ ...e, state: sessionState({ status: e.status, date: e.date, type: e.type }, toDateKey(new Date())) })).filter(e => e.state),
@@ -56,6 +58,7 @@ export default function ClientSummary({ client, onOpenTab }) {
       programs: programs || [],
       goals: goals || [],
       limitations: limitations || [],
+      assessments: assessments || [],
     });
   }, [client.id]);
 
@@ -74,13 +77,21 @@ export default function ClientSummary({ client, onOpenTab }) {
     const tests = lastTests(data.definitions, data.testResults);
     const next2 = events.filter(e => e.state === 'scheduled' && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2);
     const last3 = events.filter(e => e.state === 'completed').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
-    const ctx = { testResults: data.testResults, definitions: data.definitions, markMap };
-    const goals = data.goals.filter(g => g.status === 'active').map(g => {
-      const cur = goalCurrent(g, ctx);
-      return { ...g, cur, pct: goalProgress(g, cur) };
-    });
-    const limitations = data.limitations.filter(l => l.status === 'active').sort((a, b) => String(b.since || '').localeCompare(String(a.since || '')));
-    return { goals, limitations, adh, next, rpe, exercises, tonnage, weeks, program, tests, sessions: [...next2, ...last3], markMap };
+    // Objetivos y limitantes: el texto de la última valoración. Si aún no hay
+    // ninguna guardada se usan los objetivos y limitantes antiguos (fase 9c),
+    // que siguen en la base de datos.
+    const last = latestAssessment(data.assessments);
+    let goalsText = (last?.sections?.goals?.text || '').trim();
+    let limitations = [
+      ['Biomecánicos', last?.sections?.limitations?.biomechanical],
+      ['Otros', last?.sections?.limitations?.other],
+    ].filter(([, t]) => (t || '').trim()).map(([label, text]) => ({ label, text: text.trim() }));
+    if (!last) {
+      goalsText = data.goals.filter(g => g.status === 'active').map(g => (g.type === 'text' ? `${g.title}: ${g.targetText}` : `${g.title}${g.unit ? ` (${g.startValue ?? '—'} → ${g.targetValue} ${g.unit})` : ''}`)).join('\n');
+      const old = data.limitations.filter(l => l.status === 'active').map(l => [l.title, l.zone, l.since ? `desde ${l.since}` : ''].filter(Boolean).join(' · ')).join('\n');
+      limitations = old ? [{ label: 'Otros', text: old }] : [];
+    }
+    return { goalsText, limitations, adh, next, rpe, exercises, tonnage, weeks, program, tests, sessions: [...next2, ...last3], markMap };
   }, [data, today]);
 
   const currentExercise = view?.exercises.find(e => e.exerciseId === exerciseId) || view?.exercises[0] || null;
@@ -107,14 +118,9 @@ export default function ClientSummary({ client, onOpenTab }) {
   if (view.next) figures.push({ key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent)' });
   if (view.rpe) figures.push({ key: 'rpe', label: 'RPE medio', value: fmtNum(view.rpe.value), aux: `últimas ${view.rpe.count} sesiones`, color: 'var(--gray-400)' });
 
-  if (view.limitations.length) {
-    const zones = [...new Set(view.limitations.map(l => l.zone).filter(Boolean))];
-    figures.push({ key: 'lim', label: 'Molestias activas', value: String(view.limitations.length), aux: zones.join(', ') || view.limitations.map(l => l.title).join(', '), color: 'var(--orange)' });
-  }
-
   const hasTonnage = view.tonnage.some(w => w.tonnage > 0);
   const hasActivity = view.weeks.some(w => w.status !== 'none');
-  const hasGoals = view.goals.length > 0 || view.limitations.length > 0;
+  const hasGoals = !!view.goalsText || view.limitations.length > 0;
   const hasTop = view.tests.length > 0 || hasGoals;
 
   if (!figures.length && !hasTop && !view.exercises.length && !hasTonnage && !hasActivity && !view.program && !view.sessions.length) {
@@ -144,31 +150,18 @@ export default function ClientSummary({ client, onOpenTab }) {
                 <h3 className="cs__card-title">Objetivos y limitantes</h3>
                 <button type="button" className="cs__link" onClick={() => onOpenTab('valoracion')}>Valoración</button>
               </header>
-              {view.goals.length > 0 && (
-                <ul className="cs__goals">
-                  {view.goals.map(g => (
-                    <li key={g.id} className="cs__goal">
-                      <span className="cs__goal-name">{g.title}</span>
-                      <span className="cs__muted">
-                        {g.type === 'text' ? g.targetText : `${g.startValue !== null ? fmtNum(g.startValue) : '—'} → ${fmtNum(g.targetValue)}${g.unit ? ` ${g.unit}` : ''}`}
-                      </span>
-                      {g.pct !== null && (
-                        <div className="cs__progress" role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Progreso de ${g.title}`}><span style={{ width: `${g.pct}%` }} /></div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+              {view.goalsText && (
+                <div className="cs__text-block">
+                  <span className="cs__text-label">Objetivos</span>
+                  <ClampText text={view.goalsText} />
+                </div>
               )}
-              {view.limitations.length > 0 && (
-                <ul className="cs__chips" aria-label="Limitantes activas">
-                  {view.limitations.map(l => (
-                    <li key={l.id} className="cs__chip">
-                      <strong>{l.title}</strong>
-                      {(l.zone || l.since) && <span>{[l.zone, l.since ? `desde ${fmtShort(l.since)}` : ''].filter(Boolean).join(' · ')}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {view.limitations.map(l => (
+                <div key={l.label} className="cs__text-block">
+                  <span className="cs__text-label">Limitantes · {l.label}</span>
+                  <ClampText text={l.text} />
+                </div>
+              ))}
             </section>
           )}
           {view.tests.length > 0 && (

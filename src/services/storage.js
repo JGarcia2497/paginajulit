@@ -505,6 +505,12 @@ export const storage = {
     return saved;
   },
   deleteClientMark: async (id) => firestoreService.deleteDocument('client_marks', String(id)),
+  // Valoraciones (fase 9d): clients/{clientId}/assessments. Solo entrenador u
+  // owner; el deportista no las ve.
+  getAssessments: async (clientId) => {
+    if (!clientId) return [];
+    return firestoreService.getDocumentsByQuery(`clients/${clientId}/assessments`, []);
+  },
   // Objetivos y limitantes del deportista (fase 9c). Los valores que faltan se
   // guardan como null: Firestore no admite undefined.
   getClientGoals: async (clientId) => getClientCollection('client_goals', clientId),
