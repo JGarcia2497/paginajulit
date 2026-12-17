@@ -18,16 +18,16 @@ export function initialsOf(c) {
   return `${(c.firstName || '')[0] || ''}${(c.lastName || '')[0] || ''}`.toUpperCase() || '?';
 }
 
-function barColor(info) {
-  if (!info) return 'var(--gray-300)';
-  return info.nextDate ? 'var(--green)' : 'var(--orange)';
+/* La barrita lateral indica el estado del cliente (no si tiene sesiones). */
+function barColor(c) {
+  return `var(--state-${{ active: 'active', paused: 'paused', left: 'left' }[clientStateOf(c)]})`;
 }
 
-export function ClientAvatar({ client, size = 32 }) {
+export function ClientAvatar({ client, size = 32, dim = false }) {
   return client.image ? (
-    <img src={client.image} alt="" className="cv__avatar" style={{ width: size, height: size }} />
+    <img src={client.image} alt="" className={`cv__avatar ${dim ? 'cv__avatar--dim' : ''}`} style={{ width: size, height: size }} />
   ) : (
-    <span className="cv__avatar cv__avatar--initials" style={{ width: size, height: size, fontSize: size <= 32 ? 12 : 14 }} aria-hidden="true">
+    <span className={`cv__avatar cv__avatar--initials ${dim ? 'cv__avatar--dim' : ''}`} style={{ width: size, height: size, fontSize: size <= 32 ? 12 : 14 }} aria-hidden="true">
       {initialsOf(client)}
     </span>
   );
@@ -89,9 +89,9 @@ export function ClientCards({ clients, overview, groupNames, onOpen, onEdit, onD
         const chip = names.length ? `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}` : '';
         return (
           <li key={c.id}>
-            <button type="button" className="cv__card" onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
-              <span className="cv__bar" style={{ background: barColor(overview ? info : null) }} aria-hidden="true" />
-              <ClientAvatar client={c} size={40} />
+            <button type="button" className={`cv__card cv__card--${clientStateOf(c)}`} onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
+              <span className="cv__bar" style={{ background: barColor(c) }} aria-hidden="true" />
+              <ClientAvatar client={c} size={40} dim={clientStateOf(c) !== 'active'} />
               <span className="cv__card-text">
                 <span className="cv__card-name">{fullName(c)}</span>
                 {(chip || next || clientStateOf(c) !== 'active') && (
@@ -145,10 +145,10 @@ export function ClientTable({ clients, overview, groupLabel, onOpen, sort, onSor
       {clients.map(c => {
         const info = overview?.[String(c.id)] || (overview ? {} : null);
         return (
-          <button key={c.id} type="button" role="row" className="cv__row" onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
-            <span className="cv__bar" style={{ background: barColor(overview ? info : null) }} aria-hidden="true" />
+          <button key={c.id} type="button" role="row" className={`cv__row cv__row--${clientStateOf(c)}`} onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
+            <span className="cv__bar" style={{ background: barColor(c) }} aria-hidden="true" />
             <span role="cell" className="cv__cell cv__cell--name">
-              <ClientAvatar client={c} size={28} />
+              <ClientAvatar client={c} size={28} dim={clientStateOf(c) !== 'active'} />
               <span className="cv__cell-text">{fullName(c)}</span>
               <ClientStateChip client={c} />
             </span>

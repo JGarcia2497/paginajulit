@@ -537,7 +537,7 @@ export default function ClientManager() {
   const [selectedGroupFilter, setSelectedGroupFilter] = useState('Todos');
   const [selectedCoachFilter, setSelectedCoachFilter] = useState('Todos');
   // Estado: por defecto solo Activos (los de pausa o baja se ven con este filtro).
-  const [stateFilter, setStateFilter] = useState('active');
+  const [stateFilter, setStateFilter] = useStoredState('julit.clientes.estado', 'all');
   const [stateChange, setStateChange] = useState(null); // { client, state }
   // Vista elegida (tarjetas o lista): se recuerda en este navegador. "Cargas"
   // es una tercera pantalla que no se recuerda.
@@ -628,7 +628,7 @@ export default function ClientManager() {
     setSearch('');
     setSelectedGroupFilter('Todos');
     setSelectedCoachFilter('Todos');
-    setStateFilter('active');
+    setStateFilter('all');
   };
 
   const groupNames = (c) => [...getClientGroupIds(c), ...getClientSubgroupIds(c)]
@@ -1008,7 +1008,7 @@ export default function ClientManager() {
               clearable={false}
               value={stateFilter}
               options={[{ value: 'active', label: 'Activos' }, { value: 'paused', label: 'En pausa' }, { value: 'left', label: 'Baja' }, { value: 'all', label: 'Todos' }]}
-              onChange={v => setStateFilter(v || 'active')}
+              onChange={v => setStateFilter(v || 'all')}
             />
 
             <FilterSelect
@@ -1032,7 +1032,7 @@ export default function ClientManager() {
           {filteredClients.length === 0 ? (
             <div className="cm__empty">
               <p>{clients.length === 0 ? 'Todavía no hay clientes.' : 'No hay clientes con estos filtros.'}</p>
-              {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos' || stateFilter !== 'active') && (
+              {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos' || stateFilter !== 'all') && (
                 <button type="button" className="el__btn el__btn--ghost" onClick={handleClearFilters}>Quitar filtros</button>
               )}
             </div>

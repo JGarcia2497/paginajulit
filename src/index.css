@@ -73,6 +73,12 @@
   --red-line:    #FECACA;
   --green-line:  #BBF7D0;
   --scrim:       rgba(17, 24, 39, 0.6);
+  /* Estado del cliente (barra lateral y tarjetas apagadas) */
+  --state-active:    #16A34A;
+  --state-paused:    #D97706;
+  --state-left:      #6B7280;
+  --state-paused-bg: #F3F4F6;
+  --state-left-bg:   #E5E7EB;
   color-scheme: light;
 }
 
@@ -132,6 +138,11 @@
   --red-text:    #FCA5A5;
   --red-line:    #6B2A30;
   --green-line:  #1F5B47;
+  --state-active:    #22C55E;
+  --state-paused:    #F59E0B;
+  --state-left:      #8B92A2;
+  --state-paused-bg: #1F222A;
+  --state-left-bg:   #191C22;
   color-scheme: dark;
 }
 

@@ -84,7 +84,7 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.cv__card-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11.5px; color: var(--gray-500); line-height: 1.2; }
+.cv__card-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; font-size: 11.5px; color: var(--gray-500); line-height: 1.2; }
 .cv__chip { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border: 1px solid var(--gray-200); border-radius: 10px; background: var(--white); color: var(--gray-600); }
 .cv__card-next { flex: none; white-space: nowrap; }
 
@@ -155,6 +155,8 @@
 @media (max-width: 600px) {
   .cv__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .cv__table { max-height: none; }
+  .cv__card { height: auto; min-height: 84px; padding: 8px 28px 8px 12px; gap: 8px; }
+  .cv__card .cv__avatar { width: 32px !important; height: 32px !important; font-size: 12px !important; }
   .cv__pop { width: 164px; }
   .cv__pop-item { font-size: 12.5px; padding: 0 8px; gap: 6px; }
 }
@@ -164,3 +166,17 @@
 .cstate__choice { margin: 10px 0 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 6px; }
 .cstate__opt { display: flex; align-items: flex-start; gap: 8px; font-size: 0.875rem; color: var(--gray-800); cursor: pointer; }
 .cstate__opt input { margin-top: 3px; }
+
+/* Estado del cliente: las tarjetas y filas de En pausa y Baja se "apagan".
+   Texto en gris medio (contraste ≥ 4,5:1 sobre los fondos grises). */
+.cv__avatar--dim { background: var(--gray-200); color: var(--gray-600); }
+img.cv__avatar--dim { filter: grayscale(1); opacity: 0.8; }
+.cv__card--paused, .cv__row--paused { background: var(--state-paused-bg); }
+.cv__card--left, .cv__row--left { background: var(--state-left-bg); }
+.cv__card--paused:hover, .cv__card--left:hover, .cv__row--paused:hover, .cv__row--left:hover { background: var(--gray-100); }
+.cv__card--paused .cv__card-name, .cv__card--left .cv__card-name,
+.cv__row--paused .cv__cell, .cv__row--left .cv__cell { color: var(--gray-600); }
+.cv__card--paused .cv__card-sub, .cv__card--left .cv__card-sub,
+.cv__row--paused .cv__cell--muted, .cv__row--left .cv__cell--muted,
+.cv__row--paused .cv__cell-aux, .cv__row--left .cv__cell-aux,
+.cv__row--paused .cv__none, .cv__row--left .cv__none { color: var(--gray-600); }
