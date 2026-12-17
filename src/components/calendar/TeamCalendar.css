@@ -18,9 +18,6 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding-bottom: 10px;
-  margin-bottom: 2px;
-  border-bottom: 1px solid var(--gray-200);
 }
 
 .tm__bar .seg { height: 30px; }
@@ -144,7 +141,8 @@
 
 .pv { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 0.8125rem; }
 .pv th, .pv td { border-bottom: 1px solid var(--gray-100); border-right: 1px solid var(--gray-100); padding: 0; background: var(--bg-surface); }
-.pv tr:last-child > * { border-bottom: none; }
+.pv thead th { border-bottom: 1px solid var(--gray-300); }
+.pv tbody tr:last-child > * { border-bottom: none; }
 
 .pv__corner, .pv__client { position: sticky; left: 0; z-index: 2; width: 200px; min-width: 200px; text-align: center; }
 .pv__corner { top: 0; z-index: 4; height: 36px; padding: 0 10px; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: var(--gray-500); border-right: 1px solid var(--gray-200); }
@@ -252,7 +250,7 @@
 .cv__day--drop { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cv__day--outside { opacity: 0.55; }
 
-.cv__head { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 5px 0 6px; background: inherit; text-align: center; }
+.cv__head { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 5px 0 6px; margin: 0 -6px; background: inherit; text-align: center; border-bottom: 1px solid var(--gray-300); }
 .cv__wd { font-size: 0.6875rem; line-height: 1.1; font-weight: 500; color: var(--gray-500); }
 .cv__num--head { font-size: 0.8125rem; line-height: 1.2; }
 .cv__num { font-size: 0.9375rem; font-weight: 600; color: var(--gray-900); }
