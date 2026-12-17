@@ -22,9 +22,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+  color: var(--green-text);
   padding: 8px 16px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -157,7 +157,7 @@
 .as__result-value-badge {
   font-size: 1.125rem;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-ink);
   display: flex;
   align-items: baseline;
   gap: 2px;
@@ -189,7 +189,7 @@
 
 /* Panel de Historial de Progresión */
 .as__history-drawer {
-  background: #f8fafc;
+  background: var(--gray-50);
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
   padding: 18px;
@@ -226,7 +226,7 @@
 
 .as__history-val {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Tests de salto: métricas extra y gráfica de evolución */

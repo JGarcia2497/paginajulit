@@ -191,7 +191,7 @@
   font-family: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   cursor: pointer;
   border-radius: var(--radius-sm);
 }
@@ -212,7 +212,7 @@
 }
 
 .today__client-link:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
 }
 
@@ -464,7 +464,7 @@
 .today__icon-btn:disabled { opacity: 0.5; cursor: default; }
 
 .today__icon-btn--primary {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent-soft);
   background: var(--accent-soft);
 }

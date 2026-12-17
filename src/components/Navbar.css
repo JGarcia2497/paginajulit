@@ -62,7 +62,7 @@
 }
 
 .navbar__brand-accent {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ─── Tabs ──────────────────────────────────────────────────*/
@@ -99,7 +99,7 @@
 }
 
 .navbar__tab--active {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-soft);
   font-weight: 600;
 }
@@ -154,7 +154,7 @@
 
 .navbar__avatar--initial {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -212,7 +212,7 @@
 }
 
 .bottombar__btn--active {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -284,7 +284,7 @@
 
 .bottombar__sheet-item--active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 

@@ -196,3 +196,20 @@ Igual en la web, el portal del deportista y el PDF:
   (`utils/sessionStatus.js`).
 - Valoración: las 8 tarjetas siempre visibles y del mismo tamaño (172 px). Texto recortado con "Ver todo" (ventana); vacías: "Sin datos" gris
   y enlace "Rellenar". Sin textos de ayuda.
+
+## Tema claro y oscuro
+
+- La vista del entrenador tiene tema claro (por defecto), oscuro y automático
+  (`utils/theme.js`, `hooks/useTheme.js`; el interruptor está en la barra
+  superior y en Ajustes › Mi perfil). El portal del deportista y los PDF son
+  siempre claros.
+- **No se añaden colores sueltos nuevos.** Ni `#fff`, ni `white`, ni hex, ni
+  `rgb()` en CSS o estilos en línea: se usan las variables de `src/index.css`
+  (`--white` es el color de las tarjetas, `--gray-*` es una escala que se
+  invierte en oscuro, `--accent-ink` es el acento como color de texto,
+  `--on-accent` el texto sobre fondos de color, `--red-text`, `--red-line`,
+  `--green-line`, `--accent-line`...). Si falta una, se define en las dos
+  versiones (`:root` y `[data-theme="dark"]`).
+- Excepciones válidas: el color de cada categoría/estado (`categoryColors`,
+  `sessionStatus`), fondos negros de vídeo/imagen y sombras con `rgba`.
+- Contraste mínimo 4,5:1 en ambos temas.

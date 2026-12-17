@@ -86,7 +86,7 @@
   align-self: center;
   border: 1px solid var(--gray-200);
   background: var(--white);
-  color: var(--accent);
+  color: var(--accent-ink);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;

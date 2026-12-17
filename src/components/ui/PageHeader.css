@@ -1,11 +1,11 @@
 /* ── Cabecera de pantalla (PageHeader) ───────────────────────
    Azul discreto, el mismo tono que la opción activa del menú: fondo
-   --accent-soft (#EEF2FF) con el título en --accent-text (#3730A3,
+   --accent-soft (var(--accent-soft)) con el título en --accent-text (#3730A3,
    contraste 9,6:1) y el subtítulo en gris (#4B5563, 7:1). AA de sobra. */
 .ph {
   background: var(--accent-soft);
   color: var(--accent-text);
-  border: 1px solid #E0E7FF;
+  border: 1px solid var(--accent-line);
   border-radius: var(--radius-lg);
   padding: 10px 18px;
   margin-bottom: 14px;
@@ -37,7 +37,7 @@
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--white);
-  background: #E0E7FF;
+  background: var(--accent-line);
   color: var(--accent-text);
   display: flex;
   align-items: center;
@@ -108,7 +108,7 @@
 .ph__btn--ghost {
   background: var(--white);
   color: var(--accent-text);
-  border-color: #C7D2FE;
+  border-color: var(--accent-light);
 }
 .ph__btn--ghost:hover { background: var(--white); border-color: var(--accent); }
 
@@ -143,7 +143,7 @@
   white-space: nowrap;
   transition: background-color var(--transition), color var(--transition);
 }
-.ph__tab:hover { background: rgba(255, 255, 255, 0.7); }
+.ph__tab:hover { background: color-mix(in srgb, var(--white) 70%, transparent); }
 .ph__tab--active,
 .ph__tab--active:hover {
   background: var(--white);
@@ -170,7 +170,7 @@
   width: 100%;
   height: 34px;
   padding: 0 12px 0 38px;
-  border: 1px solid #C7D2FE;
+  border: 1px solid var(--accent-light);
   border-radius: var(--radius-sm);
   background: var(--white);
   color: var(--gray-900);

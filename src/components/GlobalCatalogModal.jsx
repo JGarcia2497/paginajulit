@@ -310,7 +310,7 @@ export default function GlobalCatalogModal({
         <div className="gc__body">
           
           {errorMsg && (
-            <div className="gc__alert" style={{ background: '#fff5f5', borderColor: '#fca5a5', color: '#c53030' }}>
+            <div className="gc__alert" style={{ background: 'var(--red-soft)', borderColor: 'var(--red-line)', color: 'var(--red-text)' }}>
               <strong>Error de Integridad:</strong> {errorMsg}
             </div>
           )}

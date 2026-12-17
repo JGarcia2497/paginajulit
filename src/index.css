@@ -66,6 +66,12 @@
 
   /* Texto sobre fondos de color (botones de acento, barras...): siempre blanco */
   --on-accent:   #FFFFFF;
+  --accent-ink:  #4F46E5; /* acento usado como color de texto/icono */
+  --accent-line: #E0E7FF; /* bordes suaves de acento */
+  --accent-faint:#FAFAFF;
+  --red-text:    #B91C1C;
+  --red-line:    #FECACA;
+  --green-line:  #BBF7D0;
   --scrim:       rgba(17, 24, 39, 0.6);
   color-scheme: light;
 }
@@ -83,14 +89,15 @@
   --gray-100:    #2A2E37;
   --gray-200:    #353A45;
   --gray-300:    #454B58;
-  --gray-400:    #7D8494;
+  --gray-400:    #8B92A2;
   --gray-500:    #9AA2B1;
   --gray-600:    #B4BBC8;
   --gray-700:    #CBD1DB;
   --gray-800:    #E1E5EB;
   --gray-900:    #F1F3F6;
 
-  --accent:      #6B6EF3;
+  --accent:      #5D60F0;
+  --accent-ink:  #9599FA;
   --accent-soft: #272A4D;
   --accent-light:#4A4F9E;
   --accent-dark: #8B8EFA;
@@ -120,6 +127,11 @@
   --shadow-md:   0 10px 15px -3px rgba(0,0,0,0.5);
   --shadow-lg:   0 20px 25px -5px rgba(0,0,0,0.6);
   --scrim:       rgba(0, 0, 0, 0.7);
+  --accent-line: #3A3F73;
+  --accent-faint:#202342;
+  --red-text:    #FCA5A5;
+  --red-line:    #6B2A30;
+  --green-line:  #1F5B47;
   color-scheme: dark;
 }
 

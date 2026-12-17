@@ -24,7 +24,7 @@
 .ctp__extra label { display: flex; align-items: center; gap: 10px; font-size: 0.8125rem; color: var(--gray-600); }
 .ctp__extra .el__input { flex: 1; min-height: 36px; }
 .ctp__extra .ctp__unit { flex: 0 0 90px; }
-.ctp__add { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
+.ctp__add { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-ink); }
 .ctp__add .fsel { min-width: 220px; }
 @media (max-width: 760px) {
   .ctp__q-main { flex-wrap: wrap; }

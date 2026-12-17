@@ -279,7 +279,7 @@ export default function TodayDashboard() {
       <TodayCounters
         onJump={jumpTo}
         items={[
-          { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', color: 'var(--accent)', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
+          { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', color: 'var(--accent-ink)', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
           { id: 'rev', label: 'Por revisar', target: 'today-review', color: 'var(--gold)', value: reviewState === 'ready' ? reviewAll.length : null },
           { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', color: 'var(--orange)', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
           { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', color: 'var(--red)', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },

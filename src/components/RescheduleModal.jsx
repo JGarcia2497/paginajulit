@@ -89,7 +89,7 @@ export const RescheduleModal = ({ event, onClose, onSave }) => {
                 El {formatShortDay(newDate)} es festivo: {holidayOf(newDate).name}{holidayOf(newDate).tentative ? ' (pendiente de confirmar)' : ''}.
               </p>
             )}
-            {error && <div className="gc__alert" style={{ background: '#fff5f5', borderColor: '#fca5a5', color: '#c53030', marginTop: '10px' }}>{error}</div>}
+            {error && <div className="gc__alert" style={{ background: 'var(--red-soft)', borderColor: 'var(--red-line)', color: 'var(--red-text)', marginTop: '10px' }}>{error}</div>}
             
             <div className="el__modal-footer" style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
               <button className="el__btn el__btn--ghost" onClick={onClose}>Cancelar</button>

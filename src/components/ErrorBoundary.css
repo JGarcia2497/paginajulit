@@ -43,4 +43,4 @@
 }
 
 .error-boundary__btn:hover { background: var(--accent-dark, #4338CA); }
-.error-boundary__btn:focus-visible { outline: 3px solid var(--accent-soft, #EEF2FF); outline-offset: 2px; }
+.error-boundary__btn:focus-visible { outline: 3px solid var(--accent-soft, var(--accent-soft)); outline-offset: 2px; }

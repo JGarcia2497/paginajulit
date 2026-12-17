@@ -41,7 +41,7 @@
 /* Con un valor elegido, el botón se tiñe del azul suave de Julit. */
 .fsel--has-value .fsel__trigger {
   background: var(--accent-soft);
-  border-color: #C7D2FE;
+  border-color: var(--accent-light);
 }
 
 .fsel__chevron {
@@ -70,7 +70,7 @@
   cursor: pointer;
 }
 
-.fsel__clear:hover { background: #E0E7FF; }
+.fsel__clear:hover { background: var(--accent-line); }
 .fsel__clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Tamaño pequeño (panel del constructor) */
@@ -195,7 +195,7 @@
   background: var(--accent);
 }
 
-.fsel__option--selected.fsel__option--active { background: #E0E7FF; }
+.fsel__option--selected.fsel__option--active { background: var(--accent-line); }
 
 .fsel__group {
   display: flex;

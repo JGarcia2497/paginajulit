@@ -214,7 +214,7 @@ export default function ClientLoads({ clientId }) {
               rightDomain={[0, pctMax]}
               formatRight={(v) => `${Math.round(v)} %`}
               formatLeft={(v) => (metric === 'tonnage' ? fmtInt(v) : String(Math.round(v)))}
-              bars={[{ id: 'm', label: metric === 'tonnage' ? 'Tonelaje (kg)' : 'Series efectivas', color: 'var(--accent)', values: weeks.map(w => (metric === 'tonnage' ? w.tonnage : w.effectiveSets)) }]}
+              bars={[{ id: 'm', label: metric === 'tonnage' ? 'Tonelaje (kg)' : 'Series efectivas', color: 'var(--accent-ink)', values: weeks.map(w => (metric === 'tonnage' ? w.tonnage : w.effectiveSets)) }]}
               lines={[{ id: 'pct', label: '% 1RM medio', color: 'var(--orange)', axis: 'right', dots: true, values: weeks.map(w => w.meanPct) }]}
               formatValue={(s, v) => (s.id === 'pct' ? `${fmt(v)} %` : (metric === 'tonnage' ? `${fmtInt(v)} kg` : String(v)))}
               tooltipTitle={(i) => `Semana del ${dayMonth(weeks[i].weekKey)}`}

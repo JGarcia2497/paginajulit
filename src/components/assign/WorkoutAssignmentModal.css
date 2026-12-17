@@ -105,7 +105,7 @@
 
 .wa__seg-btn--on {
   background: var(--white);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
   box-shadow: var(--shadow-xs);
 }
@@ -389,7 +389,7 @@
 
 .dpick__day--today {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 

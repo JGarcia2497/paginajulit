@@ -173,7 +173,7 @@
 
 .wpv__chevron--open {
   transform: rotate(180deg);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .wpv__exercise-notes {

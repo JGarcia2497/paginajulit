@@ -93,10 +93,10 @@
   transition: all var(--transition);
 }
 .gc__tab-btn:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .gc__tab-btn--active {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-bottom-color: var(--accent);
   background: var(--white);
 }
@@ -189,12 +189,12 @@
   border-color: var(--gray-300);
 }
 .gc__action-btn--delete {
-  color: #e53e3e;
-  border-color: #fecaca;
+  color: var(--red-text);
+  border-color: var(--red-line);
 }
 .gc__action-btn--delete:hover {
-  background: #fff5f5;
-  border-color: #fca5a5;
+  background: var(--red-soft);
+  border-color: var(--red-line);
 }
 
 /* Formularios de inserción */
@@ -217,10 +217,10 @@
 /* Fusión / Alertas */
 .gc__alert {
   padding: 10px 14px;
-  background: #fffbeb;
-  border: 1px solid #fef3c7;
+  background: var(--yellow-soft);
+  border: 1px solid var(--yellow-soft);
   border-radius: var(--radius-sm);
-  color: #b45309;
+  color: var(--orange-text);
   font-size: 0.75rem;
   line-height: 1.4;
 }

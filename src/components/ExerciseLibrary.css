@@ -152,7 +152,7 @@
   left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--accent);
+  color: var(--accent-ink);
   pointer-events: none;
 }
 
@@ -161,7 +161,7 @@
   height: 44px;
   padding: 0 40px 0 42px;
   background: var(--accent-soft);
-  border: 1.5px solid #A5B4FC;
+  border: 1.5px solid var(--accent-light);
   border-radius: var(--radius-md);
   color: var(--gray-900);
   font: inherit;
@@ -194,7 +194,7 @@
   color: var(--gray-500);
   cursor: pointer;
 }
-.el__finder-clear-search:hover { background: #E0E7FF; color: var(--accent-text); }
+.el__finder-clear-search:hover { background: var(--accent-line); color: var(--accent-text); }
 
 .el__finder-select {
   flex: 0 1 160px;
@@ -247,7 +247,7 @@
 .el__finder-fav--on:hover {
   background: var(--yellow-soft);
   border-color: var(--yellow);
-  color: #92400E;
+  color: var(--orange-text);
 }
 .el__finder-fav svg { color: var(--yellow); }
 
@@ -257,7 +257,7 @@
   padding: 0 8px;
   border: none;
   background: none;
-  color: var(--accent);
+  color: var(--accent-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -284,7 +284,7 @@
   cursor: pointer;
 }
 .el__detail-fav svg { color: var(--yellow); }
-.el__detail-fav--on { background: var(--yellow-soft); border-color: var(--yellow); color: #92400E; }
+.el__detail-fav--on { background: var(--yellow-soft); border-color: var(--yellow); color: var(--orange-text); }
 
 @media (max-width: 640px) {
   .el__finder-search { flex-basis: 100%; }
@@ -653,7 +653,7 @@
 }
 
 .el__card-admin-btn--delete:hover {
-  color: #ef4444;
+  color: var(--red-text);
   background: rgba(239, 68, 68, 0.1);
 }
 
@@ -919,7 +919,7 @@
 }
 .el__card-select:hover { background: rgba(0, 0, 0, 0.7); }
 .el__card-select--on, .el__card-select--on:hover { background: var(--accent); border-color: var(--accent); }
-.el__card-track { color: var(--accent); margin-left: 6px; vertical-align: -2px; flex-shrink: 0; }
+.el__card-track { color: var(--accent-ink); margin-left: 6px; vertical-align: -2px; flex-shrink: 0; }
 .el__bulk {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px;
   background: var(--accent-soft); border-radius: var(--radius-md);

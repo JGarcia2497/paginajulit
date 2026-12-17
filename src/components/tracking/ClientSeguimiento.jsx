@@ -123,7 +123,7 @@ export default function ClientSeguimiento({ client }) {
 
   const figures = [
     view.adh && { key: 'adh', label: 'Adherencia 30 días', value: `${view.adh.pct} %`, aux: `${view.adh.done} de ${view.adh.total}`, color: view.adh.pct >= 80 ? 'var(--green)' : 'var(--orange)' },
-    view.next && { key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent)' },
+    view.next && { key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent-ink)' },
     { key: 'streak', label: 'Racha ≥ 80 %', value: `${view.streak} ${view.streak === 1 ? 'semana' : 'semanas'}`, aux: 'seguidas', color: 'var(--green)' },
     view.rpe && { key: 'rpe', label: 'RPE medio', value: fmt(view.rpe.value), aux: `últimas ${view.rpe.count} sesiones`, color: 'var(--gray-400)' },
   ].filter(Boolean);
@@ -181,7 +181,7 @@ export default function ClientSeguimiento({ client }) {
           {!view.anyLoad ? <Empty>Se completará con las primeras sesiones con duración.</Empty> : (
             <>
               <Chart height={150} labels={view.load12.map(x => dayMonth(x.weekKey))} labelEvery={2} formatLeft={(v) => String(Math.round(v))}
-                bars={[{ id: 'load', label: 'Carga', color: 'var(--accent)', values: view.load12.map(x => x.load) }]}
+                bars={[{ id: 'load', label: 'Carga', color: 'var(--accent-ink)', values: view.load12.map(x => x.load) }]}
                 tooltipTitle={(i) => `Semana del ${dayMonth(view.load12[i].weekKey)}`} tooltipExtra={(i) => [`${view.load12[i].sessions} ${view.load12[i].sessions === 1 ? 'sesión' : 'sesiones'}`]}
                 ariaLabel="Carga semanal de las últimas 12 semanas" />
               <RatioMeter ratio={view.ratio} />

@@ -115,7 +115,7 @@ export default function ClientSummary({ client, onOpenTab }) {
 
   const figures = [];
   if (view.adh) figures.push({ key: 'adh', label: 'Adherencia 30 días', value: `${view.adh.pct} %`, aux: `${view.adh.done} de ${view.adh.total}`, color: view.adh.pct >= 80 ? 'var(--green)' : 'var(--orange)' });
-  if (view.next) figures.push({ key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent)' });
+  if (view.next) figures.push({ key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent-ink)' });
   if (view.rpe) figures.push({ key: 'rpe', label: 'RPE medio', value: fmtNum(view.rpe.value), aux: `últimas ${view.rpe.count} sesiones`, color: 'var(--gray-400)' });
 
   const hasTonnage = view.tonnage.some(w => w.tonnage > 0);

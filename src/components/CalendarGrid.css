@@ -245,7 +245,7 @@
 }
 
 .cal__events-popup-header button:hover {
-  color: #ef4444;
+  color: var(--red-text);
 }
 
 .cal__mini-list {
@@ -284,7 +284,7 @@
 }
 
 .cal__header-cell--today {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .cal__week-header-date {
@@ -502,7 +502,7 @@
   }
 
   .cal__week-mobile-num--today {
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .cal__week-mobile-add {

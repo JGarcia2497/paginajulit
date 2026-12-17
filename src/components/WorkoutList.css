@@ -151,7 +151,7 @@
   cursor: pointer;
 }
 .wl__view:hover { color: var(--gray-900); }
-.wl__view--active { background: var(--white); color: var(--accent); box-shadow: var(--shadow-xs); }
+.wl__view--active { background: var(--white); color: var(--accent-ink); box-shadow: var(--shadow-xs); }
 .wl__bulk {
   display: flex;
   align-items: center;
@@ -183,8 +183,8 @@
 .wl__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .wl__btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--on-accent); }
 .wl__btn--icon { width: 28px; padding: 0; }
-.wl__btn--danger { color: #B91C1C; border-color: #FECACA; }
-.wl__btn--danger:hover { background: var(--red-soft); color: #991B1B; border-color: #FCA5A5; }
+.wl__btn--danger { color: var(--red-text); border-color: var(--red-line); }
+.wl__btn--danger:hover { background: var(--red-soft); color: var(--red-text); border-color: var(--red-line); }
 .wl__btn:focus-visible, .wl__view:focus-visible, .wl__name:focus-visible, .wl__sort:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -204,7 +204,7 @@
   cursor: pointer;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
-.wl__item:hover { border-color: #C7D2FE; box-shadow: var(--shadow-sm); }
+.wl__item:hover { border-color: var(--accent-light); box-shadow: var(--shadow-sm); }
 .wl__item--selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .wl__cell { min-width: 0; margin: 0; }
 .wl__cell--main { display: flex; align-items: flex-start; gap: 10px; }
@@ -293,7 +293,7 @@
 
 /* Estados */
 .wl__state { padding: 48px 16px; text-align: center; color: var(--gray-500); }
-.wl__state--error { color: #B91C1C; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.wl__state--error { color: var(--red-text); display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .wl__empty {
   padding: 56px 24px;
   text-align: center;

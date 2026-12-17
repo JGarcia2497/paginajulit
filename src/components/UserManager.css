@@ -102,16 +102,16 @@
 /* ─── Badges de rol y estado ─────────────────────────────── */
 /* .badge base vive en ExerciseLibrary.css; aquí solo las variantes
    que usa esta vista. */
-.badge--owner   { background: rgba(217, 119, 6, 0.14);  color: #B45309; }
-.badge--coach   { background: rgba(79, 70, 229, 0.14);  color: var(--accent); }
+.badge--owner   { background: rgba(217, 119, 6, 0.14);  color: var(--orange-text); }
+.badge--coach   { background: rgba(79, 70, 229, 0.14);  color: var(--accent-ink); }
 .badge--client  { background: rgba(107, 114, 128, 0.14); color: var(--gray-600); }
-.badge--success { background: rgba(16, 185, 129, 0.14); color: #047857; }
-.badge--warning { background: rgba(245, 158, 11, 0.16); color: #B45309; }
+.badge--success { background: rgba(16, 185, 129, 0.14); color: var(--green-text); }
+.badge--warning { background: rgba(245, 158, 11, 0.16); color: var(--orange-text); }
 
 /* ─── Alertas ────────────────────────────────────────────── */
 .alert.error {
   background: var(--red-soft);
-  color: #B91C1C;
+  color: var(--red-text);
   border: 1px solid rgba(239, 68, 68, 0.25);
   border-radius: var(--radius-md);
   padding: 1rem;
@@ -121,7 +121,7 @@
 
 .alert.success {
   background: var(--green-soft);
-  color: #047857;
+  color: var(--green-text);
   border: 1px solid rgba(16, 185, 129, 0.25);
   border-radius: var(--radius-md);
   padding: 1rem;

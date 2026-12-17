@@ -993,7 +993,7 @@ export default function ClientManager() {
         <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => setDeletingClient(null))}>
           <div className="el__modal" style={{ maxWidth: '580px' }} onClick={e => e.stopPropagation()}>
             <div className="el__modal-header" style={{ borderBottom: 'none', paddingBottom: '10px' }}>
-              <h2 className="el__modal-title" style={{ color: '#e53e3e' }}>¿Eliminar definitivamente?</h2>
+              <h2 className="el__modal-title" style={{ color: 'var(--red-text)' }}>¿Eliminar definitivamente?</h2>
             </div>
             
             <div className="el__modal-body" style={{ padding: '0 24px 16px', fontSize: '0.8125rem', color: 'var(--gray-600)', lineHeight: '1.5' }}>
@@ -1023,7 +1023,7 @@ export default function ClientManager() {
               <button
                 className="el__btn el__btn--primary"
                 style={{ 
-                  background: '#e53e3e', 
+                  background: 'var(--red-text)', 
                   boxShadow: 'none',
                   opacity: confirmDeleteName.trim().toLowerCase() === deletingClient.firstName.trim().toLowerCase() ? 1 : 0.4,
                   pointerEvents: confirmDeleteName.trim().toLowerCase() === deletingClient.firstName.trim().toLowerCase() ? 'auto' : 'none'

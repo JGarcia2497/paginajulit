@@ -651,7 +651,7 @@ export default function AssessmentTab({ clientId }) {
                               labels={serie.points.map(p => p.date.split('-').reverse().slice(0, 2).join('/'))}
                               formatLeft={(v) => String(Math.round(v * 10) / 10).replace('.', ',')}
                               lines={[
-                                { id: 'v', label: def.name, color: 'var(--accent)', values: serie.points.map(p => p.value), dots: true },
+                                { id: 'v', label: def.name, color: 'var(--accent-ink)', values: serie.points.map(p => p.value), dots: true },
                                 { id: 'b', label: `Mejor marca (${String(serie.best.value).replace('.', ',')} ${unit})`, color: 'var(--green)', dashed: true, values: serie.points.map(() => serie.best.value) }
                               ]}
                               formatValue={(sr, v) => `${String(v).replace('.', ',')} ${unit}`}
@@ -679,7 +679,7 @@ export default function AssessmentTab({ clientId }) {
                                   <span style={{ 
                                     fontSize: '0.75rem', 
                                     fontWeight: 'bold',
-                                    color: evo.variance > 0 ? '#16a34a' : evo.variance < 0 ? '#dc2626' : 'var(--text-secondary)'
+                                    color: evo.variance > 0 ? 'var(--green)' : evo.variance < 0 ? 'var(--red-text)' : 'var(--text-secondary)'
                                   }}>
                                     {evo.variance > 0 ? `+${evo.variance}` : evo.variance} {evo.unit}
                                   </span>
@@ -747,7 +747,7 @@ export default function AssessmentTab({ clientId }) {
               {/* Subformulario de nuevo tipo de test */}
               {form.testDefinitionId === 'new' && (
                 <div style={{ padding: '12px 14px', background: 'var(--off-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--gray-200)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <h4 style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--accent)' }}>Configurar nuevo tipo de test</h4>
+                  <h4 style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--accent-ink)' }}>Configurar nuevo tipo de test</h4>
                   
                   <div className="el__field">
                     <label className="el__label">Nombre del Test *</label>
@@ -1000,7 +1000,7 @@ export default function AssessmentTab({ clientId }) {
               <button className="el__btn el__btn--ghost" onClick={() => setDeletingResult(null)}>Cancelar</button>
               <button
                 className="el__btn el__btn--primary"
-                style={{ background: '#e53e3e', boxShadow: 'none' }}
+                style={{ background: 'var(--red-text)', boxShadow: 'none' }}
                 onClick={handleConfirmDelete}
               >
                 Eliminar Resultado

@@ -222,7 +222,7 @@
 .cm__card-avatar-fallback {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .cm__card-name {
@@ -260,7 +260,7 @@
 }
 .cm__card-status-badge--active { background: var(--green-soft); color: var(--green); }
 .cm__card-status-badge--inactive { background: var(--gray-100); color: var(--gray-600); }
-.cm__card-status-badge--archived { background: #fee2e2; color: #ef4444; }
+.cm__card-status-badge--archived { background: var(--red-soft); color: var(--red-text); }
 
 .cm__card-btn {
   width: 100%;
@@ -326,7 +326,7 @@
 .cm__detail-avatar-fallback {
   font-size: 2rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .cm__detail-title-group {
@@ -390,7 +390,7 @@
   color: var(--gray-800);
 }
 .cm__detail-tab-btn--active {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 
@@ -703,7 +703,7 @@
 
 .cm__coach-assign-error {
   font-size: 0.75rem;
-  color: #B91C1C;
+  color: var(--red-text);
 }
 
 @media (max-width: 640px) {
@@ -719,7 +719,7 @@
 
 /* ─── Cuenta de acceso vinculada ─────────────────────────── */
 .cm__linked-account {
-  color: #047857;
+  color: var(--green-text);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -780,7 +780,7 @@
 
 .cm__invite-error {
   font-size: 0.8rem;
-  color: #dc2626;
+  color: var(--red-text);
 }
 
 /* La tarjeta se marca cuando su botón "Ver Ficha" tiene el foco del teclado */

@@ -124,7 +124,7 @@
 .pv__corner { top: 0; z-index: 4; height: 36px; padding: 0 10px; font-size: 0.75rem; font-weight: 600; color: var(--gray-500); border-right: 1px solid var(--gray-200); }
 .pv__client { padding: 4px 10px; border-right: 1px solid var(--gray-200); }
 .pv__client-name { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--gray-900); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv__client-name:hover { color: var(--accent); text-decoration: underline; }
+.pv__client-name:hover { color: var(--accent-ink); text-decoration: underline; }
 .pv__client-prog { display: block; font-size: 0.6875rem; font-weight: 400; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__row--empty .pv__client-name { color: var(--gray-500); font-weight: 500; }
 
@@ -199,7 +199,7 @@
   color: var(--gray-500);
   white-space: nowrap;
 }
-.pv__nothing-btn { border: none; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+.pv__nothing-btn { border: none; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
 .pv__nothing-btn:hover { text-decoration: underline; }
 .pv__nothing-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 
@@ -267,7 +267,7 @@
 .cv__card--small { padding: 2px 6px 2px 10px; }
 .cv__card--small .cv__card-name { font-size: 0.75rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.cv__more { align-self: flex-start; padding: 2px 2px; border: none; background: none; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--accent); cursor: pointer; }
+.cv__more { align-self: flex-start; padding: 2px 2px; border: none; background: none; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
 .cv__more:hover { text-decoration: underline; }
 .cv__more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 

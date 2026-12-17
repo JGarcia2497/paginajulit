@@ -56,7 +56,7 @@ export default function ClientTracking({ clientId }) {
             labels={series.map(s => dayMonth(s.weekKey))}
             leftDomain={[1, 5]}
             formatLeft={(v) => String(Math.round(v))}
-            lines={[{ id: 'score', label: 'Bienestar', color: 'var(--accent)', values: series.map(s => Math.round(s.score * 10) / 10), dots: true }]}
+            lines={[{ id: 'score', label: 'Bienestar', color: 'var(--accent-ink)', values: series.map(s => Math.round(s.score * 10) / 10), dots: true }]}
             tooltipTitle={(i) => `Semana del ${dayMonth(addDaysKey(series[i].weekKey, -6))}`}
             tooltipExtra={(i) => WELLNESS_ITEMS.map(it => `${it.label}: ${series[i].wellness?.[it.key] ?? '—'}`)}
             ariaLabel="Bienestar semanal de las últimas 8 semanas, de 1 a 5"
@@ -78,7 +78,7 @@ export default function ClientTracking({ clientId }) {
               labels={load.map(w => dayMonth(w.weekKey))}
               labelEvery={2}
               formatLeft={(v) => String(Math.round(v))}
-              bars={[{ id: 'load', label: 'Carga', color: 'var(--accent)', values: load.map(w => w.load) }]}
+              bars={[{ id: 'load', label: 'Carga', color: 'var(--accent-ink)', values: load.map(w => w.load) }]}
               tooltipTitle={(i) => `Semana del ${dayMonth(load[i].weekKey)}`}
               tooltipExtra={(i) => [`${load[i].sessions} ${load[i].sessions === 1 ? 'sesión' : 'sesiones'}`]}
               ariaLabel="Carga semanal de entrenamiento de las últimas 12 semanas"
