@@ -98,6 +98,7 @@ seguridad va en `firestore.rules`:
   Catálogos → Grupos; mover un subgrupo = arrastrarlo a otro grupo con dnd-kit). Próxima sesión, programa y adherencia de 30 días de
   cada cliente salen de `utils/clientsOverview.js` con tres consultas de la
   organización en paralelo (no una por cliente). Filtros con `FilterSelect`.
+- Añadir/editar cliente (9e · parte 2): `ClientFormModal.jsx` (ventana ancha de 780 px, dos columnas, estilo `wa__*`): nombre, apellidos, email, teléfono, nacimiento, sexo, grupos (`GroupTreeSelect multiple`) y foto. Altura, peso, deporte y posición ya no se piden aquí: van en la valoración (los valores ya guardados se conservan, `saveClient` mezcla).
 - Cabecera de la ficha (9c · parte 2): `PageHeader` con avatar, nombre con
   flechas ‹ › (solo si se abrió desde la lista de Clientes: `navList` guarda
   el orden y los filtros de esa lista; con un enlace directo no hay flechas),

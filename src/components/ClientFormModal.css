@@ -1,0 +1,15 @@
+/* Añadir / editar cliente (ClientFormModal.jsx). Base: wa__* */
+.el__modal.modal--wide.cf { max-width: 780px; }
+.cf__body { align-content: start; }
+.cf__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cf__label { font-size: 12px; color: var(--gray-600); }
+.cf__input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); background: var(--white); font: inherit; font-size: 14px; color: var(--gray-900); box-sizing: border-box; }
+.cf__input::placeholder { color: var(--gray-400); }
+.cf__input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.cf__input--error { border-color: var(--red); }
+.cf .fsel__trigger { height: 40px; }
+.cf__photo { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.cf__photo-img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.cf__file { flex: 1; min-width: 0; font-size: 13px; }
+.cf__link { border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent-text); cursor: pointer; text-decoration: underline; }
+.cf__error { margin: 0; padding: 0 20px 8px; font-size: 13px; color: var(--red); }

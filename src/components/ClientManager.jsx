@@ -15,6 +15,7 @@ import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
 import GroupTreeSelect from './ui/GroupTreeSelect';
 import ClientGroupManager from './ClientGroupManager';
+import ClientFormModal from './ClientFormModal';
 import SegmentedControl from './ui/SegmentedControl';
 import FilterSelect from './ui/FilterSelect';
 import { ClientCards, ClientTable, fullName } from './ClientListViews';
@@ -586,13 +587,9 @@ export default function ClientManager() {
     firstName: '',
     lastName: '',
     birthDate: '',
-    gender: 'male',
+    gender: '',
     phone: '',
     email: '',
-    height: '',
-    weight: '',
-    sport: '',
-    position: '',
     groupIds: [],
     subgroupIds: [],
     image: '',
@@ -796,10 +793,6 @@ export default function ClientManager() {
       gender: form.gender,
       phone: form.phone.trim(),
       email: form.email.trim(),
-      height: form.height ? Number(form.height) : null,
-      weight: form.weight ? Number(form.weight) : null,
-      sport: form.sport.trim() || null,
-      position: form.position.trim() || null,
       groupIds: form.groupIds,
       subgroupIds: form.subgroupIds,
       // El antiguo campo de un solo grupo queda sustituido por groupIds
@@ -838,13 +831,9 @@ export default function ClientManager() {
       firstName: '',
       lastName: '',
       birthDate: '',
-      gender: 'male',
+      gender: '',
       phone: '',
       email: '',
-      height: '',
-      weight: '',
-      sport: '',
-      position: '',
       groupIds: [],
       subgroupIds: [],
       image: '',
@@ -868,13 +857,9 @@ export default function ClientManager() {
       firstName: c.firstName || '',
       lastName: c.lastName || '',
       birthDate: c.birthDate || '',
-      gender: c.gender || 'male',
+      gender: c.gender || '',
       phone: c.phone || '',
       email: c.email || '',
-      height: c.height || '',
-      weight: c.weight || '',
-      sport: c.sport || '',
-      position: c.position || '',
       groupIds: getClientGroupIds(c),
       subgroupIds: getClientSubgroupIds(c),
       image: c.image || '',
@@ -1029,198 +1014,8 @@ export default function ClientManager() {
 
       {/* ══ MODAL ÚNICO: CREAR / EDITAR CLIENTE ═══════════════ */}
       {showModal && (
-        <div className="el__modal-overlay" role="dialog" aria-modal="true" {...overlayCloseProps(() => handleCloseModal())}>
-          <div className="el__modal" style={{ maxWidth: '820px' }} onClick={e => e.stopPropagation()}>
-            <div className="el__modal-header">
-              <h2 className="el__modal-title">{editingClient ? 'Editar Perfil del Cliente' : 'Registrar Nuevo Cliente'}</h2>
-              <button className="el__modal-close" onClick={handleCloseModal} aria-label="Cerrar modal">
-                ✕
-              </button>
-            </div>
-
-            <form className="el__modal-form" onSubmit={handleSubmitClient} noValidate>
-              
-              {/* Nombre y Apellidos */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="el__field">
-                  <label htmlFor="form-firstname" className="el__label">Nombre *</label>
-                  <input
-                    id="form-firstname"
-                    type="text"
-                    className={`el__input ${formError ? 'el__input--error' : ''}`}
-                    placeholder="ej. Aitor"
-                    value={form.firstName}
-                    onChange={e => { setForm(f => ({ ...f, firstName: e.target.value })); setFormError(''); }}
-                    required
-                    autoFocus
-                  />
-                </div>
-                <div className="el__field">
-                  <label htmlFor="form-lastname" className="el__label">Apellidos *</label>
-                  <input
-                    id="form-lastname"
-                    type="text"
-                    className={`el__input ${formError ? 'el__input--error' : ''}`}
-                    placeholder="ej. García"
-                    value={form.lastName}
-                    onChange={e => { setForm(f => ({ ...f, lastName: e.target.value })); setFormError(''); }}
-                    required
-                  />
-                </div>
-              </div>
-              {formError && <p className="el__field-error">{formError}</p>}
-
-              {/* Fecha Nacimiento y Sexo */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="el__field">
-                  <label htmlFor="form-birthdate" className="el__label">Fecha de Nacimiento</label>
-                  <input
-                    id="form-birthdate"
-                    type="date"
-                    className="el__input"
-                    value={form.birthDate}
-                    onChange={e => setForm(f => ({ ...f, birthDate: e.target.value }))}
-                  />
-                </div>
-                <div className="el__field">
-                  <label htmlFor="form-gender" className="el__label">Sexo</label>
-                  <select
-                    id="form-gender"
-                    className="el__input el__input--select"
-                    value={form.gender}
-                    onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}
-                  >
-                    <option value="male">Masculino</option>
-                    <option value="female">Femenino</option>
-                    <option value="other">Otro</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Teléfono y Email */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.8fr', gap: '12px' }}>
-                <div className="el__field">
-                  <label htmlFor="form-phone" className="el__label">Teléfono</label>
-                  <input
-                    id="form-phone"
-                    type="tel"
-                    className="el__input"
-                    placeholder="600112233"
-                    value={form.phone}
-                    onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-                  />
-                </div>
-                <div className="el__field">
-                  <label htmlFor="form-email" className="el__label">Correo Electrónico</label>
-                  <input
-                    id="form-email"
-                    type="email"
-                    className="el__input"
-                    placeholder="ejemplo@correo.com"
-                    value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              {/* Altura y Peso */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="el__field">
-                  <label htmlFor="form-height" className="el__label">Altura (cm)</label>
-                  <input
-                    id="form-height"
-                    type="number"
-                    className="el__input"
-                    placeholder="180"
-                    value={form.height}
-                    onChange={e => setForm(f => ({ ...f, height: e.target.value }))}
-                  />
-                </div>
-                <div className="el__field">
-                  <label htmlFor="form-weight" className="el__label">Peso Corporal (kg)</label>
-                  <input
-                    id="form-weight"
-                    type="number"
-                    className="el__input"
-                    placeholder="75"
-                    step="0.1"
-                    value={form.weight}
-                    onChange={e => setForm(f => ({ ...f, weight: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              {/* Deporte y posición (ficha deportiva) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="el__field">
-                  <label htmlFor="form-sport" className="el__label">Deporte</label>
-                  <input id="form-sport" type="text" className="el__input" placeholder="Balonmano" value={form.sport} onChange={e => setForm(f => ({ ...f, sport: e.target.value }))} />
-                </div>
-                <div className="el__field">
-                  <label htmlFor="form-position" className="el__label">Posición</label>
-                  <input id="form-position" type="text" className="el__input" placeholder="Central" value={form.position} onChange={e => setForm(f => ({ ...f, position: e.target.value }))} />
-                </div>
-              </div>
-
-              {/* Grupos y subgrupos: puede estar en varios a la vez */}
-              <div className="el__field">
-                <label className="el__label">Grupos y subgrupos</label>
-                <GroupPicker
-                  groups={groups}
-                  subgroups={subgroups}
-                  value={{ groupIds: form.groupIds, subgroupIds: form.subgroupIds }}
-                  onChange={v => setForm(f => ({ ...f, groupIds: v.groupIds, subgroupIds: v.subgroupIds }))}
-                />
-              </div>
-
-              {/* Observaciones generales */}
-              <div className="el__field">
-                <label htmlFor="form-notes" className="el__label">Observaciones Generales</label>
-                <textarea
-                  id="form-notes"
-                  className="el__input el__input--textarea"
-                  placeholder="Observaciones de salud, lesiones o aptitudes generales..."
-                  rows="3"
-                  value={form.generalNotes}
-                  onChange={e => setForm(f => ({ ...f, generalNotes: e.target.value }))}
-                />
-              </div>
-
-              {/* Foto de Perfil */}
-              <div className="el__field">
-                <label htmlFor="form-photo" className="el__label">Foto de Perfil</label>
-                <input
-                  id="form-photo"
-                  type="file"
-                  accept="image/*"
-                  className="el__input el__input--file"
-                  onChange={handleImageChange}
-                />
-                {form.image && (
-                  <div className="el__img-preview-wrap">
-                    <img src={form.image} className="el__img-preview" alt="Vista previa de perfil" />
-                    <button
-                      type="button"
-                      className="el__img-preview-remove"
-                      onClick={() => setForm(f => ({ ...f, image: '' }))}
-                    >
-                      Eliminar foto
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="el__modal-actions">
-                <button type="button" className="el__btn el__btn--ghost" onClick={handleCloseModal}>
-                  Cancelar
-                </button>
-                <button type="submit" className="el__btn el__btn--primary">
-                  {editingClient ? 'Guardar Cambios' : 'Registrar Cliente'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <ClientFormModal form={form} setForm={setForm} formError={formError} setFormError={setFormError} editing={!!editingClient}
+          groups={groups} subgroups={subgroups} onSubmit={handleSubmitClient} onClose={handleCloseModal} onImage={handleImageChange} />
       )}
 
       {/* ══ MODAL DE ELIMINACIÓN DEFINITIVA EXPLÍCITA ══════ */}
