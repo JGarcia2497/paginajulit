@@ -5,7 +5,7 @@ import FilterSelect from '../ui/FilterSelect';
 import { toast } from '../../utils/toast';
 import {
   SECTIONS, sectionById, sectionHasContent, newAssessmentFrom, clientPatch,
-  latestAssessment, draftAssessment, todayKey, parseQuantValue, emptyAssessment,
+  latestAssessment, draftAssessment, todayKey, parseQuantValue, emptyAssessment, fillFromClient,
 } from '../../utils/assessments';
 import './assessment.css';
 
@@ -39,6 +39,7 @@ function FieldInput({ field, id, value, onChange }) {
       </select>
     );
   }
+  if (field.kind === 'readonly') return <input id={id} type="text" className="af__input" value={v} readOnly />;
   if (field.kind === 'text') return <input id={id} type="text" className="af__input" value={v} placeholder={field.placeholder} onChange={e => onChange(e.target.value)} />;
   return <AutoTextarea id={id} value={v} placeholder={field.placeholder} onChange={onChange} />;
 }
@@ -46,7 +47,7 @@ function FieldInput({ field, id, value, onChange }) {
 // Primera valoración sin nada anterior: se copia a texto lo que ya había en la
 // anamnesis y en los objetivos y limitantes de la fase 9c (sin borrar nada).
 async function legacyPrefill(clientId) {
-  const out = { injuries: {}, goals: {}, limitations: {}, start: {} };
+  const out = { injuries: {}, goals: {}, start: {} };
   try {
     const [anam, goals, lims] = await Promise.all([
       storage.getAnamnesisByClientId(clientId), storage.getClientGoals(clientId), storage.getClientLimitations(clientId),
@@ -57,7 +58,7 @@ async function legacyPrefill(clientId) {
     out.start.shortTerm = real(anam?.shortTermGoals);
     out.goals.text = goals.filter(g => g.status === 'active')
       .map(g => [g.title, g.targetText].filter(Boolean).join(': ')).filter(Boolean).join('\n');
-    out.limitations.other = lims.filter(l => l.status === 'active')
+    out.start.other = lims.filter(l => l.status === 'active')
       .map(l => [l.title, l.zone, l.note].filter(Boolean).join(' · ')).filter(Boolean).join('\n');
   } catch (err) {
     console.warn('No se pudieron leer los datos anteriores', err);
@@ -86,9 +87,9 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
       const draft = draftAssessment(list);
       let start;
       if (options?.section && last) {
-        start = { ...last, sections: { ...emptyAssessment().sections, ...last.sections }, quant: (last.quant || []).map(q => ({ ...q })) };
+        start = { ...last, sections: fillFromClient({ ...emptyAssessment().sections, ...last.sections }, client), quant: (last.quant || []).map(q => ({ ...q })) };
       } else if (draft) {
-        start = { ...draft, sections: { ...emptyAssessment().sections, ...draft.sections } };
+        start = { ...draft, sections: fillFromClient({ ...emptyAssessment().sections, ...draft.sections }, client) };
       } else {
         const base = newAssessmentFrom(last, client);
         if (!last) {
@@ -250,8 +251,8 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
             </div>
           ) : (
             <div className="af__fields">
-              {section.fields.map(f => (
-                <div key={f.key} className={`af__field ${f.kind === 'date' || f.kind === 'gender' || f.kind === 'text' ? 'af__field--short' : ''}`}>
+              {section.fields.filter(f => !f.extra || String(doc.sections[sectionId]?.[f.key] ?? '').trim() !== '').map(f => (
+                <div key={f.key} className={`af__field ${f.kind === 'date' || f.kind === 'gender' || f.kind === 'text' || f.kind === 'readonly' ? 'af__field--short' : ''}`}>
                   <label className="af__label" htmlFor={`af-${sectionId}-${f.key}`}>{f.label}</label>
                   <FieldInput field={f} id={`af-${sectionId}-${f.key}`} value={doc.sections[sectionId]?.[f.key]} onChange={v => setField(sectionId, f.key, v)} />
                 </div>

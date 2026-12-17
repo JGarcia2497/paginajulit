@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { SECTIONS, sectionById, sectionHasContent, assessmentDateLabel } from './assessments';
+import { SECTIONS, sectionById, sectionHasContent, assessmentDateLabel, normalizeAssessment } from './assessments';
 
 /* PDF de una valoración (fase 9d · parte 5). Se genera en el navegador a
    partir de lo guardado en Firestore, siempre igual para esa valoración.
@@ -28,7 +28,7 @@ const FIELD_GAP = 3;
 const SECTION_GAP = 5;
 const TITLE_H = 7;
 
-const BAR_COLOR = { injuries: ORANGE, limitations: ORANGE, goals: GREEN };
+const BAR_COLOR = { injuries: ORANGE, goals: GREEN };
 
 const pageW = (doc) => doc.internal.pageSize.getWidth();
 const pageH = (doc) => doc.internal.pageSize.getHeight();
@@ -69,7 +69,8 @@ function setFont(doc, style, size, color) {
 }
 
 /** Construye el documento en memoria (sin red ni disco). */
-export function buildAssessmentPdfDoc(assessment, { client = {}, coachName = '' } = {}) {
+export function buildAssessmentPdfDoc(rawAssessment, { client = {}, coachName = '' } = {}) {
+  const assessment = normalizeAssessment(rawAssessment);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const W = usableW(doc);
   const bottom = () => pageH(doc) - FOOTER_H;

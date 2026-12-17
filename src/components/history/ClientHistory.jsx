@@ -51,6 +51,13 @@ export default function ClientHistory({ client, listView = null }) {
   const [cancelling, setCancelling] = useState(null);
   const [popup, setPopup] = useState(null);       // 'proximas' | 'anteriores'
   const refresh = useCallback(() => setReload(n => n + 1), []);
+  const anyPopup = popup || assignProgram;
+  useEffect(() => {
+    if (!anyPopup) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') { setPopup(null); setAssignProgram(false); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [anyPopup]);
 
   // Datos que no dependen del mes
   useEffect(() => {

@@ -188,3 +188,11 @@ Igual en la web, el portal del deportista y el PDF:
   izquierda; tarjetas de dos en dos con el mismo alto; cada bloque se oculta si
   no hay datos. La única excepción de relleno de color: los chips de limitantes
   activas (naranja suave `--orange-soft`), pedidos así expresamente.
+
+## Historial y Valoración de la ficha (9e · partes 5 y 6)
+
+- Historial y programas: calendario a la izquierda (2/3) y tres tarjetas blancas a la derecha (1/3); en móvil, una sola columna. Los días del
+  programa actual llevan el único relleno permitido, un índigo muy suave (`#EEF2FF`); los estados de sesión, solo como punto
+  (`utils/sessionStatus.js`).
+- Valoración: las 8 tarjetas siempre visibles y del mismo tamaño (172 px). Texto recortado con "Ver todo" (ventana); vacías: "Sin datos" gris
+  y enlace "Rellenar". Sin textos de ayuda.

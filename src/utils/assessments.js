@@ -5,34 +5,45 @@ import { toDateKey } from './dateUtils';
    de campos de texto libre) y la lista `quant` con los tests del catálogo.
    Estado: 'draft' (borrador, se guarda solo) o 'saved' (guardada, con fecha).
 
-   Los apartados 1 y 2 (Información personal y Ficha deportiva) leen y
+   Los apartados Info personal y Deporte leen y
    escriben los datos de la propia ficha del cliente (`clients/{id}`), para que
    la tarjeta del nombre y la ficha siempre coincidan; la valoración guarda
    además una copia de lo escrito. */
 
-/** kind: 'textarea' (por defecto), 'date', 'text' (una línea) o 'gender'.
- *  `client`: el campo de la ficha del cliente con el que se sincroniza. */
+/** kind: 'textarea' (por defecto), 'date', 'text' (una línea), 'gender' o
+ *  'readonly' (se rellena desde la ficha y no se edita aquí).
+ *  `client`: el campo de la ficha del cliente con el que se sincroniza.
+ *  `derive`: cómo sacar el valor de la ficha cuando no es un campo suelto.
+ *  `extra`: campo antiguo que solo se enseña si ya tiene contenido. */
 export const SECTIONS = [
-  { id: 'personal', label: 'Información personal', fields: [
-    { key: 'birthDate', label: 'Fecha de nacimiento', kind: 'date', client: 'birthDate' },
-    { key: 'gender', label: 'Sexo', kind: 'gender', client: 'gender' },
+  { id: 'personal', label: 'Info y datos personales', fields: [
+    { key: 'name', label: 'Nombre', kind: 'readonly', derive: (c) => [c?.firstName, c?.lastName].filter(Boolean).join(' ') },
     { key: 'phone', label: 'Teléfono', kind: 'text', placeholder: '600 11 22 33', client: 'phone' },
     { key: 'email', label: 'Email', kind: 'text', placeholder: 'nombre@correo.com', client: 'email' },
+    { key: 'birthDate', label: 'Fecha de nacimiento', kind: 'date', client: 'birthDate' },
+    { key: 'gender', label: 'Sexo', kind: 'gender', client: 'gender' },
+    { key: 'height', label: 'Altura (cm)', kind: 'text', placeholder: 'Ej.: 172', client: 'height' },
+    { key: 'weight', label: 'Peso (kg)', kind: 'text', placeholder: 'Ej.: 68,5', client: 'weight' },
     { key: 'occupation', label: 'Profesión o actividad diaria', placeholder: 'Ej.: trabaja sentado 8 horas; va al trabajo en bici', client: 'occupation' },
   ] },
-  { id: 'sport', label: 'Ficha deportiva', fields: [
+  { id: 'availability', label: 'Disponibilidad', fields: [
+    { key: 'days', label: 'Días y horarios disponibles', placeholder: 'Ej.: lunes, miércoles y viernes por la mañana' },
+    { key: 'equipment', label: 'Material y sitio disponibles', placeholder: 'Ej.: gimnasio del club con barra, mancuernas y bicicleta' },
+    { key: 'sessionTime', label: 'Tiempo por sesión', kind: 'text', placeholder: 'Ej.: 60 minutos' },
+  ] },
+  { id: 'sport', label: 'Deporte', fields: [
     { key: 'sport', label: 'Deporte', kind: 'text', placeholder: 'Ej.: balonmano', client: 'sport' },
+    { key: 'strengthExperience', label: 'Experiencia', placeholder: 'Ej.: 2 años con barra, sentadilla y peso muerto', client: 'strengthExperience' },
     { key: 'position', label: 'Posición', kind: 'text', placeholder: 'Ej.: central', client: 'position' },
     { key: 'level', label: 'Nivel', kind: 'text', placeholder: 'Ej.: 1ª Nacional', client: 'level' },
-    { key: 'sessionsPerWeek', label: 'Número de sesiones a la semana', kind: 'text', placeholder: 'Ej.: 4 de equipo y 2 de fuerza', client: 'sessionsPerWeek' },
-    { key: 'strengthExperience', label: 'Experiencia en fuerza', placeholder: 'Ej.: 2 años con barra, sentadilla y peso muerto', client: 'strengthExperience' },
-  ] },
-  { id: 'injuries', label: 'Historial de lesiones', fields: [
-    { key: 'current', label: 'Lesiones y molestias actuales', placeholder: 'Ej.: dolor en la rodilla derecha al bajar escaleras, desde octubre' },
-    { key: 'previous', label: 'Lesiones previas', placeholder: 'Ej.: esguince de tobillo izquierdo en 2023; rotura de ligamento cruzado en 2021' },
+    { key: 'sessionsPerWeek', label: 'Sesiones a la semana', kind: 'text', placeholder: 'Ej.: 4 de equipo y 2 de fuerza', client: 'sessionsPerWeek' },
   ] },
   { id: 'goals', label: 'Objetivos', fields: [
     { key: 'text', label: 'Objetivos', placeholder: 'Ej.: ganar fuerza en tren inferior y volver a competir en enero' },
+  ] },
+  { id: 'injuries', label: 'Historial de lesiones', fields: [
+    { key: 'previous', label: 'Lesiones previas', placeholder: 'Ej.: esguince de tobillo izquierdo en 2023; rotura de ligamento cruzado en 2021' },
+    { key: 'current', label: 'Lesiones y molestias actuales', placeholder: 'Ej.: dolor en la rodilla derecha al bajar escaleras, desde octubre' },
   ] },
   { id: 'functional', label: 'Valoración funcional', fields: [
     { key: 'gait', label: 'Marcha', placeholder: 'Ej.: pie derecho en rotación externa al apoyar' },
@@ -41,13 +52,11 @@ export const SECTIONS = [
     { key: 'analyticTests', label: 'Tests analíticos', placeholder: 'Ej.: dorsiflexión de tobillo 9 cm izquierdo, 11 cm derecho' },
   ] },
   { id: 'quant', label: 'Valoración cuantitativa', fields: [] },
-  { id: 'limitations', label: 'Limitantes', fields: [
+  { id: 'start', label: 'Por dónde empezar', fields: [
     { key: 'biomechanical', label: 'Limitantes biomecánicos', placeholder: 'Ej.: movilidad limitada de cadera; poca estabilidad de core' },
-    { key: 'other', label: 'Otros limitantes', placeholder: 'Ej.: solo puede entrenar por las mañanas; sin acceso a barra' },
-  ] },
-  { id: 'start', label: 'Punto de partida', fields: [
-    { key: 'origin', label: 'Desde dónde empezamos', placeholder: 'Ej.: vuelve tras 3 meses parado; buena base aeróbica' },
-    { key: 'shortTerm', label: 'Objetivos a corto plazo (dentro del entrenamiento)', placeholder: 'Ej.: 6 semanas de fuerza general antes de empezar con potencia' },
+    { key: 'shortTerm', label: 'Objetivos a corto plazo', placeholder: 'Ej.: 6 semanas de fuerza general antes de empezar con potencia' },
+    { key: 'other', label: 'Otros limitantes', extra: true },
+    { key: 'origin', label: 'Desde dónde empezamos', extra: true },
   ] },
 ];
 
@@ -70,23 +79,60 @@ export function emptyAssessment() {
   return { sections, quant: [] };
 }
 
-/** Valores de los apartados 1 y 2 a partir de la ficha del cliente. */
+/** Valoraciones de la fase 9d: "Limitantes" (apartado aparte) pasa a "Por dónde
+ *  empezar". No se borra nada: lo escrito allí se copia a los campos nuevos
+ *  solo si estos aún no existen, y no se toca el original. */
+export function normalizeAssessment(a) {
+  if (!a || !a.sections) return a;
+  const lim = a.sections.limitations;
+  if (!lim) return a;
+  const start = { ...(a.sections.start || {}) };
+  if (start.biomechanical === undefined && lim.biomechanical) start.biomechanical = lim.biomechanical;
+  if (start.other === undefined && lim.other) start.other = lim.other;
+  return { ...a, sections: { ...a.sections, start } };
+}
+
+/** Valor de un campo de la ficha del cliente (o derivado de ella). */
+function clientValue(client, f) {
+  const v = f.derive ? f.derive(client) : (f.client ? client?.[f.client] : undefined);
+  return v === null || v === undefined ? undefined : String(v);
+}
+
+/** Valores de los apartados con datos de la ficha (personal y deporte). */
 export function clientSections(client) {
   const out = {};
   ['personal', 'sport'].forEach(id => {
-    out[id] = Object.fromEntries(sectionById(id).fields.map(f => {
-      const v = client?.[f.client];
-      return [f.key, v === null || v === undefined ? '' : String(v)];
-    }));
+    out[id] = Object.fromEntries(sectionById(id).fields.map(f => [f.key, clientValue(client, f) ?? '']));
   });
   return out;
+}
+
+/** Rellena con la ficha los campos de personal y deporte que la valoración no tiene. */
+export function fillFromClient(sections, client) {
+  const out = { ...sections };
+  ['personal', 'sport'].forEach(id => {
+    const cur = { ...(out[id] || {}) };
+    sectionById(id).fields.forEach(f => {
+      if (cur[f.key] === undefined || cur[f.key] === '') cur[f.key] = clientValue(client, f) ?? '';
+    });
+    out[id] = cur;
+  });
+  return out;
+}
+
+/** Valor que enseña un campo: el de la ficha si lo hay; si no, el de la valoración. */
+export function fieldValue(client, assessment, sectionId, f) {
+  const fromClient = clientValue(client, f);
+  if (fromClient !== undefined && fromClient !== '') return fromClient;
+  const own = assessment?.sections?.[sectionId]?.[f.key];
+  return own === undefined || own === null ? '' : String(own);
 }
 
 /** Campos de la ficha del cliente a actualizar con lo escrito en los apartados 1 y 2. */
 export function clientPatch(assessment) {
   const patch = {};
   ['personal', 'sport'].forEach(id => {
-    sectionById(id).fields.forEach(f => {
+    sectionById(id).fields.filter(f => f.client).forEach(f => {
       const raw = assessment.sections?.[id]?.[f.key];
       if (raw === undefined) return;
       const v = String(raw).trim();
@@ -101,10 +147,16 @@ export function clientPatch(assessment) {
 export function newAssessmentFrom(previous, client) {
   const base = emptyAssessment();
   const sections = { ...base.sections };
+  previous = normalizeAssessment(previous);
   if (previous) {
     SECTIONS.forEach(s => { sections[s.id] = { ...base.sections[s.id], ...(previous.sections?.[s.id] || {}) }; });
   }
-  Object.assign(sections, clientSections(client));
+  const fromClient = clientSections(client);
+  ['personal', 'sport'].forEach(id => {
+    const merged = { ...sections[id] };
+    Object.entries(fromClient[id]).forEach(([k, v]) => { if (v !== '' || !merged[k]) merged[k] = v; });
+    sections[id] = merged;
+  });
   return { sections, quant: (previous?.quant || []).map(q => ({ ...q })) };
 }
 
@@ -112,11 +164,12 @@ export function newAssessmentFrom(previous, client) {
 export function savedAssessments(list) {
   return (list || [])
     .filter(a => a.status === 'saved')
+    .map(normalizeAssessment)
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
 }
 
 export const latestAssessment = (list) => savedAssessments(list)[0] || null;
-export const draftAssessment = (list) => (list || []).filter(a => a.status === 'draft').sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null;
+export const draftAssessment = (list) => (list || []).filter(a => a.status === 'draft').map(normalizeAssessment).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null;
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 /** "12 dic 2026" a partir de AAAA-MM-DD. */

@@ -1,39 +1,100 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText, Eye, Download, ChevronDown, Plus } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FileText, Eye, Download, ChevronDown, Plus, X } from 'lucide-react';
 import { storage } from '../../services/storage';
-import { savedAssessments, latestAssessment, draftAssessment, assessmentDateLabel } from '../../utils/assessments';
+import { SECTIONS, savedAssessments, latestAssessment, draftAssessment, assessmentDateLabel, fieldValue } from '../../utils/assessments';
 import { lastTests } from '../../utils/clientSummary';
 import { formatDayKey } from '../../utils/dateUtils';
-import AssessmentTab from '../AssessmentTab';
+import { overlayCloseProps } from '../../utils/overlayClose';
+import '../assign/WorkoutAssignmentModal.css';
 import './assessment.css';
 
-/* Pestaña Valoración: lo guardado en tarjetas compactas (texto tal cual, con
-   sus saltos de línea), el botón "Crear valoración" y el PDF de la última.
-   Debajo siguen las valoraciones antiguas (anamnesis y tests) y las Marcas. */
+/* Pestaña Valoración (9e · parte 6): siempre las 8 tarjetas del formulario,
+   todas del mismo tamaño. Con datos, el texto se recorta y "Ver todo" abre el
+   contenido entero; sin datos, "Sin datos" y el enlace "Rellenar" abre el
+   formulario en ese apartado. */
 
 const GENDER = { male: 'Masculino', female: 'Femenino', other: 'Otro' };
 const nf = new Intl.NumberFormat('es', { maximumFractionDigits: 2 });
 const has = (v) => typeof v === 'string' ? v.trim() !== '' : v !== null && v !== undefined && v !== '';
-
-function Card({ title, color = 'var(--accent)', onEdit, onOpenForm, children, wide = false }) {
-  return (
-    <section className={`vt__card ${wide ? 'vt__card--wide' : ''}`} aria-label={title}>
-      <header className="vt__card-head">
-        <span className="vt__bar" style={{ background: color }} aria-hidden="true" />
-        <h3 className="vt__card-title">{title}</h3>
-        {onEdit && onOpenForm && <button type="button" className="vt__edit" onClick={onEdit} aria-label={`Editar ${title}`}>Editar</button>}
-      </header>
-      {children}
-    </section>
-  );
-}
+const BAR = { injuries: 'var(--orange)', goals: 'var(--green)' };
 
 function Field({ label, value }) {
-  if (!has(value)) return null;
   return (
     <div className="vt__field">
       <span className="vt__label">{label}</span>
       <p className="vt__value">{value}</p>
+    </div>
+  );
+}
+
+function QuantTable({ rows }) {
+  return (
+    <table className="vt__table">
+      <thead><tr><th scope="col">Test</th><th scope="col">Actual</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
+      <tbody>
+        {rows.map(t => (
+          <tr key={t.id}>
+            <th scope="row">{t.name}</th>
+            <td>{nf.format(t.current)}{t.unit ? ` ${t.unit}` : ''}</td>
+            <td className="vt__muted">{t.previous !== null ? nf.format(t.previous) : '—'}</td>
+            <td className={t.better === 'mejora' ? 'vt__up' : t.better === 'empeora' ? 'vt__down' : 'vt__muted'}>{t.change === null ? '—' : `${t.change > 0 ? '+' : ''}${nf.format(t.change)}`}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Card({ section, onFill, onFull, hasData, children }) {
+  const bodyRef = useRef(null);
+  const [overflow, setOverflow] = useState(false);
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return undefined;
+    const check = () => setOverflow(el.scrollHeight > el.clientHeight + 1
+      || [...el.querySelectorAll('.vt__value')].some(v => v.scrollHeight > v.clientHeight + 1));
+    check();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  return (
+    <section className="vt__card" aria-label={section.label}>
+      <header className="vt__card-head">
+        <span className="vt__bar" style={{ background: BAR[section.id] || 'var(--accent)' }} aria-hidden="true" />
+        <h3 className="vt__card-title">{section.label}</h3>
+        {hasData
+          ? <button type="button" className="vt__edit" onClick={onFill} aria-label={`Editar ${section.label}`}>Editar</button>
+          : <button type="button" className="vt__edit" onClick={onFill} aria-label={`Rellenar ${section.label}`}>Rellenar</button>}
+      </header>
+      {hasData ? (
+        <>
+          <div className="vt__body" ref={bodyRef}>{children}</div>
+          {overflow && <button type="button" className="vt__more" onClick={onFull}>Ver todo</button>}
+        </>
+      ) : (
+        <p className="vt__empty">Sin datos</p>
+      )}
+    </section>
+  );
+}
+
+function FullModal({ section, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-label={section.label} {...overlayCloseProps(onClose)}>
+      <div className="el__modal vt__modal" onClick={e => e.stopPropagation()}>
+        <div className="wa__header">
+          <h2 className="wa__title">{section.label}</h2>
+          <button type="button" className="wa__close" aria-label="Cerrar" onClick={onClose}><X size={18} /></button>
+        </div>
+        <div className="vt__modal-body">{children}</div>
+      </div>
     </div>
   );
 }
@@ -74,59 +135,25 @@ export default function ValoracionTab({ client, onOpenForm, onPdf, reloadKey }) 
   const last = latestAssessment(list);
   const draft = draftAssessment(list);
   const quant = useMemo(() => lastTests(tests.defs, tests.results, 12), [tests]);
-  const sec = (id) => last?.sections?.[id] || {};
-
+  const [full, setFull] = useState(null);
+  const closeFull = useCallback(() => setFull(null), []);
   const edit = onOpenForm ? (section) => () => onOpenForm({ section }) : () => undefined;
 
-  const personalFields = [
-    ['Fecha de nacimiento', client.birthDate ? formatDayKey(client.birthDate) : ''],
-    ['Sexo', GENDER[client.gender] || ''],
-    ['Teléfono', client.phone],
-    ['Email', client.email],
-    ['Profesión o actividad diaria', client.occupation],
-    ['Observaciones', client.generalNotes],
-  ].filter(([, v]) => has(v));
-  const sportFields = [
-    ['Nivel', client.level],
-    ['Número de sesiones a la semana', client.sessionsPerWeek],
-    ['Experiencia en fuerza', client.strengthExperience],
-  ].filter(([, v]) => has(v));
-  const injuries = [['Lesiones y molestias actuales', sec('injuries').current], ['Lesiones previas', sec('injuries').previous]].filter(([, v]) => has(v));
-  const goals = sec('goals').text;
-  const f = sec('functional');
-  const left = [['Marcha', f.gait], ['Estática postural', f.posture]].filter(([, v]) => has(v));
-  const right = [['Tests globales', f.globalTests], ['Tests analíticos', f.analyticTests]].filter(([, v]) => has(v));
-  const limits = [['Limitantes biomecánicos', sec('limitations').biomechanical], ['Otros limitantes', sec('limitations').other]].filter(([, v]) => has(v));
-  const start = [['Desde dónde empezamos', sec('start').origin], ['Objetivos a corto plazo', sec('start').shortTerm]].filter(([, v]) => has(v));
+  // Pares etiqueta/valor de cada apartado (solo los que tienen contenido).
+  const fieldsOf = (section) => section.fields.map(f => {
+    let v = fieldValue(client, last, section.id, f);
+    if (f.kind === 'gender') v = GENDER[v] || '';
+    if (f.kind === 'date' && v) v = formatDayKey(v);
+    if (has(v) && f.key === 'height') v = `${v} cm`;
+    if (has(v) && f.key === 'weight') v = `${v} kg`;
+    return [f.label.replace(/ \(.*\)$/, ''), v];
+  }).filter(([, v]) => has(v));
 
-  const top = [
-    personalFields.length > 0 && <Card onOpenForm={onOpenForm} key="p" title="Información personal" onEdit={edit('personal')}>{personalFields.map(([l, v]) => <Field key={l} label={l} value={v} />)}</Card>,
-    sportFields.length > 0 && <Card onOpenForm={onOpenForm} key="s" title="Ficha deportiva" onEdit={edit('sport')}>{sportFields.map(([l, v]) => <Field key={l} label={l} value={v} />)}</Card>,
-    injuries.length > 0 && <Card onOpenForm={onOpenForm} key="i" title="Historial de lesiones" color="var(--orange)" onEdit={edit('injuries')}>{injuries.map(([l, v]) => <Field key={l} label={l} value={v} />)}</Card>,
-    has(goals) && <Card onOpenForm={onOpenForm} key="g" title="Objetivos" color="var(--green)" onEdit={edit('goals')}><Field label="Objetivos" value={goals} /></Card>,
-    quant.length > 0 && (
-      <Card onOpenForm={onOpenForm} key="q" title="Valoración cuantitativa" onEdit={edit('quant')}>
-        <table className="vt__table">
-          <thead><tr><th scope="col">Test</th><th scope="col">Actual</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
-          <tbody>
-            {quant.map(t => (
-              <tr key={t.id}>
-                <th scope="row">{t.name}</th>
-                <td>{nf.format(t.current)}{t.unit ? ` ${t.unit}` : ''}</td>
-                <td className="vt__muted">{t.previous !== null ? nf.format(t.previous) : '—'}</td>
-                <td className={t.better === 'mejora' ? 'vt__up' : t.better === 'empeora' ? 'vt__down' : 'vt__muted'}>{t.change === null ? '—' : `${t.change > 0 ? '+' : ''}${nf.format(t.change)}`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-    ),
-  ].filter(Boolean);
-
-  const bottom = [
-    limits.length > 0 && <Card onOpenForm={onOpenForm} key="l" title="Limitantes" color="var(--orange)" onEdit={edit('limitations')}>{limits.map(([l, v]) => <Field key={l} label={l} value={v} />)}</Card>,
-    start.length > 0 && <Card onOpenForm={onOpenForm} key="st" title="Punto de partida" onEdit={edit('start')}>{start.map(([l, v]) => <Field key={l} label={l} value={v} />)}</Card>,
-  ].filter(Boolean);
+  const cards = SECTIONS.map(section => {
+    if (section.id === 'quant') return { section, hasData: quant.length > 0, render: (all) => <QuantTable rows={all ? quant : quant.slice(0, 4)} /> };
+    const rows = fieldsOf(section);
+    return { section, hasData: rows.length > 0, render: () => rows.map(([l, v]) => <Field key={l} label={l} value={v} />) };
+  });
 
   const lastLabel = last ? assessmentDateLabel(last.date) : '';
 
@@ -180,26 +207,15 @@ export default function ValoracionTab({ client, onOpenForm, onPdf, reloadKey }) 
       {state === 'error' && <p className="vt__state" role="alert">No se pudieron cargar las valoraciones. <button type="button" className="vt__mini" onClick={load}>Reintentar</button></p>}
 
       {state === 'ready' && (
-        <>
-          {top.length > 0 && <div className="vt__grid">{top}</div>}
-          {(left.length > 0 || right.length > 0) && (
-            <Card onOpenForm={onOpenForm} title="Valoración funcional" onEdit={edit('functional')} wide>
-              <div className="vt__two">
-                <div>{left.map(([l, v]) => <Field key={l} label={l} value={v} />)}</div>
-                <div>{right.map(([l, v]) => <Field key={l} label={l} value={v} />)}</div>
-              </div>
+        <div className="vt__grid">
+          {cards.map(c => (
+            <Card key={c.section.id} section={c.section} hasData={c.hasData} onFill={edit(c.section.id)} onFull={() => setFull(c)}>
+              {c.render(false)}
             </Card>
-          )}
-          {bottom.length > 0 && <div className="vt__grid">{bottom}</div>}
-          {top.length === 0 && bottom.length === 0 && left.length === 0 && right.length === 0 && (
-            <p className="vt__state">Todavía no hay datos de valoración. Pulsa «Crear valoración» para empezar.</p>
-          )}
-        </>
+          ))}
+        </div>
       )}
-
-      <section className="vt__old" aria-label="Valoraciones anteriores">
-        <AssessmentTab clientId={client.id} />
-      </section>
+      {full && <FullModal section={full.section} onClose={closeFull}>{full.render(true)}</FullModal>}
     </div>
   );
 }
