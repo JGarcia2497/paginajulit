@@ -3,7 +3,7 @@ import { storage } from '../../services/storage';
 import { toDateKey, formatDayKey } from '../../utils/dateUtils';
 import { sessionState } from '../../utils/sessionStatus';
 import { formatShortDay, addDaysKey, parseKey } from '../today/todayUtils';
-import { adherence30, nextSession, meanRpe, adherenceStreak, lastTests, weeklyE1rm, recentRecords } from '../../utils/clientSummary';
+import { adherence30, nextSession, meanRpe, adherenceStreak, lastTests, weeklyE1rm } from '../../utils/clientSummary';
 import { exercisesWithData, buildSessions } from '../../utils/loadAnalytics';
 import { oneRmOf } from '../../utils/marks';
 import { testSeries } from '../../utils/periodicTests';
@@ -58,7 +58,6 @@ export default function ClientSeguimiento({ client }) {
   const [picked, setPicked] = useStoredState(`julit.progresion.${client.id}`, null);
   const [weeks, setWeeks] = useStoredState('julit.progresion.semanas', 12);
   const [showLoads, setShowLoads] = useState(false);
-  const [records, setRecords] = useState([]);
   const today = toDateKey(new Date());
 
   const load = useCallback(async () => {
@@ -107,7 +106,6 @@ export default function ClientSeguimiento({ client }) {
     };
   }, [data, today]);
 
-  const onMarks = useCallback((md) => setRecords(recentRecords(md?.marks || [], toDateKey(new Date()))), []);
 
   // Prog. de cargas: los elegidos (o los 4 con más sesiones) y sus series semanales
   const chosen = useMemo(() => {
@@ -169,6 +167,29 @@ export default function ClientSeguimiento({ client }) {
         ))}
       </div>
 
+      <div className="sg__grid">
+        <Card title="Bienestar" color="var(--green)" aside={view.wellness.length > 0 && <span className="sg__muted">Último: {fmtScore(view.wellness[view.wellness.length - 1].score)} / 5</span>}>
+          {view.wellness.length === 0 ? <Empty>Se completará con el primer check-in.</Empty> : (
+            <>
+              <Chart height={170} labels={view.wellness.map(s => dayMonth(s.weekKey))} leftDomain={[1, 5]} formatLeft={(v) => String(Math.round(v))}
+                lines={WELLNESS_ITEMS.map((it, i) => ({ id: it.key, label: it.label, color: PALETTE[i], dots: true, values: view.wellness.map(s => s.wellness?.[it.key] ?? null) }))}
+                tooltipTitle={(i) => `Semana del ${dayMonth(addDaysKey(view.wellness[i].weekKey, -6))}`} ariaLabel="Las cinco escalas de bienestar de las últimas semanas, de 1 a 5" />
+            </>
+          )}
+        </Card>
+        <Card title="Carga de entrenamiento" aside={<span className="sg__muted">RPE × minutos</span>}>
+          {!view.anyLoad ? <Empty>Se completará con las primeras sesiones con duración.</Empty> : (
+            <>
+              <Chart height={150} labels={view.load12.map(x => dayMonth(x.weekKey))} labelEvery={2} formatLeft={(v) => String(Math.round(v))}
+                bars={[{ id: 'load', label: 'Carga', color: 'var(--accent)', values: view.load12.map(x => x.load) }]}
+                tooltipTitle={(i) => `Semana del ${dayMonth(view.load12[i].weekKey)}`} tooltipExtra={(i) => [`${view.load12[i].sessions} ${view.load12[i].sessions === 1 ? 'sesión' : 'sesiones'}`]}
+                ariaLabel="Carga semanal de las últimas 12 semanas" />
+              <RatioMeter ratio={view.ratio} />
+            </>
+          )}
+        </Card>
+      </div>
+
       {view.tests.length > 0 && (
         <Card title="Valoración cuantitativa" wide>
           <div className="sg__two">
@@ -193,37 +214,7 @@ export default function ClientSeguimiento({ client }) {
         </Card>
       )}
 
-      <div className="sg__grid">
-        <Card title="Marcas (1RM)"><ClientMarks clientId={client.id} onLoaded={onMarks} /></Card>
-        <Card title="Records recientes" color="var(--orange)" aside={<span className="sg__muted">8 semanas</span>}>
-          {records.length === 0 ? <Empty>Sin marcas nuevas en las últimas 8 semanas.</Empty> : (
-            <ul className="sg__records">{records.map(r => (
-              <li key={r.exerciseId}><span className="sg__rec-name">{r.name}</span><strong>{fmt(r.value)} kg</strong><span className="sg__muted">{dayMonth(r.date)}</span></li>
-            ))}</ul>
-          )}
-        </Card>
-
-        <Card title="Bienestar" color="var(--green)" aside={view.wellness.length > 0 && <span className="sg__muted">Último: {fmtScore(view.wellness[view.wellness.length - 1].score)} / 5</span>}>
-          {view.wellness.length === 0 ? <Empty>Se completará con el primer check-in.</Empty> : (
-            <>
-              <Chart height={170} labels={view.wellness.map(s => dayMonth(s.weekKey))} leftDomain={[1, 5]} formatLeft={(v) => String(Math.round(v))}
-                lines={WELLNESS_ITEMS.map((it, i) => ({ id: it.key, label: it.label, color: PALETTE[i], dots: true, values: view.wellness.map(s => s.wellness?.[it.key] ?? null) }))}
-                tooltipTitle={(i) => `Semana del ${dayMonth(addDaysKey(view.wellness[i].weekKey, -6))}`} ariaLabel="Las cinco escalas de bienestar de las últimas semanas, de 1 a 5" />
-            </>
-          )}
-        </Card>
-        <Card title="Carga de entrenamiento" aside={<span className="sg__muted">RPE × minutos</span>}>
-          {!view.anyLoad ? <Empty>Se completará con las primeras sesiones con duración.</Empty> : (
-            <>
-              <Chart height={150} labels={view.load12.map(x => dayMonth(x.weekKey))} labelEvery={2} formatLeft={(v) => String(Math.round(v))}
-                bars={[{ id: 'load', label: 'Carga', color: 'var(--accent)', values: view.load12.map(x => x.load) }]}
-                tooltipTitle={(i) => `Semana del ${dayMonth(view.load12[i].weekKey)}`} tooltipExtra={(i) => [`${view.load12[i].sessions} ${view.load12[i].sessions === 1 ? 'sesión' : 'sesiones'}`]}
-                ariaLabel="Carga semanal de las últimas 12 semanas" />
-              <RatioMeter ratio={view.ratio} />
-            </>
-          )}
-        </Card>
-      </div>
+      <Card title="Marcas (1RM)" wide><ClientMarks clientId={client.id} /></Card>
 
       {view.exercises.length > 0 && (
         <Card title="Progresión de cargas" wide aside={

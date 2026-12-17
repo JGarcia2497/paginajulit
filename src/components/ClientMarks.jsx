@@ -6,6 +6,9 @@ import { MARK_SOURCES } from '../utils/marks';
 import { formatDayKey, toDateKey } from '../utils/dateUtils';
 import { sortByName } from '../utils/exerciseCatalog';
 import FilterSelect from './ui/FilterSelect';
+import SegmentedControl from './ui/SegmentedControl';
+import LineChart from './charts/LineChart';
+import { recentRecords } from '../utils/clientSummary';
 import './ClientMarks.css';
 
 const fmtKg = (v) => `${String(Number(v)).replace('.', ',')} kg`;
@@ -22,6 +25,8 @@ export default function ClientMarks({ clientId, readOnly = false, onLoaded }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ exerciseId: null, value: '', date: toDateKey(new Date()) });
   const [saving, setSaving] = useState(false);
+  const [view, setView] = useState('tabla'); // tabla | records | puntos
+  const [dotsEx, setDotsEx] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -44,6 +49,19 @@ export default function ClientMarks({ clientId, readOnly = false, onLoaded }) {
   const rows = useMemo(() =>
     [...data.map.values()].sort((a, b) => (a.exerciseName || '').localeCompare(b.exerciseName || '', 'es', { sensitivity: 'base' })),
   [data]);
+
+  // Récord de cada ejercicio: la marca más alta de todas, y si es de las últimas 8 semanas.
+  const records = useMemo(() => {
+    const fresh = new Set(recentRecords(data.marks || [], toDateKey(new Date())).map(r => `${r.exerciseId}|${r.value}`));
+    return rows.map(r => {
+      const best = [r.latest, ...r.history].reduce((a, b) => (Number(b.value) > Number(a.value) ? b : a));
+      return { ...r, best, isNew: fresh.has(`${r.exerciseId}|${Number(best.value)}`) };
+    });
+  }, [rows, data]);
+  const dotsRow = rows.find(r => String(r.exerciseId) === String(dotsEx)) || rows[0];
+  const dotsPoints = dotsRow ? [dotsRow.latest, ...dotsRow.history]
+    .map(m => ({ date: String(m.date).slice(0, 10), value: Number(m.value) }))
+    .sort((a, b) => a.date.localeCompare(b.date)) : [];
 
   const exerciseOptions = useMemo(() =>
     sortByName(exercises).map(ex => ({ value: String(ex.id), label: ex.name })),
@@ -90,6 +108,10 @@ export default function ClientMarks({ clientId, readOnly = false, onLoaded }) {
         <p className="mk__count">
           <strong>{rows.length}</strong> ejercicio{rows.length === 1 ? '' : 's'} con marca
         </p>
+        {rows.length > 0 && (
+          <SegmentedControl size="sm" ariaLabel="Cómo ver las marcas" value={view} onChange={setView}
+            options={[{ value: 'tabla', label: 'Marcas' }, { value: 'records', label: 'Récords' }, { value: 'puntos', label: 'Puntos' }]} />
+        )}
         {!readOnly && !adding && (
           <button type="button" className="mk__btn mk__btn--primary" onClick={() => setAdding(true)}>
             <Plus size={14} strokeWidth={2.25} aria-hidden="true" />
@@ -139,7 +161,36 @@ export default function ClientMarks({ clientId, readOnly = false, onLoaded }) {
         <p className="mk__state">Todavía no hay marcas.</p>
       )}
 
-      {state === 'ready' && rows.length > 0 && (
+      {state === 'ready' && rows.length > 0 && view === 'records' && (
+        <div className="mk__table" role="table" aria-label="Récords de 1RM">
+          <div className="mk__row mk__row--head" role="row">
+            <span role="columnheader">Ejercicio</span>
+            <span role="columnheader" className="mk__num">Récord</span>
+            <span role="columnheader">Fecha</span>
+            <span role="columnheader">Origen</span>
+            <span role="columnheader" className="mk__cell-end" />
+          </div>
+          {records.map(r => (
+            <div key={r.exerciseId} className="mk__row" role="row">
+              <span className="mk__name" role="cell">{r.exerciseName}</span>
+              <span className="mk__num mk__kg" role="cell">{fmtKg(r.best.value)}</span>
+              <span role="cell" className="mk__muted">{formatDayKey(r.best.date)}</span>
+              <span role="cell" className="mk__muted">{sourceOf(r.best)}</span>
+              <span role="cell" className="mk__cell-end mk__muted">{r.isNew ? 'Nuevo' : ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {state === 'ready' && rows.length > 0 && view === 'puntos' && dotsRow && (
+        <div className="mk__dots">
+          <FilterSelect className="fsel--field" ariaLabel="Ejercicio del gráfico" clearable={false} searchPlaceholder="Buscar ejercicio…"
+            value={String(dotsRow.exerciseId)} options={rows.map(r => ({ value: String(r.exerciseId), label: r.exerciseName }))} onChange={v => v && setDotsEx(v)} />
+          <LineChart points={[]} marks={dotsPoints} unit="kg" formatValue={(v) => fmtKg(v)} formatDate={formatDayKey} height={150} ariaLabel={`Marcas de 1RM de ${dotsRow.exerciseName}`} />
+        </div>
+      )}
+
+      {state === 'ready' && rows.length > 0 && view === 'tabla' && (
         <div className="mk__table" role="table" aria-label="Marcas de 1RM">
           <div className="mk__row mk__row--head" role="row">
             <span role="columnheader">Ejercicio</span>

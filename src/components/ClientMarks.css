@@ -1,7 +1,7 @@
 /* Marcas (1RM) de un cliente. Densidad de la guía de estilo: filas de 44 px. */
 .mk { display: flex; flex-direction: column; gap: 12px; }
-.mk__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
-.mk__count { margin: 0; font-size: 0.8125rem; color: var(--gray-600); }
+.mk__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; flex-wrap: wrap; }
+.mk__count { margin: 0; white-space: nowrap; font-size: 0.8125rem; color: var(--gray-600); }
 .mk__count strong { color: var(--gray-900); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .mk__btn {
@@ -63,3 +63,5 @@
   .mk__row--head > :nth-child(3), .mk__row--head > :nth-child(5) { display: none; }
 }
 .mk__form .fsel__trigger { height: 36px; min-height: 36px; }
+
+.mk__dots { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
