@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { House, Users, CalendarDays, Dumbbell, Library, Settings, Ellipsis, LogOut, X } from 'lucide-react';
+import { House, Users, CalendarDays, Dumbbell, Library, Settings, Ellipsis, LogOut, X, Sun, Moon } from 'lucide-react';
+import { useTheme } from '../hooks/useTheme';
 import './Navbar.css';
 
 // Orden del menú. "short" es la etiqueta de la barra inferior del móvil.
@@ -24,6 +25,7 @@ function Avatar({ profile }) {
 
 export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const { theme, setPref } = useTheme();
   const moreRef = useRef(null);
 
   const barTabs = NAV_TABS.filter(t => t.mobile !== 'more');
@@ -105,6 +107,17 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
         <button
           type="button"
           className="navbar__logout-btn"
+          onClick={() => setPref(theme === 'dark' ? 'light' : 'dark')}
+          aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
+        >
+          {theme === 'dark'
+            ? <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
+            : <Moon size={18} strokeWidth={1.75} aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          className="navbar__logout-btn"
           onClick={onLogout}
           aria-label="Cerrar sesión"
           title="Cerrar sesión"
@@ -172,6 +185,15 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
             </button>
           ))}
           <div className="bottombar__sheet-divider" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="bottombar__sheet-item"
+            onClick={() => setPref(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? <Sun size={20} strokeWidth={1.75} aria-hidden="true" /> : <Moon size={20} strokeWidth={1.75} aria-hidden="true" />}
+            <span>{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</span>
+          </button>
           <button
             type="button"
             role="menuitem"

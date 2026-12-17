@@ -6,6 +6,9 @@ import { db, auth } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthProvider';
 import { toast } from '../../utils/toast';
 import { fileToSquareDataUrl } from '../../utils/imageResize';
+import { THEME_OPTIONS } from '../../utils/theme';
+import { useTheme } from '../../hooks/useTheme';
+import SegmentedControl from '../ui/SegmentedControl';
 
 const PASSWORD_ERRORS = {
   'auth/wrong-password': 'La contraseña actual no es correcta.',
@@ -19,6 +22,7 @@ const PASSWORD_ERRORS = {
 export default function ProfileSettings() {
   const { currentUser, userProfile } = useAuth();
   const uid = currentUser?.uid;
+  const { pref: themePref, setPref: setThemePref } = useTheme();
 
   const [fullName, setFullName] = useState(userProfile?.fullName || '');
   const [savingName, setSavingName] = useState(false);
@@ -134,6 +138,12 @@ export default function ProfileSettings() {
       </div>
 
       {/* Nombre */}
+      <div className="settings__card">
+        <h3 className="settings__card-title">Apariencia</h3>
+        <p className="settings__panel-help">Tema de la vista del entrenador. Automático sigue el del dispositivo. El portal del deportista y los PDF siempre son claros.</p>
+        <SegmentedControl ariaLabel="Tema" value={themePref} onChange={setThemePref} options={THEME_OPTIONS} />
+      </div>
+
       <form className="settings__card" onSubmit={handleSaveName}>
         <h3 className="settings__card-title">Nombre</h3>
         <div className="el__field">

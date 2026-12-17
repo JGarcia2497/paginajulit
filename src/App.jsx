@@ -4,6 +4,7 @@ import { Spinner } from './components/ui/Spinner';
 import { sessionService } from './services/session';
 import { confirmDiscardUnsaved } from './utils/unsavedChanges';
 import ErrorBoundary from './components/ErrorBoundary';
+import { useThemeSync } from './hooks/useTheme';
 import './App.css';
 
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -119,6 +120,7 @@ function RootRedirector() {
 }
 
 export default function App() {
+  useThemeSync();
   return (
     <AuthProvider>
       <Routes>
