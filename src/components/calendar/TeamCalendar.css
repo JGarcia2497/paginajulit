@@ -162,7 +162,8 @@
 /* Colores de día: fines de semana, festivos, hoy */
 .pv .tm__d--weekend { background: var(--gray-50); }
 .pv .tm__d--holiday { background: var(--red-soft); }
-.pv th.tm__d--today { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--accent); }
+.pv th.tm__d--today { background: var(--accent-soft); color: var(--accent-ink); border-bottom: 2px solid var(--accent); }
+.pv th.tm__d--today .pv__head-ini { color: var(--accent-ink); font-weight: 600; }
 .pv td.tm__d--today { background: var(--accent-soft); }
 .pv .tm__d--monday { border-left: 1px solid var(--gray-300); }
 .pv__cell--drop { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -247,6 +248,8 @@
 .cv__day--weekend { background: var(--gray-50); }
 .cv__day--holiday { background: var(--red-soft); }
 .cv__day--today { background: var(--accent-soft); border-color: var(--accent); }
+.cv__day--today .cv__head { border-bottom: 2px solid var(--accent); }
+.cv__day--today .cv__wd, .cv__day--today .cv__num--head { color: var(--accent-ink); font-weight: 600; }
 .cv__day--drop { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cv__day--outside { opacity: 0.55; }
 
