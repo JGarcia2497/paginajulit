@@ -13,3 +13,14 @@
 .msgb__btn--off { color: var(--gray-400); border-style: dashed; }
 .msgb__missing { font-size: 0.6875rem; color: var(--gray-500); }
 .msgb__missing a { color: var(--accent-ink); font-weight: 600; }
+
+/* Iconos redondos de la cabecera de la ficha: grises, sin relleno ni texto */
+.msgb--round { flex-direction: row; align-items: center; gap: 6px; }
+.msgb__round {
+  width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0;
+  border: 1px solid var(--gray-300); border-radius: 50%; background: transparent;
+  color: var(--gray-500); cursor: pointer; text-decoration: none; font: inherit;
+}
+.msgb__round:hover { color: var(--gray-900); border-color: var(--gray-500); }
+.msgb__round:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.msgb__round--off { color: var(--gray-400); border-color: var(--gray-200); }

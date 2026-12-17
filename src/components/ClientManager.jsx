@@ -53,6 +53,7 @@ function calculateAge(birthDateString) {
   if (!birthDateString) return '';
   const today = new Date();
   const birthDate = new Date(birthDateString);
+  if (Number.isNaN(birthDate.getTime())) return '';
   let age = today.getFullYear() - birthDate.getFullYear();
   const m = today.getMonth() - birthDate.getMonth();
   if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
@@ -75,18 +76,14 @@ function ClientDetail({
   onNavigate
 }) {
   const { userProfile } = useAuth();
-  const isOwner = userProfile?.role === 'owner';
 
   const [client, setClient] = useState(null);
-  const [coaches, setCoaches] = useState([]);
   const [linkedAccount, setLinkedAccount] = useState(null);
   // Enlace de invitación para que el deportista cree su cuenta (createInvite).
   const [inviteLink, setInviteLink] = useState('');
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteError, setInviteError] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
-  const [savingCoach, setSavingCoach] = useState(false);
-  const [coachError, setCoachError] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef(null);
   useEffect(() => {
@@ -156,15 +153,6 @@ function ClientDetail({
     // de detalle se actualiza en vez de seguir enseñando los datos de antes.
   }, [clientId, reloadKey]);
 
-  // Listado de entrenadores para el selector de asignación. Solo el owner
-  // puede listar /users, así que para el resto de roles queda vacío.
-  useEffect(() => {
-    if (!isOwner) return;
-    storage.getCoaches().then(setCoaches).catch(err => {
-      console.error('Error cargando entrenadores', err);
-    });
-  }, [isOwner]);
-
   // Cuenta de acceso vinculada a esta ficha. Se lee el documento concreto
   // (no un listado): las reglas permiten "get" de /users a cualquier coach,
   // pero "list" solo al owner.
@@ -212,20 +200,6 @@ function ClientDetail({
     }
   }
 
-  async function handleAssignCoach(coachId) {
-    setCoachError('');
-    setSavingCoach(true);
-    try {
-      await storage.assignClientToCoach(clientId, coachId || null);
-      toast.success('Entrenador asignado');
-      setClient(prev => prev ? { ...prev, coachId: coachId || null } : prev);
-    } catch (err) {
-      setCoachError(err.message);
-    } finally {
-      setSavingCoach(false);
-    }
-  }
-
   // Manejador Feedback
   async function handleSaveFeedback(resultId) {
     try {
@@ -253,10 +227,14 @@ function ClientDetail({
     return <div className="cm__placeholder"><p>Cargando información del cliente...</p></div>;
   }
 
-  // Sin grupos => se oculta la fila en vez de mostrar "Sin grupo".
-  const groupNames = [...getClientGroupIds(client), ...getClientSubgroupIds(client)]
-    .map(id => groupDisplayName(id, groups, subgroups))
-    .filter(Boolean);
+  // Grupos sin repetir: si está en un subgrupo se enseña solo su ruta
+  // ("Tolosa Eskubaloia › 1ª Nacional"), no el grupo y la ruta a la vez.
+  const subIds = getClientSubgroupIds(client).map(String);
+  const parentsWithSub = new Set(subIds.map(id => String((subgroups.find(x => String(x.id) === id) || {}).categoryId)));
+  const groupPath = [
+    ...getClientGroupIds(client).filter(id => !parentsWithSub.has(String(id))),
+    ...subIds,
+  ].map(id => groupDisplayName(id, groups, subgroups)).filter(Boolean).join(' · ');
 
   const age = calculateAge(client.birthDate);
   const hs = headAssessment?.sections?.sport || {};
@@ -304,35 +282,14 @@ function ClientDetail({
           </span>
         }
         subtitle={
-          <span className="cm__idline">
-            {age !== '' && <span>{age} años</span>}
-            {sportLine.map(t => <span key={t}>{t}</span>)}
-            {groupNames.map(n => <span key={n} className="cm__idchip">{n}</span>)}
-            <span className="cm__idcoach">
-              Entrenador:{' '}
-              {isOwner ? (
-                <select
-                  className="cm__coach-mini"
-                  aria-label="Entrenador asignado"
-                  value={client.coachId || ''}
-                  onChange={e => handleAssignCoach(e.target.value)}
-                  disabled={savingCoach}
-                >
-                  <option value="">Sin asignar</option>
-                  {coaches.map(c => (
-                    <option key={c.uid || c.id} value={c.uid || c.id}>
-                      {c.fullName || c.email}{c.role === 'owner' ? ' (owner)' : ''}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <strong>{coachLabel}</strong>
-              )}
-              {savingCoach && <em> guardando…</em>}
-              {coachError && <span className="cm__coach-assign-error"> {coachError}</span>}
-            </span>
-            <MessageButtons client={client} template="free" className="cm__msg" />
-          </span>
+          <>
+            {(sportLine.length > 0 || (age !== '' && age > 0)) && (
+              <span className="cm__idline">
+                {[...sportLine, ...(age !== '' && age > 0 ? [`${age} años`] : [])].join(' · ')}
+              </span>
+            )}
+            {groupPath && <span className="cm__idline">{groupPath}</span>}
+          </>
         }
         leading={client.image ? (
           <img src={client.image} alt="" className="ph__avatar" />
@@ -341,6 +298,7 @@ function ClientDetail({
         )}
         actions={
           <>
+            <MessageButtons client={client} template="free" round className="cm__msg" />
             <button type="button" className="ph__btn ph__btn--ghost" onClick={onClose}>
               <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
               Volver

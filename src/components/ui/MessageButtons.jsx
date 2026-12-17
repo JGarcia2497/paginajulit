@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { toast } from '../../utils/toast';
 import { Mail, MessageCircle } from 'lucide-react';
 import { useMessageTemplates } from '../../hooks/useMessageTemplates';
 import { fillTemplate, whatsappUrl, mailtoUrl, whatsappNumber, hasEmail } from '../../utils/messages';
@@ -10,8 +11,10 @@ import './MessageButtons.css';
    › Info y datos personales).
    - template: 'free' | 'sessionMissed' | 'sessionAssigned'
    - vars: { sesion, dia }
+   - round: dos iconos redondos, grises y sin texto (cabecera de la ficha); si falta el dato, avisa en un toast y lleva a completarlo
    - compact: solo iconos (la línea de "falta" pasa a ser el tooltip del icono) */
-export default function MessageButtons({ client, template = 'free', vars = {}, compact = false, className = '' }) {
+export default function MessageButtons({ client, template = 'free', vars = {}, compact = false, round = false, className = '' }) {
+  const navigate = useNavigate();
   const templates = useMessageTemplates();
   if (!client) return null;
   const name = client.firstName || '';
@@ -21,6 +24,29 @@ export default function MessageButtons({ client, template = 'free', vars = {}, c
   const mail = mailtoUrl(client.email, text, template === 'free' ? '' : 'Entrenamiento');
   const fix = `/coach/clients?cliente=${encodeURIComponent(client.id)}&tab=valoracion`;
   const missing = [!whatsappNumber(client.phone) && 'el teléfono', !hasEmail(client.email) && 'el correo'].filter(Boolean);
+
+  if (round) {
+    const item = (href, Icon, label, kind) => {
+      const need = kind === 'wa' ? 'el teléfono' : 'el correo';
+      return href ? (
+        <a className="msgb__round" href={href} target={kind === 'wa' ? '_blank' : undefined} rel="noopener noreferrer"
+          aria-label={`${label} a ${fullName}`} title={`${label} a ${fullName}`}>
+          <Icon size={15} strokeWidth={2} aria-hidden="true" />
+        </a>
+      ) : (
+        <button type="button" className="msgb__round msgb__round--off" aria-label={`${label}: falta ${need}`} title={`${label}: falta ${need}`}
+          onClick={() => { toast.info(`Falta ${need} de ${name || 'este deportista'}. Complétalo en Valoración › Info y datos personales.`); navigate(fix); }}>
+          <Icon size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      );
+    };
+    return (
+      <span className={`msgb msgb--round ${className}`}>
+        {item(wa, MessageCircle, 'WhatsApp', 'wa')}
+        {item(mail, Mail, 'Email', 'mail')}
+      </span>
+    );
+  }
 
   const btn = (href, Icon, label, kind) => (href ? (
     <a className={`msgb__btn msgb__btn--${kind}`} href={href} target={kind === 'wa' ? '_blank' : undefined} rel="noopener noreferrer"

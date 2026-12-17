@@ -833,11 +833,9 @@
 .cm__ficha-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .cm__idline {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  display: block;
   font-size: 13px;
+  line-height: 1.35;
   color: var(--gray-600);
 }
 .cm__idchip {
@@ -939,4 +937,4 @@
 .cm__state-btn--on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .cm__state-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.cm__msg { margin-left: 6px; vertical-align: middle; }
+.cm__msg { margin-right: 4px; }
