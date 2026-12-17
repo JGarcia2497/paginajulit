@@ -93,7 +93,7 @@
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 700;

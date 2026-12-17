@@ -173,7 +173,7 @@
 .scancel__danger {
   background: var(--red) !important;
   border-color: var(--red) !important;
-  color: var(--white) !important;
+  color: var(--on-accent) !important;
 }
 
 /* Invitar cliente (Hoy) */

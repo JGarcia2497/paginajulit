@@ -44,7 +44,7 @@
   cursor: pointer;
 }
 .bld__mini-btn:hover { background: var(--gray-50); }
-.bld__mini-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.bld__mini-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .bld__mini-btn--primary:hover { background: var(--accent-dark); }
 .bld__lib-search { position: relative; }
 .bld__lib-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--gray-500); pointer-events: none; }
@@ -106,7 +106,7 @@
   cursor: pointer;
 }
 .bld__pill:hover { border-color: var(--gray-300); color: var(--gray-900); }
-.bld__pill--on, .bld__pill--on:hover { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.bld__pill--on, .bld__pill--on:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .bld__lib-list {
   list-style: none;
   margin: 0 -12px;
@@ -171,7 +171,7 @@
   color: var(--accent-text);
   cursor: pointer;
 }
-.bld__add:hover { background: var(--accent); color: var(--white); }
+.bld__add:hover { background: var(--accent); color: var(--on-accent); }
 
 /* Miniaturas */
 .bld__thumb {
@@ -285,7 +285,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 0.68rem;
   font-weight: 700;
   display: inline-flex;

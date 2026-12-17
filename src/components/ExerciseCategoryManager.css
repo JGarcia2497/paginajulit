@@ -131,7 +131,7 @@
 .ecm__btn--primary {
   background: var(--accent);
   border: 1px solid var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
 }
 .ecm__btn--primary:hover { background: var(--accent-dark); }
 

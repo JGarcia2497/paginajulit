@@ -237,7 +237,7 @@
 .cv__head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .cv__wd { font-size: 0.75rem; color: var(--gray-500); text-transform: uppercase; }
 .cv__num { font-size: 0.9375rem; font-weight: 600; color: var(--gray-900); }
-.cv__today-pill { margin-left: auto; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--white); font-size: 0.6875rem; font-weight: 600; }
+.cv__today-pill { margin-left: auto; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 0.6875rem; font-weight: 600; }
 .cv__holiday-tag { flex-basis: 100%; font-size: 0.6875rem; color: var(--gray-600); }
 
 .cv__cards { list-style: none; display: flex; flex-direction: column; gap: 4px; min-height: 0; flex: 1 1 auto; overflow: hidden; }

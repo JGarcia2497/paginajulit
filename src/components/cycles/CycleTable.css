@@ -135,7 +135,7 @@
 .cyt__link--danger { color: var(--gray-600); }
 .cyt__done {
   margin-left: auto; height: 32px; padding: 0 14px; border: 0; border-radius: var(--radius-sm);
-  background: var(--accent); color: var(--white); font: inherit; font-size: 0.8125rem; font-weight: 500; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-size: 0.8125rem; font-weight: 500; cursor: pointer;
 }
 .cyt__done:hover { background: var(--accent-dark); }
 

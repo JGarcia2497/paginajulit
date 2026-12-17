@@ -397,7 +397,7 @@
 .dpick__day--selected:hover {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
   font-weight: 600;
 }
 

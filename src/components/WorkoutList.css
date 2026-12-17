@@ -180,8 +180,8 @@
   white-space: nowrap;
 }
 .wl__btn:hover { border-color: var(--gray-300); background: var(--gray-50); color: var(--gray-900); }
-.wl__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--white); }
-.wl__btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--white); }
+.wl__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.wl__btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--on-accent); }
 .wl__btn--icon { width: 28px; padding: 0; }
 .wl__btn--danger { color: #B91C1C; border-color: #FECACA; }
 .wl__btn--danger:hover { background: var(--red-soft); color: #991B1B; border-color: #FCA5A5; }

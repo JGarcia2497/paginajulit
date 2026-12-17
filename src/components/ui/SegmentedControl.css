@@ -33,7 +33,7 @@
 .seg__btn--on,
 .seg__btn--on:hover {
   background: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .seg--sm {

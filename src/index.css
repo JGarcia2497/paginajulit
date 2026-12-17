@@ -63,7 +63,68 @@
 
   --nav-h:       72px;
   --transition:  0.22s ease;
+
+  /* Texto sobre fondos de color (botones de acento, barras...): siempre blanco */
+  --on-accent:   #FFFFFF;
+  --scrim:       rgba(17, 24, 39, 0.6);
+  color-scheme: light;
 }
+
+/* ─── Tema oscuro (vista del entrenador) ───────────────────
+   Se activa con data-theme="dark" en <html> (ver utils/theme.js).
+   La escala de grises se invierte: gray-50 es el fondo más cercano al
+   de la página y gray-900 el texto principal, así que los componentes
+   que ya usan las variables funcionan sin tocarlos. --white pasa a ser
+   el color de las tarjetas. El portal del deportista se queda en claro. */
+[data-theme="dark"] {
+  --white:       #1C1F26;
+  --off-white:   #15171C;
+  --gray-50:     #23262E;
+  --gray-100:    #2A2E37;
+  --gray-200:    #353A45;
+  --gray-300:    #454B58;
+  --gray-400:    #7D8494;
+  --gray-500:    #9AA2B1;
+  --gray-600:    #B4BBC8;
+  --gray-700:    #CBD1DB;
+  --gray-800:    #E1E5EB;
+  --gray-900:    #F1F3F6;
+
+  --accent:      #6B6EF3;
+  --accent-soft: #272A4D;
+  --accent-light:#4A4F9E;
+  --accent-dark: #8B8EFA;
+
+  --green:       #34D399;
+  --green-soft:  #12302A;
+  --red:         #F87171;
+  --red-soft:    #3A1D21;
+  --yellow:      #FBBF24;
+  --yellow-soft: #342B17;
+  --orange:      #FB923C;
+  --orange-soft: #36251A;
+  --orange-text: #FDBA74;
+  --green-text:  #6EE7B7;
+  --accent-text: #A9B4FD;
+  --purple:      #A78BFA;
+  --gold:        #FBBF24;
+
+  --bg-color:    #15171C;
+  --bg-surface:  #1C1F26;
+  --bg-elevated: #23262E;
+  --text-color:  #E8EAEE;
+  --border-color:#2F343E;
+
+  --shadow-xs:   0 1px 3px rgba(0,0,0,.4);
+  --shadow-sm:   0 4px 6px -1px rgba(0,0,0,0.4);
+  --shadow-md:   0 10px 15px -3px rgba(0,0,0,0.5);
+  --shadow-lg:   0 20px 25px -5px rgba(0,0,0,0.6);
+  --scrim:       rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+/* El portal del deportista siempre en claro */
+.app--client { color-scheme: light; }
 
 html {
   scroll-behavior: smooth;
@@ -400,7 +461,7 @@ textarea.el__input {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .btn.primary:hover:not(:disabled),

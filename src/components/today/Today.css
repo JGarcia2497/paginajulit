@@ -469,7 +469,7 @@
   background: var(--accent-soft);
 }
 
-.today__icon-btn--primary:hover:not(:disabled) { background: var(--accent); color: var(--white); }
+.today__icon-btn--primary:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 
 /* Etiqueta de tipo en las filas de "Por revisar" (sesión / check-in) */
 .today__kind {
