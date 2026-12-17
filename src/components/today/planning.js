@@ -1,9 +1,8 @@
 import { assignmentState } from '../../utils/sessionStatus';
 import { sessionKind } from '../../utils/blockTypes';
-import { addDaysKey, clientFullName } from './todayUtils';
+import { addDaysKey } from './todayUtils';
 
-// Planificación de los próximos 28 días para la pantalla Hoy: seguimiento
-// día a día por cliente, "Hoy entrenan" y "Sin sesiones por delante".
+// Ayudas de planificación compartidas por Hoy y el calendario.
 
 /** Clientes activos (las fichas no tienen baja; se respeta si algún día la
  *  llevan: status 'inactive' o archived). */
@@ -53,46 +52,4 @@ export function currentProgram(clientId, programAssignments, programs, from, to,
     .filter(Boolean)
     .sort((a, b) => a.start.localeCompare(b.start));
   return candidates.find(c => c.start <= todayKey && c.end >= todayKey) || candidates[0] || null;
-}
-
-/**
- * Filas del seguimiento: una por cliente activo, con su programa en curso y
- * sus sesiones de los `count` días desde hoy (hoy incluido). Primero los
- * que no tienen nada programado en esos días; luego por nombre.
- */
-export function buildPlanning({ clients, assignments, programAssignments, programs, todayKey, count = 28 }) {
-  const firstDay = todayKey;
-  const lastDay = addDaysKey(firstDay, count - 1);
-  const days = Array.from({ length: count }, (_, i) => addDaysKey(firstDay, i));
-
-  const byClient = new Map();
-  for (const a of assignments) {
-    const date = (a.scheduledAt || '').split('T')[0];
-    if (!date || date < firstDay || date > lastDay) continue;
-    const key = String(a.clientId);
-    if (!byClient.has(key)) byClient.set(key, []);
-    byClient.get(key).push(a);
-  }
-
-  const rows = clients.filter(isActiveClient).map(c => {
-    const name = clientFullName(c);
-    const sessions = (byClient.get(String(c.id)) || [])
-      .map(a => assignmentToEvent(a, name, todayKey))
-      .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'es'));
-    const byDay = new Map();
-    for (const s of sessions) {
-      if (!byDay.has(s.date)) byDay.set(s.date, []);
-      byDay.get(s.date).push(s);
-    }
-    return {
-      client: c,
-      name,
-      program: currentProgram(c.id, programAssignments, programs, firstDay, lastDay, todayKey),
-      byDay,
-      // Sesiones que cuentan (las canceladas no).
-      total: sessions.filter(s => s.state !== 'cancelled').length,
-    };
-  }).sort((a, b) => (a.total > 0) - (b.total > 0) || a.name.localeCompare(b.name, 'es'));
-
-  return { rows, days, firstDay, lastDay };
 }

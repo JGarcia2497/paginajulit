@@ -4,10 +4,11 @@
   flex: 0 0 auto;
   height: 44px;
   padding: 3px;
-  gap: 2px;
+  gap: 0;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-md);
-  background: var(--gray-50);
+  background: var(--gray-100);
+  overflow: hidden;
 }
 
 .seg__btn {
@@ -15,7 +16,7 @@
   min-width: 0;
   padding: 0 12px;
   border: none;
-  border-radius: calc(var(--radius-md) - 3px);
+  border-radius: 0;
   background: transparent;
   color: var(--gray-600);
   font: inherit;
@@ -31,18 +32,17 @@
 
 .seg__btn--on,
 .seg__btn--on:hover {
-  background: var(--white);
-  color: var(--accent-text);
-  box-shadow: var(--shadow-xs);
+  background: var(--accent);
+  color: var(--white);
 }
 
 .seg--sm {
-  height: 32px;
-  padding: 2px;
+  height: 30px;
+  padding: 0;
   border-radius: var(--radius-sm);
 }
 .seg--sm .seg__btn {
   padding: 0 8px;
-  font-size: 0.75rem;
-  border-radius: calc(var(--radius-sm) - 2px);
+  font-size: 0.8125rem;
+  border-radius: 0;
 }

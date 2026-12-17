@@ -7,9 +7,9 @@ export function useStoredState(key, initial) {
   const [value, setValue] = useState(() => {
     try {
       const raw = window.localStorage.getItem(key);
-      return raw === null ? initial : JSON.parse(raw);
+      return raw === null ? (typeof initial === 'function' ? initial() : initial) : JSON.parse(raw);
     } catch {
-      return initial;
+      return typeof initial === 'function' ? initial() : initial;
     }
   });
 

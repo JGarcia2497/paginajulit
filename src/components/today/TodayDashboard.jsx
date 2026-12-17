@@ -4,21 +4,17 @@ import { useAuth } from '../../contexts/AuthProvider';
 import { toast } from '../../utils/toast';
 import { toDateKey } from '../../utils/dateUtils';
 import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutResult';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
-import SessionCalendar from '../calendar/SessionCalendar';
+import TeamCalendar from '../calendar/TeamCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, NoUpcomingCard, TodayCounters, WellnessCard, LoadCard, TestsCard } from './TodayCards';
+import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, TodayCounters, WellnessCard, LoadCard, TestsCard } from './TodayCards';
 import { lowWellness } from '../../utils/wellness';
 import { loadRatio, LOAD_ALERT } from '../../utils/trainingLoad';
 import { pendingTestsFor, testFrequency } from '../../utils/periodicTests';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
-import { visibleDays, addDaysKey, clientFullName, resultDayKey, formatLongDay, formatShortDay } from './todayUtils';
-import { buildPlanning } from './planning';
-import WeeksTracker from './WeeksTracker';
-import './WeeksTracker.css';
+import { addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
+import { assignmentToEvent, isActiveClient } from './planning';
 import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
-import { loadGroupCatalog } from '../../utils/clientGroups';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Plus, UserPlus } from 'lucide-react';
 import PageHeader from '../ui/PageHeader';
@@ -36,7 +32,6 @@ const capitalize = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 export default function TodayDashboard() {
   const { userProfile } = useAuth();
   const reviewerName = userProfile?.fullName || userProfile?.email || '';
-  const isMobile = useMediaQuery('(max-width: 640px)');
   const todayKey = toDateKey(new Date());
   const navigate = useNavigate();
 
@@ -141,47 +136,10 @@ export default function TodayDashboard() {
   }, [loadClients, todayKey]);
   useEffect(() => { loadTests(); }, [loadTests]);
 
-  // ── Calendario ──
-  const [anchor, setAnchor] = useState(() => new Date());
-  const [view, setView] = useState('week');
-  const [cal, setCal] = useState({ status: 'loading', events: [], error: '' });
-  const calRequest = useRef(0);
-  const loadCalendar = useCallback(async () => {
-    const req = ++calRequest.current;
-    setCal(prev => ({ ...prev, status: 'loading', error: '' }));
-    try {
-      const days = visibleDays(anchor, view);
-      const cls = await (clientsPromise.current || loadClients());
-      const events = await storage.getCalendarEvents({
-        startDate: days[0],
-        endDate: days[days.length - 1],
-        clients: cls,
-        includeCoachInfo: false
-      });
-      if (req === calRequest.current) setCal({ status: 'ready', events, error: '' });
-    } catch (err) {
-      console.error(err);
-      if (req === calRequest.current) setCal(prev => ({ ...prev, status: 'error', error: err.message || '' }));
-    }
-  }, [anchor, view, loadClients]);
-
   useEffect(() => {
     loadClients();
     loadRecent();
   }, [loadClients, loadRecent]);
-
-  useEffect(() => {
-    loadCalendar();
-  }, [loadCalendar]);
-
-  const shift = (dir) => {
-    setAnchor(prev => {
-      const d = new Date(prev);
-      if (view === 'week') d.setDate(d.getDate() + 7 * dir);
-      else d.setMonth(d.getMonth() + dir, 1);
-      return d;
-    });
-  };
 
   // ── Datos de las tarjetas ──
   const derived = useMemo(() => {
@@ -284,72 +242,30 @@ export default function TodayDashboard() {
     }
   };
 
-  // ── Planificación de las próximas semanas (seguimiento) ──
-  // Asignaciones desde el lunes de esta semana hasta 4 semanas después,
-  // programas asignados y grupos (para el filtro).
-  const [plan, setPlan] = useState({ state: 'loading', error: '', data: null });
-  const planRequest = useRef(0);
-  const loadPlan = useCallback(async () => {
-    const req = ++planRequest.current;
-    setPlan(prev => ({ ...prev, state: 'loading', error: '' }));
+  // ── Sesiones de hoy (para "Hoy entrenan") ──
+  const [todayRows, setTodayRows] = useState({ state: 'loading', error: '', items: [] });
+  const loadToday = useCallback(async () => {
     try {
-      const from = toDateKey(new Date());
-      const [cls, assignments, programAssignments, programs, groupCatalog] = await Promise.all([
+      const [cls, assignments] = await Promise.all([
         clientsPromise.current || loadClients(),
-        storage.getWorkoutAssignmentsInRange(from, addDaysKey(from, 27)),
-        storage.getProgramAssignments(),
-        storage.getPrograms(),
-        loadGroupCatalog().catch(() => ({ groups: [], subgroups: [] })),
+        storage.getWorkoutAssignmentsInRange(todayKey, todayKey),
       ]);
-      if (req !== planRequest.current) return;
-      setPlan({ state: 'ready', error: '', data: { clients: cls, assignments, programAssignments, programs, ...groupCatalog } });
+      const byId = new Map(cls.filter(isActiveClient).map(c => [String(c.id), c]));
+      const items = assignments.filter(a => byId.has(String(a.clientId)))
+        .map(a => assignmentToEvent(a, clientFullName(byId.get(String(a.clientId))), todayKey))
+        .sort((a, b) => (a.state === 'cancelled') - (b.state === 'cancelled') || a.clientName.localeCompare(b.clientName, 'es'));
+      setTodayRows({ state: 'ready', error: '', items });
     } catch (err) {
       console.error(err);
-      if (req === planRequest.current) setPlan(prev => ({ ...prev, state: 'error', error: err.message || '' }));
+      setTodayRows({ state: 'error', error: err.message || '', items: [] });
     }
-  }, [loadClients]);
+  }, [loadClients, todayKey]);
+  useEffect(() => { loadToday(); }, [loadToday]);
 
-  useEffect(() => { loadPlan(); }, [loadPlan]);
-
-  const planning = useMemo(() => {
-    if (!plan.data) return null;
-    const ids = new Set(plan.data.clients.map(c => String(c.id)));
-    return buildPlanning({
-      clients: plan.data.clients,
-      assignments: plan.data.assignments.filter(a => ids.has(String(a.clientId))),
-      programAssignments: plan.data.programAssignments,
-      programs: plan.data.programs,
-      todayKey,
-    });
-  }, [plan.data, todayKey]);
-
-  // Asignar una sesión (desde el seguimiento o la cabecera).
+  // Asignar una sesión desde la cabecera.
   const [assignTarget, setAssignTarget] = useState(null); // { clientId, date }
   const [inviteOpen, setInviteOpen] = useState(false);
-
-  // "Hoy entrenan" y "Sin sesiones por delante", a partir del seguimiento.
-  const upcoming = useMemo(() => {
-    if (!planning) return null;
-    const until = addDaysKey(todayKey, 6);
-    const today = [];
-    const noUpcoming = [];
-    for (const r of planning.rows) {
-      (r.byDay.get(todayKey) || []).forEach(s => today.push(s));
-      let next = 0;
-      for (const [d, list] of r.byDay) {
-        if (d >= todayKey && d <= until) next += list.filter(s => s.state !== 'cancelled').length;
-      }
-      const ending = r.program && r.program.end >= todayKey && r.program.end <= until;
-      if (next === 0 || ending) {
-        const reasons = [];
-        if (next === 0) reasons.push('Nada asignado en 7 días');
-        if (ending) reasons.push(`${r.program.name} termina el ${formatShortDay(r.program.end)}`);
-        noUpcoming.push({ clientId: r.client.id, clientName: r.name, reason: reasons.join(' · ') });
-      }
-    }
-    today.sort((a, b) => (a.state === 'cancelled') - (b.state === 'cancelled') || a.clientName.localeCompare(b.clientName, 'es'));
-    return { today, noUpcoming };
-  }, [planning, todayKey]);
+  const upcoming = useMemo(() => ({ today: todayRows.items }), [todayRows.items]);
 
   // Tarjetas plegadas (se recuerdan en el navegador).
   const [folded, setFolded] = useStoredState('julit.hoy.tarjetasPlegadas', []);
@@ -371,7 +287,7 @@ export default function TodayDashboard() {
   };
 
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
-  const reloadAll = useCallback(() => { loadCalendar(); loadRecent(); loadPlan(); }, [loadCalendar, loadRecent, loadPlan]);
+  const reloadAll = useCallback(() => { loadRecent(); loadToday(); }, [loadRecent, loadToday]);
   const { holidayOf } = useHolidays();
   const sessionActions = useSessionActions({ onChanged: reloadAll, holidayOf });
 
@@ -412,26 +328,16 @@ export default function TodayDashboard() {
         ]}
       />
 
-      <SessionCalendar
-        anchor={anchor}
-        view={view}
-        todayKey={todayKey}
-        events={cal.events}
-        status={cal.status}
-        error={cal.error}
-        asList={isMobile}
-        onPrev={() => shift(-1)}
-        onNext={() => shift(1)}
-        onToday={() => setAnchor(new Date())}
-        onViewChange={setView}
-        onEventClick={sessionActions.openMenu}
-        holidayOf={holidayOf}
-        onRetry={loadCalendar}
+      <TeamCalendar
+        storageKey="julit.hoy.calendario"
+        defaults={{ view: 'planner', range: '7d' }}
+        getClients={() => clientsPromise.current || loadClients()}
+        onChanged={reloadAll}
       />
 
       <div className="today__cards" aria-label="Pendiente de atención">
-        <TrainingTodayCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
-          items={upcoming?.today || []} onOpen={sessionActions.openMenu} onRetry={loadPlan} {...fold('today-training')} />
+        <TrainingTodayCard state={todayRows.state} error={todayRows.error}
+          items={todayRows.items} onOpen={sessionActions.openMenu} onRetry={loadToday} {...fold('today-training')} />
         <ReviewCard {...block('review')} items={reviewItems} todayKey={todayKey}
           onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} {...fold('today-review')} />
         <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
@@ -440,9 +346,6 @@ export default function TodayDashboard() {
         <TestsCard {...testsPending} onRetry={loadTests} {...fold('today-tests')} />
         <LoadCard {...loadAlert} todayKey={todayKey} onRetry={loadLoad} {...fold('today-load')} />
         <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
-        <NoUpcomingCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
-          items={upcoming?.noUpcoming || []} onAssign={(clientId) => setAssignTarget({ clientId, date: todayKey })}
-          onRetry={loadPlan} {...fold('today-upcoming')} />
         <AdherenceCard
           {...fold('today-adherence')}
           state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}
@@ -452,23 +355,10 @@ export default function TodayDashboard() {
         />
       </div>
 
-      <WeeksTracker
-        state={plan.state}
-        error={plan.error}
-        planning={planning}
-        groups={plan.data?.groups}
-        subgroups={plan.data?.subgroups}
-        holidayOf={holidayOf}
-        todayKey={todayKey}
-        onOpenSession={sessionActions.openMenu}
-        onAssign={(clientId, date) => setAssignTarget({ clientId, date })}
-        onRetry={loadPlan}
-      />
-
       {sessionActions.layer}
 
       {inviteOpen && (
-        <InviteClientDialog clients={plan.data?.clients || []} onClose={() => setInviteOpen(false)} />
+        <InviteClientDialog clients={recent.state === 'ready' && recent.clients.ok ? recent.clients.v : []} onClose={() => setInviteOpen(false)} />
       )}
 
       {assignTarget && (

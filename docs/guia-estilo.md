@@ -143,7 +143,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Barrita de una estación del Mixto (Cardio/Fuerza) | `.station-bar` (`index.css`) + `stationKind()` |
 | Tipo de sesión en la lista / icono en calendarios | `ui/SessionKind.jsx` (`SessionKindTag` / `SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
-| Calendario de sesiones (Hoy y Agenda) | `calendar/SessionCalendar.jsx` |
+| Calendario de sesiones (Hoy y Agenda): Planificador / Tarjetas, 3 días / 7 días / Mes | `calendar/TeamCalendar.jsx` (un solo componente; vista y rango recordados por pantalla) |
 | Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
 | Festivos (fondo del día, aviso al asignar) | `hooks/useHolidays.js` (`holidayOf(día)`) |
 | Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |

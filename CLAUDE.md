@@ -86,6 +86,7 @@ seguridad va en `firestore.rules`:
 - Filtros de Categoría/Subcategoría: `ui/FilterSelect.jsx` (desplegable con
   buscador) con las opciones de `utils/categoryFilterOptions.js`. Categoría
   con su subcategorías debajo: `ui/CategoryMark.jsx` (barrita del color).
+- Hoy y Agenda (fase 7c): un solo calendario, `calendar/TeamCalendar.jsx` (+ `PlannerView`, `CardsView`, `calendarRange.js`, `TeamCalendar.css`). Dos vistas (Planificador, Tarjetas) y tres rangos (3 días, 7 días lunes–domingo, Mes), barra de controles con `SegmentedControl size="sm"`, filtros de grupo y cliente, festivos, leyenda, menú de sesión (`useSessionActions`) y "Asignar sesión" desde una celda vacía. Hoy lo usa con `storageKey="julit.hoy.calendario"` (7 días, Planificador); Agenda con `julit.agenda.calendario` (7 días, Tarjetas), `fill`, `clientFilter="select"` y `syncMissed`; arrastrar para reprogramar con Deshacer. "Próximas semanas" (`WeeksTracker`) desapareció: es el Planificador en Mes. `SegmentedControl`: opción activa rellena de `--accent` con texto blanco.
 - Pantalla Clientes (9c · parte 1, 9e · parte 1): vistas Tarjetas / Lista
   (`ClientListViews.jsx`; la elegida se recuerda en `julit.clientes.vista`; ya
   no hay vista "Cargas", `TeamLoads.jsx` queda sin usar para la fase 10).
