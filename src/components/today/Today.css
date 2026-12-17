@@ -466,3 +466,19 @@
 }
 
 .today__icon-btn--primary:hover:not(:disabled) { background: var(--accent); color: var(--white); }
+
+/* Etiqueta de tipo en las filas de "Por revisar" (sesión / check-in) */
+.today__kind {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 18px;
+}
+.today__kind--low {
+  background: var(--orange-soft);
+  color: var(--orange-text, var(--orange));
+}

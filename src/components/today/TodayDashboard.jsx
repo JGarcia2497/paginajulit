@@ -6,10 +6,8 @@ import { toDateKey } from '../../utils/dateUtils';
 import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutResult';
 import TeamCalendar from '../calendar/TeamCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { CheckinReviewCard, ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, TodayCounters, WellnessCard, LoadCard, TestsCard } from './TodayCards';
+import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, TodayCounters } from './TodayCards';
 import { lowWellness } from '../../utils/wellness';
-import { loadRatio, LOAD_ALERT } from '../../utils/trainingLoad';
-import { pendingTestsFor, testFrequency } from '../../utils/periodicTests';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
 import { addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
@@ -60,7 +58,7 @@ export default function TodayDashboard() {
   }, [loadClients]);
 
   // ── Bienestar (check-ins) ──
-  const [wellness, setWellness] = useState({ state: 'loading', error: '', items: [] });
+  const [lowIds, setLowIds] = useState(() => new Set());
   const [checkinReview, setCheckinReview] = useState({ state: 'loading', error: '', items: [] });
   const [checkinHandled, setCheckinHandled] = useState(() => new Set());
   const loadWellness = useCallback(async () => {
@@ -69,13 +67,8 @@ export default function TodayDashboard() {
       const all = await storage.getCheckinsForClients(cls);
       const byClient = new Map();
       all.forEach(c => { const k = String(c.clientId); if (!byClient.has(k)) byClient.set(k, []); byClient.get(k).push(c); });
-      const items = [];
-      cls.forEach(cl => {
-        const low = lowWellness(byClient.get(String(cl.id)) || []);
-        if (low) items.push({ clientId: cl.id, clientName: clientFullName(cl), ...low });
-      });
-      items.sort((a, b) => b.drop - a.drop);
-      setWellness({ state: 'ready', error: '', items });
+      // Clientes cuyo último check-in baja de su media: sus check-ins llevan "Bienestar bajo".
+      setLowIds(new Set(cls.filter(cl => lowWellness(byClient.get(String(cl.id)) || [])).map(cl => String(cl.id))));
       // Check-ins de las últimas semanas que el entrenador aún no ha visto.
       const since = addDaysKey(todayKey, -30);
       const nameById = new Map(cls.map(c => [String(c.id), clientFullName(c)]));
@@ -87,54 +80,10 @@ export default function TodayDashboard() {
       });
     } catch (err) {
       console.error(err);
-      setWellness({ state: 'error', error: err.message || '', items: [] });
       setCheckinReview({ state: 'error', error: err.message || '', items: [] });
     }
   }, [loadClients, todayKey]);
   useEffect(() => { loadWellness(); }, [loadWellness]);
-
-  // ── Carga de entrenamiento ──
-  const [loadAlert, setLoadAlert] = useState({ state: 'loading', error: '', items: [] });
-  const loadLoad = useCallback(async () => {
-    try {
-      const [cls, results] = await Promise.all([clientsPromise.current || loadClients(), storage.getRecentResults(42)]);
-      const byClient = new Map();
-      results.forEach(r => { const k = String(r.clientId); if (!byClient.has(k)) byClient.set(k, []); byClient.get(k).push(r); });
-      const items = [];
-      cls.forEach(cl => {
-        const r = loadRatio(byClient.get(String(cl.id)) || [], todayKey);
-        if (r && r.ratio > LOAD_ALERT) items.push({ clientId: cl.id, clientName: clientFullName(cl), ...r });
-      });
-      items.sort((a, b) => b.ratio - a.ratio);
-      setLoadAlert({ state: 'ready', error: '', items });
-    } catch (err) {
-      console.error(err);
-      setLoadAlert({ state: 'error', error: err.message || '', items: [] });
-    }
-  }, [loadClients, todayKey]);
-  useEffect(() => { loadLoad(); }, [loadLoad]);
-
-  // ── Tests periódicos pendientes ──
-  const [testsPending, setTestsPending] = useState({ state: 'loading', error: '', items: [] });
-  const loadTests = useCallback(async () => {
-    try {
-      const [cls, defs] = await Promise.all([clientsPromise.current || loadClients(), storage.getTestDefinitions()]);
-      const periodic = defs.filter(d => testFrequency(d));
-      if (periodic.length === 0) { setTestsPending({ state: 'ready', error: '', items: [] }); return; }
-      const lists = await Promise.all(cls.map(c => storage.getTestResults(c.id).catch(err => { console.error('Tests', err); return []; })));
-      const items = [];
-      cls.forEach((cl, i) => {
-        const tests = pendingTestsFor(periodic, lists[i], todayKey);
-        if (tests.length) items.push({ clientId: cl.id, clientName: clientFullName(cl), tests });
-      });
-      items.sort((a, b) => a.clientName.localeCompare(b.clientName, 'es'));
-      setTestsPending({ state: 'ready', error: '', items });
-    } catch (err) {
-      console.error(err);
-      setTestsPending({ state: 'error', error: err.message || '', items: [] });
-    }
-  }, [loadClients, todayKey]);
-  useEffect(() => { loadTests(); }, [loadTests]);
 
   useEffect(() => {
     loadClients();
@@ -232,6 +181,15 @@ export default function TodayDashboard() {
     }
   };
 
+  // "Por revisar" junta sesiones y check-ins; los check-ins con bienestar bajo van primero.
+  const reviewAll = useMemo(() => {
+    const ci = checkinItems.map(i => ({ ...i, kind: 'checkin', low: lowIds.has(String(i.clientId)) }));
+    const se = reviewItems.map(i => ({ ...i, kind: 'session' }));
+    return [...ci, ...se].sort((a, b) => (b.low ? 1 : 0) - (a.low ? 1 : 0) || (b.dayKey || '').localeCompare(a.dayKey || ''));
+  }, [checkinItems, reviewItems, lowIds]);
+  const reviewState = !derived ? 'loading' : (derived.review.state === 'error' ? 'error' : checkinReview.state === 'loading' ? 'loading' : 'ready');
+  const reviewError = derived?.review.error || '';
+
   const handleMarkSeen = async (item) => {
     try {
       await storage.markWorkoutResultReviewed(item.result.id, reviewerName);
@@ -322,7 +280,7 @@ export default function TodayDashboard() {
         onJump={jumpTo}
         items={[
           { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', color: 'var(--accent)', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
-          { id: 'rev', label: 'Por revisar', target: 'today-review', color: 'var(--gold)', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
+          { id: 'rev', label: 'Por revisar', target: 'today-review', color: 'var(--gold)', value: reviewState === 'ready' ? reviewAll.length : null },
           { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', color: 'var(--orange)', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
           { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', color: 'var(--red)', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
         ]}
@@ -338,13 +296,10 @@ export default function TodayDashboard() {
       <div className="today__cards" aria-label="Pendiente de atención">
         <TrainingTodayCard state={todayRows.state} error={todayRows.error}
           items={todayRows.items} onOpen={sessionActions.openMenu} onRetry={loadToday} {...fold('today-training')} />
-        <ReviewCard {...block('review')} items={reviewItems} todayKey={todayKey}
-          onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} {...fold('today-review')} />
-        <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
+        <ReviewCard state={reviewState} error={reviewError} items={reviewAll} todayKey={todayKey}
+          onReply={handleReply} onMarkSeen={handleMarkSeen} onReviewCheckin={handleCheckinReview}
+          onRetry={() => { loadRecent(); loadWellness(); }} {...fold('today-review')} />
         <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
-        <WellnessCard {...wellness} todayKey={todayKey} onRetry={loadWellness} {...fold('today-wellness')} />
-        <TestsCard {...testsPending} onRetry={loadTests} {...fold('today-tests')} />
-        <LoadCard {...loadAlert} todayKey={todayKey} onRetry={loadLoad} {...fold('today-load')} />
         <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
         <AdherenceCard
           {...fold('today-adherence')}

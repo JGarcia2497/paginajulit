@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Timer, ClipboardCheck, HeartPulse, MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell, CalendarPlus } from 'lucide-react';
+import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { relativeDay } from './todayUtils';
 import { fmtScore, wellnessScore } from '../../utils/wellness';
-import { fmtRatio } from '../../utils/trainingLoad';
 import { checkinSummary } from '../../utils/checkins';
 
 /* Tarjetas de la derecha de la pantalla Hoy. Cada una con sus estados de
@@ -111,6 +110,7 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
         <div className="today__row-main">
           <span className="today__row-top">
             <ClientLink id={item.clientId} name={item.clientName} />
+            <span className="today__kind">Sesión</span>
             <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
           </span>
           <span className="today__row-detail" title={[item.title, detail, pain && `Molestia: ${pain}`, r.feedbackNotes && `“${r.feedbackNotes}”`].filter(Boolean).join('\n')}>
@@ -164,14 +164,15 @@ function ReviewItem({ item, todayKey, onReply, onMarkSeen }) {
   );
 }
 
-export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen, onRetry, collapsed, onToggle }) {
+export function ReviewCard({ state, error, items, todayKey, onReply, onMarkSeen, onReviewCheckin, onRetry, collapsed, onToggle }) {
   return (
     <Card id="today-review" icon={MessageSquare} title="Por revisar" count={state === 'ready' ? items.length : undefined}
-      subtitle="30 días" help="Sesiones completadas en los últimos 30 días sin feedback ni marca de vista."
+      subtitle="30 días" help="Sesiones completadas y check-ins semanales de los últimos 30 días sin feedback ni marca de vista. Los de bienestar bajo van primero."
       collapsed={collapsed} onToggle={onToggle}>
       <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todo revisado.' : null}>
-        <LimitedList items={items} render={item => (
-          <ReviewItem key={item.result.id} item={item} todayKey={todayKey} onReply={onReply} onMarkSeen={onMarkSeen} />
+        <LimitedList items={items} render={item => (item.kind === 'checkin'
+          ? <CheckinItem key={`c-${item.checkin.id}`} item={item} todayKey={todayKey} onReview={onReviewCheckin} />
+          : <ReviewItem key={`s-${item.result.id}`} item={item} todayKey={todayKey} onReply={onReply} onMarkSeen={onMarkSeen} />
         )} />
       </BlockState>
     </Card>
@@ -244,6 +245,8 @@ function CheckinItem({ item, todayKey, onReview }) {
         <div className="today__row-main">
           <span className="today__row-top">
             <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
+            <span className="today__kind">Check-in</span>
+            {item.low && <span className="today__kind today__kind--low">Bienestar bajo</span>}
             <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
           </span>
           <span className="today__row-detail" title={detail}>{detail || 'Check-in enviado'}</span>
@@ -279,84 +282,9 @@ function CheckinItem({ item, todayKey, onReview }) {
   );
 }
 
-export function CheckinReviewCard({ state, error, items, todayKey, onReview, onRetry, collapsed, onToggle }) {
-  return (
-    <Card id="today-checkins" icon={ClipboardCheck} title="Check-ins por revisar" count={state === 'ready' ? items.length : undefined}
-      subtitle="30 días" help="Check-ins semanales enviados en los últimos 30 días que aún no has visto ni respondido."
-      collapsed={collapsed} onToggle={onToggle}>
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todos los check-ins revisados.' : null}>
-        <LimitedList items={items} render={item => (
-          <CheckinItem key={item.checkin.id} item={item} todayKey={todayKey} onReview={onReview} />
-        )} />
-      </BlockState>
-    </Card>
-  );
-}
-
 /* Bienestar bajo ─────────────────────────────────────────── */
-export function WellnessCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
-  return (
-    <Card id="today-wellness" icon={HeartPulse} title="Bienestar bajo" count={state === 'ready' ? items.length : undefined}
-      help="Clientes cuyo último check-in baja más de un 20 % de su media de las 4 semanas anteriores."
-      collapsed={collapsed} onToggle={onToggle}>
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie con el bienestar bajo.' : null}>
-        <LimitedList items={items} render={item => (
-          <li key={item.clientId} className="today__row">
-            <div className="today__row-main">
-              <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
-              <span className="today__row-detail">{fmtScore(item.last)} frente a {fmtScore(item.avg)} de media · {Math.round(item.drop * 100)} % menos</span>
-            </div>
-            <span className="today__item-date">{relativeDay(item.weekKey, todayKey)}</span>
-          </li>
-        )} />
-      </BlockState>
-    </Card>
-  );
-}
-
 /* Carga alta ─────────────────────────────────────────────── */
-export function LoadCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
-  return (
-    <Card id="today-load" icon={Activity} title="Carga alta" count={state === 'ready' ? items.length : undefined}
-      help="Clientes cuya carga de la última semana completa (RPE × minutos) supera 1,5 veces la media de las 4 semanas anteriores."
-      collapsed={collapsed} onToggle={onToggle}>
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Nadie con una subida brusca de carga.' : null}>
-        <LimitedList items={items} render={item => (
-          <li key={item.clientId} className="today__row">
-            <div className="today__row-main">
-              <ClientLink id={item.clientId} name={item.clientName} tab="seguimiento" />
-              <span className="today__row-detail">{item.last} frente a {item.avg} de media · ratio {fmtRatio(item.ratio)}</span>
-            </div>
-            <span className="today__item-date">{relativeDay(item.weekKey, todayKey)}</span>
-          </li>
-        )} />
-      </BlockState>
-    </Card>
-  );
-}
-
 /* Tests pendientes ───────────────────────────────────────── */
-export function TestsCard({ state, error, items, onRetry, collapsed, onToggle }) {
-  return (
-    <Card id="today-tests" icon={Timer} title="Tests pendientes" count={state === 'ready' ? items.length : undefined}
-      help="Tests con frecuencia (Ajustes → Catálogos → Tests) que un deportista no ha repetido a tiempo o nunca ha hecho."
-      collapsed={collapsed} onToggle={onToggle}>
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'No hay tests pendientes.' : null}>
-        <LimitedList items={items} render={item => (
-          <li key={item.clientId} className="today__row">
-            <div className="today__row-main">
-              <ClientLink id={item.clientId} name={item.clientName} tab="valoracion" />
-              <span className="today__row-detail">
-                {item.tests.map(t => `${t.def.name}${t.lastDate ? ` (hace ${Math.round((t.daysLate + (Number(t.def.frequencyWeeks) * 7)) / 7)} sem.)` : ' (nunca)'}`).join(' · ')}
-              </span>
-            </div>
-          </li>
-        )} />
-      </BlockState>
-    </Card>
-  );
-}
-
 /* 4. Adherencia ──────────────────────────────────────────── */
 export function AdherenceCard({ state, error, metrics, onRetry, collapsed, onToggle }) {
   const rows = metrics?.clients || [];
@@ -418,29 +346,6 @@ export function TrainingTodayCard({ state, error, items, onOpen, onRetry, collap
 }
 
 /* 6. Sin sesiones por delante ───────────────────────────── */
-export function NoUpcomingCard({ state, error, items, onAssign, onRetry, collapsed, onToggle }) {
-  return (
-    <Card id="today-upcoming" icon={CalendarPlus} title="Sin sesiones por delante" count={state === 'ready' ? items.length : undefined}
-      subtitle="7 días" help="Clientes activos sin nada asignado en los próximos 7 días o cuyo programa termina en esos días."
-      collapsed={collapsed} onToggle={onToggle}>
-      <BlockState state={state} error={error} onRetry={onRetry} empty={items.length === 0 ? 'Todos tienen sesiones por delante.' : null}>
-        <LimitedList items={items} render={item => (
-            <li key={item.clientId} className="today__row">
-              <div className="today__row-main">
-                <ClientLink id={item.clientId} name={item.clientName} />
-                <span className="today__row-detail">{item.reason}</span>
-              </div>
-              <button type="button" className="el__btn el__btn--ghost today__mini-btn" onClick={() => onAssign(item.clientId)}
-                aria-label={`Asignar sesión a ${item.clientName}`}>
-                Asignar
-              </button>
-            </li>
-        )} />
-      </BlockState>
-    </Card>
-  );
-}
-
 /* Contadores de arriba: una línea cada uno (número y nombre), con barrita de
    3 px a la izquierda. Son enlaces a su tarjeta (ver jumpTo en TodayDashboard). */
 export function TodayCounters({ items, onJump }) {
