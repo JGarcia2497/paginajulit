@@ -50,12 +50,8 @@ export default function CardsView({
           draggable={can || undefined}
           {...(can ? drag.itemProps(ev) : {})}>
           <span className="cv__card-name">{ev.clientName}</span>
-          {!small && (
-            <span className="cv__card-sub">
-              <span className="cv__card-title">{ev.title}</span>
-              <span className="cv__card-state">{" · "}{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>
-            </span>
-          )}
+          {!small && <span className="cv__card-title">{ev.title}</span>}
+          {!small && <span className="cv__card-state">{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>}
         </button>
       </li>
     );
@@ -118,8 +114,7 @@ export default function CardsView({
             {...(draggable ? drag.dayProps(d) : {})}>
             <header className="cv__head">
               <span className="cv__wd">{WEEKDAYS_SHORT[dow(d)]}</span>
-              <span className="cv__num">{parseKey(d).getDate()}</span>
-              {d === todayKey && <span className="cv__today-pill">Hoy</span>}
+              <span className="cv__num cv__num--head">{parseKey(d).getDate()}</span>
               {holidayOf?.(d) && <span className="cv__holiday-tag">{holidayOf(d).name}</span>}
             </header>
             {list.length > 0 && <ul className="cv__cards">{list.map(ev => card(ev))}</ul>}

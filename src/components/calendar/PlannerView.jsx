@@ -86,21 +86,20 @@ export default function PlannerView({
               <tr key={r.client.id} className={empty ? 'pv__row--empty' : undefined}>
                 <th scope="row" className="pv__client">
                   <Link className="pv__client-name" to={`/coach/clients?cliente=${encodeURIComponent(r.client.id)}`} title={r.name}>{r.name}</Link>
-                  {r.program && <span className="pv__client-prog" title={`${r.program.name} · hasta el ${formatShortDay(r.program.end)}`}>{r.program.name}</span>}
+                  {empty ? (
+                    <span className="pv__nothing">
+                      Nada programado ·{' '}
+                      <button type="button" className="pv__nothing-btn" onClick={() => onAssign(r.client.id, days[0])} aria-label={`Asignar sesión a ${r.name}`}>Asignar</button>
+                    </span>
+                  ) : r.program && <span className="pv__client-prog" title={`${r.program.name} · hasta el ${formatShortDay(r.program.end)}`}>{r.program.name}</span>}
                 </th>
-                {days.map((d, i) => {
+                {days.map((d) => {
                   const list = r.byDay.get(d) || [];
-                  const notice = empty && i === 0;
+                  const notice = false;
                   return (
                     <td key={d} className={`pv__cell ${dayClass(d)} ${drag?.overKey === `${r.client.id}|${d}` ? 'pv__cell--drop' : ''}`}
                       title={holidayTitle(d) || undefined}
                       {...(draggable ? drag.cellProps(r.client.id, d) : {})}>
-                      {notice && (
-                        <span className="pv__nothing">
-                          Nada programado ·{' '}
-                          <button type="button" className="pv__nothing-btn" onClick={() => onAssign(r.client.id, d)} aria-label={`Asignar sesión a ${r.name}`}>Asignar</button>
-                        </span>
-                      )}
                       {list.length > 0 ? (
                         <ul className={compact ? 'pv__dots' : 'pv__chips'}>
                           {list.map(s => {
