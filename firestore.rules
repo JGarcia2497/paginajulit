@@ -712,6 +712,25 @@ service cloud.firestore {
       allow delete: if isCoach() && belongsToOrganization(orgId);
     }
 
+    // Plantillas de mensaje (fase 11): un documento por organización con los
+    // tres textos. Solo las leen y escriben el entrenador u owner.
+    function validMessageTemplates(orgId, data) {
+      return data.keys().hasOnly(['id', 'orgId', 'sessionAssigned', 'sessionMissed', 'free', 'updatedAt'])
+        && data.id == orgId
+        && data.orgId == orgId
+        && data.sessionAssigned is string && data.sessionAssigned.size() <= 1000
+        && data.sessionMissed is string && data.sessionMissed.size() <= 1000
+        && data.free is string && data.free.size() <= 1000;
+    }
+
+    match /message_templates/{orgId} {
+      allow read: if isCoach() && belongsToOrganization(orgId);
+      allow create, update: if isCoach()
+        && belongsToOrganization(orgId)
+        && validMessageTemplates(orgId, request.resource.data);
+      allow delete: if isCoach() && belongsToOrganization(orgId);
+    }
+
     match /change_history/{docId} {
       allow read: if canManageClientData(resource.data)
         || isOwnClientData(resource.data);

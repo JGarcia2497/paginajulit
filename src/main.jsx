@@ -12,12 +12,14 @@ import './components/ClientManager.css'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Toaster from './components/Toaster.jsx'
+import NotifyAssignedHost from './components/NotifyAssignedHost.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary fullScreen>
       <HashRouter>
         <App />
+        <NotifyAssignedHost />
       </HashRouter>
       <Toaster />
     </ErrorBoundary>

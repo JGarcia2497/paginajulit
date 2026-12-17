@@ -8,6 +8,7 @@ import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycl
 import { wellnessScore } from '../utils/wellness.js';
 import { resolveTrackLoads } from '../utils/loadTracking';
 import { normalizeTemplate } from '../utils/checkins.js';
+import { normalizeTemplates } from '../utils/messages.js';
 import { cleanForSave } from '../utils/assessments.js';
 export const KEYS = {
   EXERCISES: 'fitcoach_exercises',
@@ -646,6 +647,26 @@ export const storage = {
     const now = new Date().toISOString();
     const saved = { id: String(orgId), orgId, dayOfWeek: clean.dayOfWeek, questions: clean.questions, updatedAt: now };
     await firestoreService.setDocument('checkin_templates', String(orgId), saved, true);
+    return clean;
+  },
+
+  // Plantillas de mensaje (WhatsApp / email) de la organización. Sin plantilla
+  // guardada (o sin permiso) se usan las de por defecto.
+  getMessageTemplates: async () => {
+    const orgId = sessionService.getOrgId();
+    if (!orgId) return normalizeTemplates(null);
+    try {
+      return normalizeTemplates(await firestoreService.getDocument('message_templates', String(orgId)));
+    } catch (err) {
+      console.warn('Plantillas de mensaje no disponibles, se usan las de por defecto', err);
+      return normalizeTemplates(null);
+    }
+  },
+  saveMessageTemplates: async (templates) => {
+    const orgId = sessionService.getOrgId();
+    const clean = normalizeTemplates(templates);
+    const saved = { id: String(orgId), orgId, ...clean, updatedAt: new Date().toISOString() };
+    await firestoreService.setDocument('message_templates', String(orgId), saved, true);
     return clean;
   },
 

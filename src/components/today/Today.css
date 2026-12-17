@@ -486,3 +486,5 @@
   background: var(--orange-soft);
   color: var(--orange-text, var(--orange));
 }
+
+.today__msg { margin-top: 3px; }

@@ -373,3 +373,6 @@
 }
 
 
+
+.pv__msg { display: flex; justify-content: center; margin-top: 2px; }
+.pv__msg .msgb__btn { height: 20px; padding: 0 6px; }

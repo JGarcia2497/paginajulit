@@ -221,3 +221,9 @@ Igual en la web, el portal del deportista y el PDF:
   con un único scroll vertical compartido y cabecera de día fija; tarjetas de
   ≈ 44 px. "+N más" solo en Mes (4 sesiones visibles). En Agenda ambos ocupan
   todo el alto disponible.
+
+## Mensajes y estado del cliente (fase 11)
+
+- Contactar al deportista: `ui/MessageButtons` (WhatsApp y Email, iconos de lucide). En sitios estrechos, `compact` (solo iconos con `aria-label`). Nunca se envía nada solo: se abre WhatsApp o el correo con el texto preparado.
+- Si falta el teléfono o el correo, el botón se ve punteado y apagado, y una línea corta lleva a completarlo.
+- Estado del cliente: `ui/ClientStateChip`, chip gris que solo aparece si no es Activo.

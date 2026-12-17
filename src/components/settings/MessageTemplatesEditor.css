@@ -1,0 +1,17 @@
+.mte { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.mte__state { padding: 16px; color: var(--gray-500); font-size: 0.875rem; }
+.mte__hint { font-size: 0.8125rem; color: var(--gray-600); }
+.mte__hint code, .mte__chip { font-family: inherit; }
+.mte__card { display: flex; flex-direction: column; gap: 8px; }
+.mte__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mte__help { font-size: 0.75rem; color: var(--gray-500); }
+.mte__text { resize: vertical; }
+.mte__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mte__insert { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--gray-500); }
+.mte__chip { height: 24px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); color: var(--gray-700); font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.mte__chip:hover { background: var(--gray-50); }
+.mte__restore { display: inline-flex; align-items: center; gap: 4px; border: none; background: none; color: var(--accent-ink); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.mte__restore:disabled { color: var(--gray-400); cursor: default; }
+.mte__chip:focus-visible, .mte__restore:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mte__preview { font-size: 0.8125rem; color: var(--gray-600); padding: 8px 10px; border-radius: var(--radius-sm); background: var(--gray-50); }
+.mte__actions { display: flex; justify-content: flex-end; }

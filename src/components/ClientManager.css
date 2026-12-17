@@ -938,3 +938,5 @@
 .cm__state-btn:hover { background: var(--gray-50); }
 .cm__state-btn--on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .cm__state-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.cm__msg { margin-left: 6px; vertical-align: middle; }

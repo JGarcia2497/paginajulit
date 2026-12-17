@@ -13,6 +13,7 @@ import FilterSelect from './ui/FilterSelect';
 import DayPicker from './assign/DayPicker';
 import { WEEKDAYS_SHORT, parseKey, addDaysKey } from './today/todayUtils';
 import { isActiveClient } from './today/planning';
+import { openNotifyAssigned, groupAssigned } from '../utils/notifyAssigned';
 import './assign/WorkoutAssignmentModal.css';
 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -321,7 +322,9 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
     if (failed.length > 0) {
       toast.error(`Se asignaron ${saved.length} de ${results.length}. Falló: ${failed[0].reason?.message || 'error desconocido'}.`);
     } else {
-      toast.success(saved.length === 1 ? 'Sesión asignada' : `${saved.length} sesiones asignadas`);
+      const toNotify = groupAssigned(saved, clients);
+      toast.success(saved.length === 1 ? 'Sesión asignada' : `${saved.length} sesiones asignadas`,
+        toNotify.length ? { action: { label: 'Avisar', onClick: () => openNotifyAssigned(toNotify) } } : undefined);
     }
     onClose();
   };

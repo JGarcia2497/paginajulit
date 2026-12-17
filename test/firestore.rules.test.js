@@ -429,6 +429,34 @@ describe('Firestore Security Rules', () => {
     });
   });
 
+  describe('Plantillas de mensaje (fase 11)', () => {
+    const plantillas = (orgId, extra = {}) => ({ id: orgId, orgId, sessionAssigned: 'Hola {nombre}', sessionMissed: 'Hola {nombre}, {sesión}', free: 'Hola {nombre}', updatedAt: '2026-12-01T10:00:00.000Z', ...extra });
+    const ref = (db, org) => db.collection('message_templates').doc(org);
+
+    it('Las leen y editan el entrenador y el owner de su organización', async () => {
+      await assertSucceeds(ref(getDb('coachA'), 'orgA').set(plantillas('orgA')));
+      await assertSucceeds(ref(getDb('ownerA'), 'orgA').get());
+      await assertSucceeds(ref(getDb('coachA'), 'orgA').update({ free: 'Otro texto' }));
+    });
+    it('El deportista no las lee ni las escribe', async () => {
+      await assertFails(ref(getDb('clientA'), 'orgA').get());
+      await assertFails(ref(getDb('clientA'), 'orgA').set(plantillas('orgA')));
+    });
+    it('No se leen ni se escriben en otra organización', async () => {
+      await assertFails(ref(getDb('coachA'), 'orgB').set(plantillas('orgB')));
+      await assertFails(ref(getDb('coachB'), 'orgA').set(plantillas('orgA')));
+    });
+    it('Rechaza campos de más, tipos raros y textos enormes', async () => {
+      await assertFails(ref(getDb('coachA'), 'orgA').set(plantillas('orgA', { extra: 1 })));
+      await assertFails(ref(getDb('coachA'), 'orgA').set(plantillas('orgA', { free: 5 })));
+      await assertFails(ref(getDb('coachA'), 'orgA').set(plantillas('orgA', { free: 'x'.repeat(1001) })));
+      await assertFails(ref(getDb('coachA'), 'orgA').set(plantillas('orgA', { id: 'otra' })));
+    });
+    it('Sin sesión no se lee nada', async () => {
+      await assertFails(ref(getUnauthDb(), 'orgA').get());
+    });
+  });
+
   describe('Plantilla del check-in', () => {
     const plantilla = (orgId, extra = {}) => ({ id: orgId, orgId, dayOfWeek: 6, questions: [{ id: 'a', type: 'scale', label: 'Sueño' }], updatedAt: '2026-12-01T10:00:00.000Z', ...extra });
 

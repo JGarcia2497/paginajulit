@@ -251,6 +251,7 @@ export default function TodayDashboard() {
   const { holidayOf } = useHolidays();
   const sessionActions = useSessionActions({ onChanged: reloadAll, holidayOf });
 
+  const clientsById = useMemo(() => new Map((recent.state === 'ready' && recent.clients.ok ? recent.clients.v : []).map(c => [String(c.id), c])), [recent]);
   const loadingBlock = { state: 'loading', items: [] };
   const block = (key) => derived ? derived[key] : loadingBlock;
 
@@ -302,7 +303,7 @@ export default function TodayDashboard() {
           onReply={handleReply} onMarkSeen={handleMarkSeen} onReviewCheckin={handleCheckinReview}
           onRetry={() => { loadRecent(); loadWellness(); }} {...fold('today-review')} />
         <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
-        <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
+        <MissedCard {...block('missed')} todayKey={todayKey} clientsById={clientsById} onRetry={loadRecent} {...fold('today-missed')} />
         <AdherenceCard
           {...fold('today-adherence')}
           state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
+import MessageButtons from '../ui/MessageButtons';
 import { formatShortDay, parseKey, STATE_LABELS } from '../today/todayUtils';
 
 const INITIALS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -87,10 +88,13 @@ export default function PlannerView({
                 <th scope="row" className="pv__client">
                   <Link className="pv__client-name" to={`/coach/clients?cliente=${encodeURIComponent(r.client.id)}`} title={r.name}>{r.name}</Link>
                   {empty ? (
+                    <>
                     <span className="pv__nothing">
                       Nada programado ·{' '}
                       <button type="button" className="pv__nothing-btn" onClick={() => onAssign(r.client.id, days[0])} aria-label={`Asignar sesión a ${r.name}`}>Asignar</button>
                     </span>
+                    <MessageButtons client={r.client} template="free" compact className="pv__msg" />
+                    </>
                   ) : r.program && <span className="pv__client-prog" title={`${r.program.name} · hasta el ${formatShortDay(r.program.end)}`}>{r.program.name}</span>}
                 </th>
                 {days.map((d) => {

@@ -22,6 +22,7 @@ import { buildClientsOverview } from '../utils/clientsOverview';
 import { CLIENT_STATES, clientStateOf } from '../utils/clientState';
 import ClientStateChip from './ui/ClientStateChip';
 import ClientStateDialog from './ClientStateDialog';
+import MessageButtons from './ui/MessageButtons';
 import { useStoredState } from '../hooks/useStoredState';
 import { toDateKey } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
@@ -330,6 +331,7 @@ function ClientDetail({
               {savingCoach && <em> guardando…</em>}
               {coachError && <span className="cm__coach-assign-error"> {coachError}</span>}
             </span>
+            <MessageButtons client={client} template="free" className="cm__msg" />
           </span>
         }
         leading={client.image ? (

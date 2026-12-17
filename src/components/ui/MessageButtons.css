@@ -1,0 +1,15 @@
+.msgb { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.msgb__row { display: inline-flex; gap: 4px; }
+.msgb__btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 8px;
+  border: 1px solid var(--gray-200); border-radius: var(--radius-sm);
+  background: var(--white); color: var(--gray-700);
+  font: inherit; font-size: 0.75rem; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.msgb__btn:hover { background: var(--gray-50); border-color: var(--gray-300); }
+.msgb__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.msgb__btn--wa { color: var(--green-text); }
+.msgb__btn--off { color: var(--gray-400); border-style: dashed; }
+.msgb__missing { font-size: 0.6875rem; color: var(--gray-500); }
+.msgb__missing a { color: var(--accent-ink); font-weight: 600; }

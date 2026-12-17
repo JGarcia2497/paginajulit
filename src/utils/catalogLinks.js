@@ -7,6 +7,7 @@ export const CATALOG_SECTIONS = {
   grupos: 'Grupos y etiquetas',
   festivos: 'Festivos',
   checkin: 'Check-in',
+  mensajes: 'Plantillas de mensaje',
 };
 
 export function catalogPath(section) {

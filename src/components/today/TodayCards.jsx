@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { MessageSquare, TriangleAlert, CalendarX, ChartColumn, Eye, Send, ChevronDown, Dumbbell } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
-import { relativeDay } from './todayUtils';
+import { relativeDay, formatLongDay } from './todayUtils';
+import MessageButtons from '../ui/MessageButtons';
 import { fmtScore, wellnessScore } from '../../utils/wellness';
 import { checkinSummary } from '../../utils/checkins';
 
@@ -205,7 +206,7 @@ export function DiscomfortCard({ state, error, items, todayKey, onRetry, collaps
 }
 
 /* 3. Sesiones perdidas ───────────────────────────────────── */
-export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, onToggle }) {
+export function MissedCard({ state, error, items, todayKey, clientsById, onRetry, collapsed, onToggle }) {
   return (
     <Card id="today-missed" icon={CalendarX} title="Perdidas" count={state === 'ready' ? items.length : undefined}
       subtitle="7 días" help="Sesiones sin hacer de los últimos 7 días (las canceladas no cuentan)."
@@ -216,6 +217,10 @@ export function MissedCard({ state, error, items, todayKey, onRetry, collapsed, 
               <div className="today__row-main">
                 <ClientLink id={item.clientId} name={item.clientName} />
                 <span className="today__row-detail">{item.title}</span>
+                {clientsById?.get(String(item.clientId)) && (
+                  <MessageButtons client={clientsById.get(String(item.clientId))} template="sessionMissed"
+                    vars={{ sesion: item.title, dia: formatLongDay(item.dayKey) }} className="today__msg" />
+                )}
               </div>
               <span className="today__item-date">{relativeDay(item.dayKey, todayKey)}</span>
             </li>

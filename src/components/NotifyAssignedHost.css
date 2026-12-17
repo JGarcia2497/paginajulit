@@ -1,0 +1,10 @@
+.nasg { max-width: 520px; }
+.nasg__head { display: flex; align-items: center; justify-content: space-between; }
+.nasg__close { display: grid; place-items: center; width: 32px; height: 32px; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--gray-600); cursor: pointer; }
+.nasg__close:hover { background: var(--gray-50); }
+.nasg__help { padding: 0 20px; font-size: 0.8125rem; color: var(--gray-600); }
+.nasg__list { list-style: none; margin: 8px 0 0; padding: 0 20px; overflow-y: auto; }
+.nasg__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+.nasg__who { display: flex; flex-direction: column; min-width: 0; font-size: 0.875rem; color: var(--gray-900); }
+.nasg__who span { font-size: 0.75rem; color: var(--gray-500); }
+.nasg__actions { display: flex; justify-content: flex-end; padding: 12px 20px; }

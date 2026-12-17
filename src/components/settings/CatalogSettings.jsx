@@ -5,6 +5,7 @@ import ExerciseCategoryManager from '../ExerciseCategoryManager';
 import ClientGroupManager from '../ClientGroupManager';
 import HolidayCatalog from './HolidayCatalog';
 import CheckinTemplateEditor from './CheckinTemplateEditor';
+import MessageTemplatesEditor from './MessageTemplatesEditor';
 import { CATALOG_SECTIONS } from '../../utils/catalogLinks';
 
 // Qué catálogos se gestionan en cada apartado. Las "etiquetas" de los
@@ -15,12 +16,14 @@ const SECTION_KEYS = {
   grupos: [KEYS.GROUPS, KEYS.SUBGROUPS],
   festivos: [],
   checkin: [],
+  mensajes: [],
 };
 
 const SECTION_HELP = {
   ejercicios: 'Categorías y subcategorías para ordenar y filtrar la librería de ejercicios.',
   tests: 'Categorías de tests y los tests que se registran en la valoración de cada deportista.',
   grupos: 'Grupos y subgrupos de deportistas. También sirven de etiquetas para los entrenamientos y programas.',
+  mensajes: 'Textos de los botones WhatsApp y Email. La web solo abre el mensaje escrito: no envía nada sola.',
   checkin: 'Las preguntas del check-in semanal que ve el deportista en su portal. Las escalas de bienestar forman la primera pantalla.',
 };
 
@@ -49,6 +52,8 @@ export default function CatalogSettings() {
 
       {section === 'festivos' ? (
         <HolidayCatalog />
+      ) : section === 'mensajes' ? (
+        <MessageTemplatesEditor />
       ) : section === 'checkin' ? (
         <CheckinTemplateEditor />
       ) : section === 'grupos' ? (
