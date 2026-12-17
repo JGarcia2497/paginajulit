@@ -363,6 +363,10 @@ export default function TodayDashboard() {
       const el = document.getElementById(id);
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       el?.querySelector('.today__card-toggle')?.focus({ preventScroll: true });
+      if (el) {
+        el.classList.add('today__card--flash');
+        setTimeout(() => el.classList.remove('today__card--flash'), 2200);
+      }
     });
   };
 
@@ -401,59 +405,51 @@ export default function TodayDashboard() {
       <TodayCounters
         onJump={jumpTo}
         items={[
-          { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
-          { id: 'rev', label: 'Por revisar', target: 'today-review', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
-          { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
-          { id: 'chk', label: 'Check-ins por revisar', target: 'today-checkins', value: checkinReview.state === 'ready' ? checkinItems.length : null },
-          { id: 'tst', label: 'Tests pendientes', target: 'today-tests', value: testsPending.state === 'ready' ? testsPending.items.length : null },
-          { id: 'car', label: 'Carga alta', target: 'today-load', value: loadAlert.state === 'ready' ? loadAlert.items.length : null },
-          { id: 'bie', label: 'Bienestar bajo', target: 'today-wellness', value: wellness.state === 'ready' ? wellness.items.length : null },
-          { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
+          { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', color: 'var(--accent)', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
+          { id: 'rev', label: 'Por revisar', target: 'today-review', color: 'var(--gold)', value: derived && derived.review.state === 'ready' ? reviewItems.length : null },
+          { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', color: 'var(--orange)', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
+          { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', color: 'var(--red)', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
         ]}
       />
 
-      <div className="today__layout">
-        <div className="today__main">
-          <SessionCalendar
-            anchor={anchor}
-            view={view}
-            todayKey={todayKey}
-            events={cal.events}
-            status={cal.status}
-            error={cal.error}
-            asList={isMobile}
-            onPrev={() => shift(-1)}
-            onNext={() => shift(1)}
-            onToday={() => setAnchor(new Date())}
-            onViewChange={setView}
-            onEventClick={sessionActions.openMenu}
-            holidayOf={holidayOf}
-            onRetry={loadCalendar}
-          />
-        </div>
+      <SessionCalendar
+        anchor={anchor}
+        view={view}
+        todayKey={todayKey}
+        events={cal.events}
+        status={cal.status}
+        error={cal.error}
+        asList={isMobile}
+        onPrev={() => shift(-1)}
+        onNext={() => shift(1)}
+        onToday={() => setAnchor(new Date())}
+        onViewChange={setView}
+        onEventClick={sessionActions.openMenu}
+        holidayOf={holidayOf}
+        onRetry={loadCalendar}
+      />
 
-        <aside className="today__side" aria-label="Pendiente de atención">
-          <TrainingTodayCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
-            items={upcoming?.today || []} onOpen={sessionActions.openMenu} onRetry={loadPlan} {...fold('today-training')} />
-          <ReviewCard {...block('review')} items={reviewItems} todayKey={todayKey}
-            onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} {...fold('today-review')} />
-          <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
-          <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
-          <WellnessCard {...wellness} todayKey={todayKey} onRetry={loadWellness} {...fold('today-wellness')} />
-          <TestsCard {...testsPending} onRetry={loadTests} {...fold('today-tests')} />
-          <LoadCard {...loadAlert} todayKey={todayKey} onRetry={loadLoad} {...fold('today-load')} />
-          <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
-          <NoUpcomingCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
-            items={upcoming?.noUpcoming || []} onAssign={(clientId) => setAssignTarget({ clientId, date: todayKey })}
-            onRetry={loadPlan} {...fold('today-upcoming')} />
-          <AdherenceCard
-            {...fold('today-adherence')}
-            state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}
-            error={derived?.adherence.error}
-            metrics={metrics}
-            onRetry={loadRecent}
-          />
-        </aside>
+      <div className="today__cards" aria-label="Pendiente de atención">
+        <TrainingTodayCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
+          items={upcoming?.today || []} onOpen={sessionActions.openMenu} onRetry={loadPlan} {...fold('today-training')} />
+        <ReviewCard {...block('review')} items={reviewItems} todayKey={todayKey}
+          onReply={handleReply} onMarkSeen={handleMarkSeen} onRetry={loadRecent} {...fold('today-review')} />
+        <CheckinReviewCard {...checkinReview} items={checkinItems} todayKey={todayKey} onReview={handleCheckinReview} onRetry={loadWellness} {...fold('today-checkins')} />
+        <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
+        <WellnessCard {...wellness} todayKey={todayKey} onRetry={loadWellness} {...fold('today-wellness')} />
+        <TestsCard {...testsPending} onRetry={loadTests} {...fold('today-tests')} />
+        <LoadCard {...loadAlert} todayKey={todayKey} onRetry={loadLoad} {...fold('today-load')} />
+        <MissedCard {...block('missed')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-missed')} />
+        <NoUpcomingCard state={plan.state === 'error' ? 'error' : upcoming ? 'ready' : 'loading'} error={plan.error}
+          items={upcoming?.noUpcoming || []} onAssign={(clientId) => setAssignTarget({ clientId, date: todayKey })}
+          onRetry={loadPlan} {...fold('today-upcoming')} />
+        <AdherenceCard
+          {...fold('today-adherence')}
+          state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}
+          error={derived?.adherence.error}
+          metrics={metrics}
+          onRetry={loadRecent}
+        />
       </div>
 
       <WeeksTracker

@@ -441,17 +441,19 @@ export function NoUpcomingCard({ state, error, items, onAssign, onRetry, collaps
   );
 }
 
-/* Contadores de arriba ───────────────────────────────────── */
+/* Contadores de arriba: una línea cada uno (número y nombre), con barrita de
+   3 px a la izquierda. Son enlaces a su tarjeta (ver jumpTo en TodayDashboard). */
 export function TodayCounters({ items, onJump }) {
   return (
     <ul className="today__counters" aria-label="Resumen">
       {items.map(c => (
         <li key={c.id}>
-          <button type="button" className="today__counter" onClick={() => onJump(c.target)}
+          <a href={`#${c.target}`} className="today__counter" style={{ '--bar': c.color }}
+            onClick={(e) => { e.preventDefault(); onJump(c.target); }}
             aria-label={`${c.label}: ${c.value ?? 'cargando'}. Ir a la tarjeta`}>
             <span className="today__counter-value">{c.value ?? '–'}</span>
             <span className="today__counter-label">{c.label}</span>
-          </button>
+          </a>
         </li>
       ))}
     </ul>
