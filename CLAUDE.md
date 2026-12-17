@@ -92,7 +92,7 @@ seguridad va en `firestore.rules`:
 - Pantalla Clientes (9c · parte 1, 9e · parte 1): vistas Tarjetas / Lista
   (`ClientListViews.jsx`; la elegida se recuerda en `julit.clientes.vista`; ya
   no hay vista "Cargas", `TeamLoads.jsx` queda sin usar para la fase 10).
-  Tarjetas de 200×70 px con chip del grupo ("Tolosa +1") y próxima sesión.
+  Tarjetas de 236×84 px con chip del grupo ("Tolosa +1") y próxima sesión, y un menú de tres puntos (`CardMenu`: abrir ficha, editar, WhatsApp, email, pasar a En pausa/Reactivar, eliminar).
   Desplegable "Orden" (A-Z / Añadidos recientemente, por `createdAt`, o
   `updatedAt` si falta; se recuerda en `julit.clientes.orden`). Filtro de grupo:
   `ui/GroupTreeSelect.jsx` (árbol plegable con buscador y recuento; también con

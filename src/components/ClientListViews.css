@@ -30,17 +30,17 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, 200px);
+  grid-template-columns: repeat(auto-fill, 236px);
   gap: 10px;
 }
 .cv__card {
   position: relative;
   width: 100%;
-  height: 70px;
+  height: 84px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px 8px 14px;
+  padding: 8px 32px 8px 14px;
   background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
@@ -49,7 +49,28 @@
   cursor: pointer;
   transition: border-color var(--transition), background var(--transition);
 }
-.cv__cards > li { display: flex; }
+.cv__cards > li { display: flex; position: relative; }
+.cv__menu { position: absolute; top: 4px; right: 4px; }
+.cv__more {
+  width: 26px; height: 26px; display: grid; place-items: center;
+  border: 0; border-radius: var(--radius-sm); background: none;
+  color: var(--gray-500); cursor: pointer;
+}
+.cv__more:hover, .cv__more[aria-expanded="true"] { background: var(--gray-100); color: var(--gray-900); }
+.cv__more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cv__pop {
+  position: absolute; right: 0; top: calc(100% + 2px); z-index: 30; width: 210px; padding: 4px;
+  background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+}
+.cv__pop-item {
+  width: 100%; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  border: 0; border-radius: var(--radius-sm); background: none; font-family: inherit; font-size: 13px;
+  color: var(--gray-700); text-align: left; text-decoration: none; cursor: pointer;
+}
+.cv__pop-item:hover:not(:disabled) { background: var(--gray-50); }
+.cv__pop-item:disabled { color: var(--gray-400); cursor: default; }
+.cv__pop-item--danger { color: var(--red); }
 .cv__card:hover { border-color: var(--gray-300); background: var(--gray-50); }
 .cv__card:focus-visible, .cv__row:focus-visible, .cv__th:focus-visible {
   outline: 2px solid var(--accent);
@@ -134,6 +155,8 @@
 @media (max-width: 600px) {
   .cv__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .cv__table { max-height: none; }
+  .cv__pop { width: 164px; }
+  .cv__pop-item { font-size: 12.5px; padding: 0 8px; gap: 6px; }
 }
 
 .cv__cell--name .cv__cell-text { white-space: normal; overflow: visible; }

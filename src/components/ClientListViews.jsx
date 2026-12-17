@@ -1,4 +1,7 @@
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronUp, ChevronDown, MoreVertical, ExternalLink, Pencil, MessageCircle, Mail, PauseCircle, PlayCircle, Trash2 } from 'lucide-react';
+import { useMessageTemplates } from '../hooks/useMessageTemplates';
+import { fillTemplate, whatsappUrl, mailtoUrl } from '../utils/messages';
 import ClientStateChip from './ui/ClientStateChip';
 import { clientStateOf } from '../utils/clientState';
 import { nextSessionLabel } from '../utils/clientsOverview';
@@ -30,7 +33,53 @@ export function ClientAvatar({ client, size = 32 }) {
   );
 }
 
-export function ClientCards({ clients, overview, groupNames, onOpen }) {
+/* Menú de los tres puntos de cada tarjeta: accesos rápidos sin abrir la ficha. */
+function CardMenu({ client, onOpen, onEdit, onDelete, onChangeState }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const templates = useMessageTemplates();
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
+
+  const text = fillTemplate(templates.free, { nombre: client.firstName || '', sesion: '', dia: '' });
+  const wa = whatsappUrl(client.phone, text);
+  const mail = mailtoUrl(client.email, text, '');
+  const active = clientStateOf(client) === 'active';
+  const run = (fn) => () => { setOpen(false); fn(); };
+  const name = fullName(client);
+
+  return (
+    <div className="cv__menu" ref={ref}>
+      <button type="button" className="cv__more" aria-label={`Más acciones de ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <MoreVertical size={16} strokeWidth={2} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="cv__pop" role="menu">
+          <button type="button" role="menuitem" className="cv__pop-item" onClick={run(() => onOpen(client.id))}><ExternalLink size={14} aria-hidden="true" />Abrir ficha</button>
+          <button type="button" role="menuitem" className="cv__pop-item" onClick={run(() => onEdit(client))}><Pencil size={14} aria-hidden="true" />Editar perfil</button>
+          {wa
+            ? <a role="menuitem" className="cv__pop-item" href={wa} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}><MessageCircle size={14} aria-hidden="true" />WhatsApp</a>
+            : <button type="button" role="menuitem" className="cv__pop-item" disabled title="Falta el teléfono"><MessageCircle size={14} aria-hidden="true" />WhatsApp (sin teléfono)</button>}
+          {mail
+            ? <a role="menuitem" className="cv__pop-item" href={mail} onClick={() => setOpen(false)}><Mail size={14} aria-hidden="true" />Email</a>
+            : <button type="button" role="menuitem" className="cv__pop-item" disabled title="Falta el correo"><Mail size={14} aria-hidden="true" />Email · sin correo</button>}
+          {active
+            ? <button type="button" role="menuitem" className="cv__pop-item" onClick={run(() => onChangeState(client, 'paused'))}><PauseCircle size={14} aria-hidden="true" />Pasar a En pausa</button>
+            : <button type="button" role="menuitem" className="cv__pop-item" onClick={run(() => onChangeState(client, 'active'))}><PlayCircle size={14} aria-hidden="true" />Reactivar</button>}
+          <button type="button" role="menuitem" className="cv__pop-item cv__pop-item--danger" onClick={run(() => onDelete(client))}><Trash2 size={14} aria-hidden="true" />Eliminar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ClientCards({ clients, overview, groupNames, onOpen, onEdit, onDelete, onChangeState }) {
   return (
     <ul className="cv__cards" aria-label="Clientes">
       {clients.map(c => {
@@ -42,7 +91,7 @@ export function ClientCards({ clients, overview, groupNames, onOpen }) {
           <li key={c.id}>
             <button type="button" className="cv__card" onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
               <span className="cv__bar" style={{ background: barColor(overview ? info : null) }} aria-hidden="true" />
-              <ClientAvatar client={c} size={36} />
+              <ClientAvatar client={c} size={40} />
               <span className="cv__card-text">
                 <span className="cv__card-name">{fullName(c)}</span>
                 {(chip || next || clientStateOf(c) !== 'active') && (
@@ -54,6 +103,7 @@ export function ClientCards({ clients, overview, groupNames, onOpen }) {
                 )}
               </span>
             </button>
+            <CardMenu client={c} onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} onChangeState={onChangeState} />
           </li>
         );
       })}

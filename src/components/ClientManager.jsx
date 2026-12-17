@@ -1039,7 +1039,7 @@ export default function ClientManager() {
           ) : vista === 'lista' ? (
             <ClientTable clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={openFromList} sort={sort} onSort={handleSort} />
           ) : (
-            <ClientCards clients={filteredClients} overview={overview} groupNames={groupNames} onOpen={openFromList} />
+            <ClientCards clients={filteredClients} overview={overview} groupNames={groupNames} onOpen={openFromList} onEdit={handleOpenEditModal} onDelete={handleDeleteClientClick} onChangeState={handleChangeState} />
           )}
         </>
       )}
