@@ -8,6 +8,7 @@ import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronR
 import PageHeader from './ui/PageHeader';
 import ClientPrograms from './ClientPrograms';
 import ClientSummary from './ClientSummary';
+import { latestAssessment } from '../utils/assessments';
 import AssessmentForm from './assessment/AssessmentForm';
 import AssessmentPdfViewer from './assessment/AssessmentPdfViewer';
 import ValoracionTab from './assessment/ValoracionTab';
@@ -24,7 +25,6 @@ import { useStoredState } from '../hooks/useStoredState';
 import { toDateKey } from '../utils/dateUtils';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { useAuth } from '../contexts/AuthProvider';
-import GroupPicker from './GroupPicker';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, groupDisplayName } from '../utils/clientGroups';
 import './ClientManager.css';
 import { overlayCloseProps } from '../utils/overlayClose';
@@ -35,11 +35,9 @@ import ResultSummary from './ResultSummary';
 import { coachFeedbackOf, isReviewed } from '../utils/workoutResult';
 
 const TABS = [
-  { id: 'resumen', label: 'Resumen' },
-  { id: 'valoracion', label: 'Valoración' },
   { id: 'seguimiento', label: 'Seguimiento' },
-  { id: 'historial', label: 'Historial de entrenamientos' },
-  { id: 'programas', label: 'Programas' },
+  { id: 'valoracion', label: 'Valoración' },
+  { id: 'historial', label: 'Historial y programas' },
   { id: 'chat', label: 'Chat' },
 ];
 
@@ -100,15 +98,18 @@ function ClientDetail({
   // (?pestana=marcas, cargas...) siguen abriendo la pestaña que corresponde.
   const [tabParams, setTabParams] = useSearchParams();
   const legacyTab = { marcas: 'valoracion', valoraciones: 'valoracion', seguimiento: 'seguimiento', cargas: 'seguimiento' }[tabParams.get('pestana')];
-  const requestedTab = tabParams.get('tab') || legacyTab || 'resumen';
-  const activeTab = TABS.some(t => t.id === requestedTab) ? requestedTab : 'resumen';
+  // Se abre en Seguimiento. Los ids antiguos (resumen, programas) siguen valiendo.
+  const requestedTab = { resumen: 'seguimiento', programas: 'historial' }[tabParams.get('tab')] || tabParams.get('tab') || legacyTab || 'seguimiento';
+  const activeTab = TABS.some(t => t.id === requestedTab) ? requestedTab : 'seguimiento';
   const setActiveTab = (id) => setTabParams(prev => {
     const next = new URLSearchParams(prev);
     next.delete('pestana');
-    if (id === 'resumen') next.delete('tab'); else next.set('tab', id);
+    if (id === 'seguimiento') next.delete('tab'); else next.set('tab', id);
     return next;
   }, { replace: true });
   const [trackSub, setTrackSub] = useState(tabParams.get('pestana') === 'cargas' ? 'cargas' : 'resumen');
+  // Deporte y posición de la última valoración (para la línea de la cabecera)
+  const [headAssessment, setHeadAssessment] = useState(null);
   const [historySub, setHistorySub] = useState('lista');
   // Formulario de valoración abierto ({ section }) y recarga de la pestaña al cerrarlo
   const [assessmentForm, setAssessmentForm] = useState(null);
@@ -124,6 +125,13 @@ function ClientDetail({
       toast.error('No se pudo generar el PDF');
     }
   };
+  useEffect(() => {
+    let cancelled = false;
+    storage.getAssessments(clientId)
+      .then(list => { if (!cancelled) setHeadAssessment(latestAssessment(list)); })
+      .catch(() => { if (!cancelled) setHeadAssessment(null); });
+    return () => { cancelled = true; };
+  }, [clientId, assessmentReload]);
   // Workouts data
   const [workouts, setWorkouts] = useState([]);
   const [results, setResults] = useState([]);
@@ -251,6 +259,8 @@ function ClientDetail({
     .filter(Boolean);
 
   const age = calculateAge(client.birthDate);
+  const hs = headAssessment?.sections?.sport || {};
+  const sportLine = [hs.sport || client.sport, hs.position || client.position].filter(v => typeof v === 'string' && v.trim()).map(v => v.trim());
   // El entrenador que no es owner solo ve sus propias fichas: el nombre es el suyo.
   const coachLabel = client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId)
     ? (userProfile?.fullName || userProfile?.email || 'Tú')
@@ -295,10 +305,7 @@ function ClientDetail({
         subtitle={
           <span className="cm__idline">
             {age !== '' && <span>{age} años</span>}
-            {client.height ? <span>{client.height} cm</span> : null}
-            {client.weight ? <span>{client.weight} kg</span> : null}
-            {client.sport && <span>{client.sport}</span>}
-            {client.position && <span>{client.position}</span>}
+            {sportLine.map(t => <span key={t}>{t}</span>)}
             {groupNames.map(n => <span key={n} className="cm__idchip">{n}</span>)}
             <span className="cm__idcoach">
               Entrenador:{' '}
@@ -405,10 +412,6 @@ function ClientDetail({
 
       {/* Contenido de la pestaña */}
       <div className="cm__detail-tab-content" id="cm-tabpanel" role="tabpanel" aria-labelledby={`cm-tab-${activeTab}`}>
-        {activeTab === 'resumen' && (
-          <ClientSummary client={client} onOpenTab={setActiveTab} />
-        )}
-
         {activeTab === 'valoracion' && (
           <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} onPdf={openAssessmentPdf} reloadKey={assessmentReload} />
         )}
@@ -417,16 +420,17 @@ function ClientDetail({
           <div className="cm__stack">
             <SegmentedControl
               ariaLabel="Sección de seguimiento"
-              options={[{ value: 'resumen', label: 'Resumen' }, { value: 'cargas', label: 'Cargas' }]}
+              options={[{ value: 'resumen', label: 'Resumen' }, { value: 'seguimiento', label: 'Bienestar y carga' }, { value: 'cargas', label: 'Cargas' }]}
               value={trackSub}
               onChange={setTrackSub}
             />
-            {trackSub === 'cargas' ? <ClientLoads clientId={client.id} /> : <ClientTracking clientId={client.id} />}
+            {trackSub === 'cargas' ? <ClientLoads clientId={client.id} /> : trackSub === 'seguimiento' ? <ClientTracking clientId={client.id} /> : <ClientSummary client={client} onOpenTab={setActiveTab} />}
           </div>
         )}
 
         {activeTab === 'historial' && (
           <div className="cm__stack">
+            <div className="cm__detail-section"><ClientPrograms client={client} /></div>
             <SegmentedControl
               ariaLabel="Vista del historial"
               options={[{ value: 'lista', label: 'Lista' }, { value: 'calendario', label: 'Calendario' }]}
@@ -512,12 +516,6 @@ function ClientDetail({
             )}
           </div>
             )}
-          </div>
-        )}
-
-        {activeTab === 'programas' && (
-          <div className="cm__detail-section">
-            <ClientPrograms client={client} />
           </div>
         )}
 

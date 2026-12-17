@@ -105,6 +105,7 @@ seguridad va en `firestore.rules`:
   una línea de datos (edad, altura, peso, deporte, posición, grupo, entrenador; lo que no
   existe no se muestra) y, a la derecha, Volver, Editar perfil y el menú "…"
   con Eliminar. El owner cambia el entrenador con el desplegable de esa línea.
+- Pestañas de la ficha (9e · parte 3): `seguimiento` (se abre aquí; sin `tab` o con el antiguo `resumen`) · `valoracion` · `historial` ("Historial y programas"; el antiguo `programas` entra aquí) · `chat`. La cabecera enseña solo edad, deporte y posición (de la última valoración), grupos y entrenador; sin altura ni peso. Lo que sigue describe la 9c, ya superada en parte:
 - Pestañas de la ficha (9c · parte 3), en la URL como `?cliente=ID&tab=...`:
   `resumen` (por defecto, `ClientSummary`) · `valoracion` (`AssessmentTab` + Marcas
   1RM + Objetivos y limitantes) · `seguimiento` (control Resumen/Cargas:
