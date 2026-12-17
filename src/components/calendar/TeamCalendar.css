@@ -18,6 +18,9 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--gray-200);
 }
 
 .tm__bar .seg { height: 30px; }
@@ -118,7 +121,7 @@
 /* Alto propio: cabecera + unas 5 filas; más clientes = scroll dentro del calendario */
 .tm__scroll {
   overflow: auto;
-  max-height: 330px;
+  max-height: 380px;
   overscroll-behavior: contain;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
@@ -143,7 +146,7 @@
 .pv th, .pv td { border-bottom: 1px solid var(--gray-100); border-right: 1px solid var(--gray-100); padding: 0; background: var(--bg-surface); }
 .pv tr:last-child > * { border-bottom: none; }
 
-.pv__corner, .pv__client { position: sticky; left: 0; z-index: 2; width: 200px; min-width: 200px; text-align: left; }
+.pv__corner, .pv__client { position: sticky; left: 0; z-index: 2; width: 200px; min-width: 200px; text-align: center; }
 .pv__corner { top: 0; z-index: 4; height: 36px; padding: 0 10px; vertical-align: middle; font-size: 0.75rem; font-weight: 600; color: var(--gray-500); border-right: 1px solid var(--gray-200); }
 .pv__client { padding: 4px 10px; vertical-align: middle; border-right: 1px solid var(--gray-200); }
 .pv__client-name { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--gray-900); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -226,7 +229,7 @@
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   grid-template-rows: minmax(min-content, 1fr);
   gap: 6px;
-  height: 330px;
+  height: 380px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
