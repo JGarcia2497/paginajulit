@@ -12,6 +12,7 @@ import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
 import { addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
 import { assignmentToEvent, isActiveClient } from './planning';
+import { isTrackedClient } from '../../utils/clientState';
 import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Plus, UserPlus } from 'lucide-react';
@@ -36,7 +37,8 @@ export default function TodayDashboard() {
   // ── Fichas (compartidas por calendario y tarjetas) ──
   const clientsPromise = useRef(null);
   const loadClients = useCallback(() => {
-    clientsPromise.current = storage.getClients();
+    // Solo clientes Activos: los de pausa o baja no salen en Hoy.
+    clientsPromise.current = storage.getClients().then(list => list.filter(isTrackedClient));
     return clientsPromise.current;
   }, []);
 

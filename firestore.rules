@@ -175,6 +175,14 @@ service cloud.firestore {
     }
 
     match /clients/{clientId} {
+      // Estado del cliente (fase 11): Activo, En pausa o Baja. Si el campo no
+      // existe cuenta como Activo. Solo lo escriben owner o coach (el
+      // deportista solo puede tocar los campos de vincular su cuenta).
+      function validClientState() {
+        return !('clientState' in request.resource.data)
+          || request.resource.data.clientState in ['active', 'paused', 'left'];
+      }
+
       // El owner ve todas las fichas de la organización.
       // Un coach solo las que tenga asignadas (campo coachId).
       // Un cliente solo la suya.
@@ -190,14 +198,14 @@ service cloud.firestore {
 
       // Solo el owner puede cambiar a qué entrenador pertenece una ficha.
       // Un coach solo puede crear fichas asignadas a sí mismo.
-      allow create: if isOwner()
-        || (isCoach() && request.resource.data.coachId == request.auth.uid);
-      allow update: if isOwner()
+      allow create: if validClientState() && (isOwner()
+        || (isCoach() && request.resource.data.coachId == request.auth.uid));
+      allow update: if validClientState() && (isOwner()
         || (
           isCoach()
           && resource.data.coachId == request.auth.uid
           && request.resource.data.coachId == resource.data.coachId
-        );
+        ));
       // El deportista que acepta una invitación de esta ficha la vincula a su
       // cuenta (y la ficha pasa a mostrar el email de la cuenta, igual que al
       // vincular a mano desde Gestión de Usuarios).

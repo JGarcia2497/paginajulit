@@ -29,11 +29,11 @@ export default function CardsView({
     return h ? `Festivo: ${h.name}${h.tentative ? ' (pendiente de confirmar)' : ''}` : undefined;
   };
   const dayCls = (d) => [
-    'cv__day',
-    d === todayKey ? 'cv__day--today' : '',
-    holidayOf?.(d) ? 'cv__day--holiday' : '',
-    dow(d) >= 5 ? 'cv__day--weekend' : '',
-    drag?.overKey === d ? 'cv__day--drop' : '',
+    'tcv__day',
+    d === todayKey ? 'tcv__day--today' : '',
+    holidayOf?.(d) ? 'tcv__day--holiday' : '',
+    dow(d) >= 5 ? 'tcv__day--weekend' : '',
+    drag?.overKey === d ? 'tcv__day--drop' : '',
   ].filter(Boolean).join(' ');
 
   const card = (ev, small = false) => {
@@ -41,7 +41,7 @@ export default function CardsView({
     const can = draggable && drag.canDrag(ev);
     return (
       <li key={ev.id}>
-        <button type="button" className={`cv__card cv__card--${ev.state} ${small ? 'cv__card--small' : ''}`}
+        <button type="button" className={`tcv__card tcv__card--${ev.state} ${small ? 'tcv__card--small' : ''}`}
           style={{ '--state-color': st?.color }}
           onClick={(e) => onOpen(ev, e.currentTarget.getBoundingClientRect())}
           title={`${ev.clientName} · ${ev.title} · ${STATE_LABELS[ev.state]}${ev.state === 'cancelled' && ev.cancelReason ? ` · ${ev.cancelReason}` : ''}${can ? ' · Arrastra a otro día para reprogramar' : ''}`}
@@ -49,16 +49,16 @@ export default function CardsView({
           aria-haspopup="menu"
           draggable={can || undefined}
           {...(can ? drag.itemProps(ev) : {})}>
-          <span className="cv__card-name">{ev.clientName}</span>
-          {!small && <span className="cv__card-title">{ev.title}</span>}
-          {!small && <span className="cv__card-state">{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>}
+          <span className="tcv__card-name">{ev.clientName}</span>
+          {!small && <span className="tcv__card-title">{ev.title}</span>}
+          {!small && <span className="tcv__card-state">{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>}
         </button>
       </li>
     );
   };
 
   const moreBtn = (d, total, hidden) => (
-    <button type="button" className="cv__more" onClick={(e) => onMore(d, e.currentTarget.getBoundingClientRect())}
+    <button type="button" className="tcv__more" onClick={(e) => onMore(d, e.currentTarget.getBoundingClientRect())}
       aria-label={`Ver las ${total} sesiones del ${formatLongDay(d)}`}>+{hidden} más</button>
   );
 
@@ -66,16 +66,16 @@ export default function CardsView({
     const shown = days.filter(d => range !== 'month' || (byDay.get(d)?.length && parseKey(d).getMonth() === month));
     if (shown.length === 0) return <p className="tm__state">No hay sesiones en este rango.</p>;
     return (
-      <ol className="cv__list">
+      <ol className="tcv__list">
         {shown.map(d => (
-          <li key={d} className={`cv__list-day ${d === todayKey ? 'cv__list-day--today' : ''}`}>
-            <h3 className="cv__list-date">
+          <li key={d} className={`tcv__list-day ${d === todayKey ? 'tcv__list-day--today' : ''}`}>
+            <h3 className="tcv__list-date">
               {d === todayKey ? 'Hoy · ' : ''}{formatLongDay(d)}
-              {holidayOf?.(d) && <span className="cv__holiday"> · Festivo: {holidayOf(d).name}</span>}
+              {holidayOf?.(d) && <span className="tcv__holiday"> · Festivo: {holidayOf(d).name}</span>}
             </h3>
             {(byDay.get(d) || []).length === 0
               ? <p className="tm__state tm__state--inline">Sin sesiones</p>
-              : <ul className="cv__cards">{byDay.get(d).map(ev => card(ev))}</ul>}
+              : <ul className="tcv__cards">{byDay.get(d).map(ev => card(ev))}</ul>}
           </li>
         ))}
       </ol>
@@ -84,18 +84,18 @@ export default function CardsView({
 
   if (mode === 'month') {
     return (
-      <div className={`cv__month ${fill ? 'cv__month--fill' : ''}`} style={{ '--rows': days.length / 7 }}>
-        {WEEKDAYS_SHORT.map(w => <div key={w} className="cv__weekday" aria-hidden="true">{w}</div>)}
+      <div className={`tcv__month ${fill ? 'tcv__month--fill' : ''}`} style={{ '--rows': days.length / 7 }}>
+        {WEEKDAYS_SHORT.map(w => <div key={w} className="tcv__weekday" aria-hidden="true">{w}</div>)}
         {days.map(d => {
           const list = byDay.get(d) || [];
           const outside = parseKey(d).getMonth() !== month;
           const hidden = Math.max(0, list.length - MONTH_MAX);
           return (
-            <section key={d} className={`${dayCls(d)} ${outside ? 'cv__day--outside' : ''}`} title={holidayTitle(d)}
+            <section key={d} className={`${dayCls(d)} ${outside ? 'tcv__day--outside' : ''}`} title={holidayTitle(d)}
               aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
               {...(draggable ? drag.dayProps(d) : {})}>
-              <span className="cv__num">{parseKey(d).getDate()}</span>
-              {list.length > 0 && <ul className="cv__cards">{list.slice(0, MONTH_MAX).map(ev => card(ev, true))}</ul>}
+              <span className="tcv__num">{parseKey(d).getDate()}</span>
+              {list.length > 0 && <ul className="tcv__cards">{list.slice(0, MONTH_MAX).map(ev => card(ev, true))}</ul>}
               {hidden > 0 && moreBtn(d, list.length, hidden)}
             </section>
           );
@@ -105,19 +105,19 @@ export default function CardsView({
   }
 
   return (
-    <div className={`cv__cols ${fill ? 'cv__cols--fill' : ''}`} style={{ '--cols': days.length }}>
+    <div className={`tcv__cols ${fill ? 'tcv__cols--fill' : ''}`} style={{ '--cols': days.length }}>
       {days.map(d => {
         const list = byDay.get(d) || [];
         return (
           <section key={d} className={dayCls(d)} title={holidayTitle(d)}
             aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
             {...(draggable ? drag.dayProps(d) : {})}>
-            <header className="cv__head">
-              <span className="cv__wd">{WEEKDAYS_SHORT[dow(d)]}</span>
-              <span className="cv__num cv__num--head">{parseKey(d).getDate()}</span>
-              {holidayOf?.(d) && <span className="cv__holiday-tag">{holidayOf(d).name}</span>}
+            <header className="tcv__head">
+              <span className="tcv__wd">{WEEKDAYS_SHORT[dow(d)]}</span>
+              <span className="tcv__num tcv__num--head">{parseKey(d).getDate()}</span>
+              {holidayOf?.(d) && <span className="tcv__holiday-tag">{holidayOf(d).name}</span>}
             </header>
-            {list.length > 0 && <ul className="cv__cards">{list.map(ev => card(ev))}</ul>}
+            {list.length > 0 && <ul className="tcv__cards">{list.map(ev => card(ev))}</ul>}
           </section>
         );
       })}

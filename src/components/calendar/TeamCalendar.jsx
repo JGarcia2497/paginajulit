@@ -18,6 +18,7 @@ import { useSessionActions } from './useSessionActions';
 import { RANGES, VIEWS, rangeDays, shiftAnchor, rangeTitle } from './calendarRange';
 import { eventState, clientFullName, parseKey, formatLongDay, STATE_LABELS } from '../today/todayUtils';
 import { isActiveClient, currentProgram } from '../today/planning';
+import { isTrackedClient } from '../../utils/clientState';
 import './TeamCalendar.css';
 
 const normalize = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -114,12 +115,12 @@ export default function TeamCalendar({
   })), [catalog]);
   const visibleClients = useMemo(() => {
     const q = normalize(query.trim());
-    return (clients || []).filter(isActiveClient).filter(c =>
+    return (clients || []).filter(c => isActiveClient(c) && isTrackedClient(c)).filter(c =>
       (!groupId || clientInGroup(c, groupId, catalog.subgroups))
       && (!clientId || String(c.id) === String(clientId))
       && (!q || normalize(clientFullName(c)).includes(q)));
   }, [clients, groupId, clientId, query, catalog.subgroups]);
-  const clientOptions = useMemo(() => (clients || []).filter(isActiveClient)
+  const clientOptions = useMemo(() => (clients || []).filter(c => isActiveClient(c) && isTrackedClient(c))
     .filter(c => !groupId || clientInGroup(c, groupId, catalog.subgroups))
     .map(c => ({ value: String(c.id), label: clientFullName(c) }))
     .sort((a, b) => a.label.localeCompare(b.label, 'es')), [clients, groupId, catalog.subgroups]);
@@ -243,15 +244,15 @@ export default function TeamCalendar({
 
       {dayOpen && (
         <DayPopover day={dayOpen.day} rect={dayOpen.rect} holiday={holidayOf?.(dayOpen.day) || null} onClose={() => setDayOpen(null)}>
-          <ul className="cv__cards">
+          <ul className="tcv__cards">
             {(byDay?.get(dayOpen.day) || []).map(ev => (
               <li key={ev.id}>
-                <button type="button" className={`cv__card cv__card--${ev.state}`} style={{ '--state-color': SESSION_STATES[ev.state]?.color }}
+                <button type="button" className={`tcv__card tcv__card--${ev.state}`} style={{ '--state-color': SESSION_STATES[ev.state]?.color }}
                   onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setDayOpen(null); actions.openMenu(ev, r); }}
                   aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}. Abrir menú de la sesión (${formatLongDay(ev.date)})`} aria-haspopup="menu">
-                  <span className="cv__card-name">{ev.clientName}</span>
-                  <span className="cv__card-title">{ev.title}</span>
-                  <span className="cv__card-state">{STATE_LABELS[ev.state]}</span>
+                  <span className="tcv__card-name">{ev.clientName}</span>
+                  <span className="tcv__card-title">{ev.title}</span>
+                  <span className="tcv__card-state">{STATE_LABELS[ev.state]}</span>
                 </button>
               </li>
             ))}

@@ -1,4 +1,6 @@
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import ClientStateChip from './ui/ClientStateChip';
+import { clientStateOf } from '../utils/clientState';
 import { nextSessionLabel } from '../utils/clientsOverview';
 import './ClientListViews.css';
 
@@ -43,8 +45,9 @@ export function ClientCards({ clients, overview, groupNames, onOpen }) {
               <ClientAvatar client={c} size={36} />
               <span className="cv__card-text">
                 <span className="cv__card-name">{fullName(c)}</span>
-                {(chip || next) && (
+                {(chip || next || clientStateOf(c) !== 'active') && (
                   <span className="cv__card-sub">
+                    <ClientStateChip client={c} />
                     {chip && <span className="cv__chip" title={names.join(', ')}>{chip}</span>}
                     {next && <span className="cv__card-next">{next}</span>}
                   </span>
@@ -97,6 +100,7 @@ export function ClientTable({ clients, overview, groupLabel, onOpen, sort, onSor
             <span role="cell" className="cv__cell cv__cell--name">
               <ClientAvatar client={c} size={28} />
               <span className="cv__cell-text">{fullName(c)}</span>
+              <ClientStateChip client={c} />
             </span>
             <span role="cell" className="cv__cell cv__cell--muted"><span className="cv__cell-text">{groupLabel(c) || '—'}</span></span>
             <span role="cell" className="cv__cell"><span className="cv__cell-text">{info?.program || '—'}</span></span>

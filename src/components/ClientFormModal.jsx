@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import FilterSelect from './ui/FilterSelect';
+import { CLIENT_STATES } from '../utils/clientState';
 import GroupTreeSelect from './ui/GroupTreeSelect';
 import { overlayCloseProps } from '../utils/overlayClose';
 import './assign/WorkoutAssignmentModal.css';
@@ -46,6 +47,10 @@ export default function ClientFormModal({ form, setForm, formError, setFormError
               </label>
               <div className="cf__field"><span className="cf__label">Sexo</span>
                 <FilterSelect field className="fsel--field" ariaLabel="Sexo" placeholder="Sin indicar" options={GENDERS} value={form.gender || null} onChange={v => setForm(f => ({ ...f, gender: v || '' }))} searchPlaceholder="Buscar…" />
+              </div>
+              <div className="cf__field"><span className="cf__label">Estado</span>
+                <FilterSelect field className="fsel--field" ariaLabel="Estado del cliente" clearable={false} options={CLIENT_STATES}
+                  value={form.clientState || 'active'} onChange={v => setForm(f => ({ ...f, clientState: v || 'active' }))} searchPlaceholder="Buscar…" />
               </div>
               <div className="cf__field"><span className="cf__label">Grupos</span>
                 <GroupTreeSelect field multiple ariaLabel="Grupos" placeholder="Sin grupo" groups={groups} subgroups={subgroups} value={picked} onChange={onGroups} />

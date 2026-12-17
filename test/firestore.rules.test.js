@@ -117,6 +117,23 @@ describe('Firestore Security Rules', () => {
     });
   });
 
+  describe('Estado del cliente (fase 11)', () => {
+    it('Coach y owner pueden cambiar el estado de su ficha', async () => {
+      await assertSucceeds(getDb('coachA').collection('clients').doc('clientDocA').update({ clientState: 'paused' }));
+      await assertSucceeds(getDb('ownerA').collection('clients').doc('clientDocA').update({ clientState: 'left' }));
+      await assertSucceeds(getDb('ownerA').collection('clients').doc('clientDocA').update({ clientState: 'active' }));
+    });
+    it('Un estado que no existe se rechaza', async () => {
+      await assertFails(getDb('coachA').collection('clients').doc('clientDocA').update({ clientState: 'vip' }));
+    });
+    it('El deportista no puede cambiar su propio estado', async () => {
+      await assertFails(getDb('clientA').collection('clients').doc('clientDocA').update({ clientState: 'left' }));
+    });
+    it('Un coach no cambia el estado de la ficha de otro coach', async () => {
+      await assertFails(getDb('coachA').collection('clients').doc('clientDocA2').update({ clientState: 'paused' }));
+    });
+  });
+
   describe('Restricciones de Cliente', () => {
     it('Cliente A puede leer su propio cliente en clients', async () => {
       const db = getDb('clientA');

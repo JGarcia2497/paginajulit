@@ -930,3 +930,11 @@
 .cm__org-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cm__filter--sort { flex: 0 0 200px; }
 @media (max-width: 768px) { .cm__org-btn { flex: 1 1 calc(50% - 6px); justify-content: center; } }
+
+/* Estado del cliente (fase 11) */
+.cm__ficha-state { margin-left: 4px; }
+.cm__states { display: flex; gap: 4px; margin-top: 4px; }
+.cm__state-btn { flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); color: var(--gray-700); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cm__state-btn:hover { background: var(--gray-50); }
+.cm__state-btn--on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cm__state-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

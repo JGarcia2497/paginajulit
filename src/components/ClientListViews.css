@@ -137,3 +137,7 @@
 }
 
 .cv__cell--name .cv__cell-text { white-space: normal; overflow: visible; }
+
+.cstate__choice { margin: 10px 0 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 6px; }
+.cstate__opt { display: flex; align-items: flex-start; gap: 8px; font-size: 0.875rem; color: var(--gray-800); cursor: pointer; }
+.cstate__opt input { margin-top: 3px; }

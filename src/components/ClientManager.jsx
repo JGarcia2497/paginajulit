@@ -19,6 +19,9 @@ import SegmentedControl from './ui/SegmentedControl';
 import FilterSelect from './ui/FilterSelect';
 import { ClientCards, ClientTable, fullName } from './ClientListViews';
 import { buildClientsOverview } from '../utils/clientsOverview';
+import { CLIENT_STATES, clientStateOf } from '../utils/clientState';
+import ClientStateChip from './ui/ClientStateChip';
+import ClientStateDialog from './ClientStateDialog';
 import { useStoredState } from '../hooks/useStoredState';
 import { toDateKey } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
@@ -66,6 +69,7 @@ function ClientDetail({
   groups,
   subgroups,
   reloadKey,
+  onChangeState,
   neighbors = null,
   onNavigate
 }) {
@@ -290,6 +294,7 @@ function ClientDetail({
               </button>
             )}
             <span>{client.firstName} {client.lastName}</span>
+            <ClientStateChip client={client} className="cm__ficha-state" />
             {neighbors && (
               <button type="button" className="cm__ficha-arrow" onClick={() => neighbors.next && onNavigate(neighbors.next)} disabled={!neighbors.next} aria-label="Cliente siguiente" title="Cliente siguiente">
                 <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
@@ -374,6 +379,18 @@ function ClientDetail({
                         {inviteError && <span className="cm__invite-error" role="alert">{inviteError}</span>}
                       </div>
                     )}
+                  </div>
+                  <div className="cm__account" role="group" aria-label="Estado del cliente">
+                    <span className="cm__account-title">Estado</span>
+                    <div className="cm__states">
+                      {CLIENT_STATES.map(st => (
+                        <button key={st.value} type="button" role="menuitemradio" aria-checked={clientStateOf(client) === st.value}
+                          className={`cm__state-btn ${clientStateOf(client) === st.value ? 'cm__state-btn--on' : ''}`}
+                          onClick={() => { setMoreOpen(false); if (clientStateOf(client) !== st.value) onChangeState(client, st.value); }}>
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <button type="button" role="menuitem" className="cm__more-item cm__more-item--danger" onClick={() => { setMoreOpen(false); onDelete(client); }}>
                     <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
@@ -517,6 +534,9 @@ export default function ClientManager() {
   const [search, setSearch] = useState('');
   const [selectedGroupFilter, setSelectedGroupFilter] = useState('Todos');
   const [selectedCoachFilter, setSelectedCoachFilter] = useState('Todos');
+  // Estado: por defecto solo Activos (los de pausa o baja se ven con este filtro).
+  const [stateFilter, setStateFilter] = useState('active');
+  const [stateChange, setStateChange] = useState(null); // { client, state }
   // Vista elegida (tarjetas o lista): se recuerda en este navegador. "Cargas"
   // es una tercera pantalla que no se recuerda.
   const [vista, setVista] = useStoredState('julit.clientes.vista', 'tarjetas');
@@ -563,7 +583,8 @@ export default function ClientManager() {
     groupIds: [],
     subgroupIds: [],
     image: '',
-    generalNotes: ''
+    generalNotes: '',
+    clientState: 'active'
   });
   const [formError, setFormError] = useState('');
 
@@ -605,6 +626,7 @@ export default function ClientManager() {
     setSearch('');
     setSelectedGroupFilter('Todos');
     setSelectedCoachFilter('Todos');
+    setStateFilter('active');
   };
 
   const groupNames = (c) => [...getClientGroupIds(c), ...getClientSubgroupIds(c)]
@@ -656,6 +678,9 @@ export default function ClientManager() {
       });
     }
 
+    // 3. Filtro Estado
+    if (stateFilter !== 'all') result = result.filter(c => clientStateOf(c) === stateFilter);
+
     // 4. Filtro Entrenador
     if (selectedCoachFilter !== 'Todos') {
       if (selectedCoachFilter === 'none') {
@@ -692,7 +717,7 @@ export default function ClientManager() {
     });
 
     return sorted;
-  }, [clients, search, selectedGroupFilter, selectedCoachFilter, sort, overview, groups, subgroups]);
+  }, [clients, search, selectedGroupFilter, stateFilter, selectedCoachFilter, sort, overview, groups, subgroups]);
 
   /* ── Procesamiento de Foto con Canvas y Fondo Blanco ── */
   const handleImageChange = (e) => {
@@ -776,9 +801,17 @@ export default function ClientManager() {
       if (editingClient.createdAt) clientData.createdAt = editingClient.createdAt; // Firestore rechaza undefined
     }
 
+    // El estado se guarda aparte: pasar a En pausa o Baja pide confirmación.
+    const wantState = form.clientState || 'active';
+    const stateChanged = editingClient ? wantState !== clientStateOf(editingClient) : wantState !== 'active';
+    if (editingClient && !stateChanged && editingClient.clientState) clientData.clientState = editingClient.clientState;
+    if (!editingClient && stateChanged) clientData.clientState = wantState;
+    if (editingClient && stateChanged && wantState === 'active') clientData.clientState = 'active';
+
     try {
       const saved = await storage.saveClient(clientData);
       toast.success('Ficha guardada');
+      if (editingClient && stateChanged && wantState !== 'active') setStateChange({ client: { ...editingClient, ...saved }, state: wantState });
       setClients(prev => {
         if (editingClient) {
           // Se mezcla con la ficha que había: el formulario no incluye campos
@@ -807,7 +840,8 @@ export default function ClientManager() {
       groupIds: [],
       subgroupIds: [],
       image: '',
-      generalNotes: ''
+      generalNotes: '',
+      clientState: 'active'
     });
     setFormError('');
     setShowModal(true);
@@ -833,7 +867,8 @@ export default function ClientManager() {
       groupIds: getClientGroupIds(c),
       subgroupIds: getClientSubgroupIds(c),
       image: c.image || '',
-      generalNotes: c.generalNotes || ''
+      generalNotes: c.generalNotes || '',
+      clientState: clientStateOf(c)
     });
     setFormError('');
     setShowModal(true);
@@ -843,6 +878,22 @@ export default function ClientManager() {
     setShowModal(false);
     setEditingClient(null);
     setFormError('');
+  };
+
+  // Guardar el nuevo estado (y, si se pidió, cancelar sus sesiones por delante).
+  const applyClientState = async ({ client, state, cancelIds, reason }) => {
+    const saved = await storage.saveClient({ ...client, clientState: state });
+    setClients(prev => prev.map(c => (c.id === saved.id ? { ...c, ...saved } : c)));
+    let failed = 0;
+    for (const id of cancelIds) {
+      try { await storage.cancelWorkoutAssignment(id, reason); } catch { failed += 1; }
+    }
+    if (failed) toast.error(`No se pudieron cancelar ${failed} sesiones.`);
+    toast.success(`${fullName(saved)} ahora está ${CLIENT_STATES.find(x => x.value === state)?.label.toLowerCase()}${cancelIds.length ? ` y se cancelaron ${cancelIds.length - failed} sesiones` : ''}`);
+  };
+  const handleChangeState = (c, state) => {
+    if (state === 'active') applyClientState({ client: c, state, cancelIds: [], reason: '' }).catch(err => toast.error('No se pudo cambiar el estado: ' + err.message));
+    else setStateChange({ client: c, state });
   };
 
   const handleDeleteClientClick = (c) => {
@@ -876,6 +927,7 @@ export default function ClientManager() {
           onClose={() => setSelectedClientId(null)}
           onEdit={handleOpenEditModal}
           onDelete={handleDeleteClientClick}
+          onChangeState={handleChangeState}
           groups={groups}
           subgroups={subgroups}
           reloadKey={clients.find(c => String(c.id) === selectedClientId)?.updatedAt}
@@ -948,6 +1000,16 @@ export default function ClientManager() {
             )}
 
             <FilterSelect
+              className="cm__filter"
+              placeholder="Estado"
+              ariaLabel="Filtrar por estado"
+              clearable={false}
+              value={stateFilter}
+              options={[{ value: 'active', label: 'Activos' }, { value: 'paused', label: 'En pausa' }, { value: 'left', label: 'Baja' }, { value: 'all', label: 'Todos' }]}
+              onChange={v => setStateFilter(v || 'active')}
+            />
+
+            <FilterSelect
               className="cm__filter cm__filter--sort"
               placeholder="Orden"
               ariaLabel="Orden"
@@ -968,7 +1030,7 @@ export default function ClientManager() {
           {filteredClients.length === 0 ? (
             <div className="cm__empty">
               <p>{clients.length === 0 ? 'Todavía no hay clientes.' : 'No hay clientes con estos filtros.'}</p>
-              {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos') && (
+              {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos' || stateFilter !== 'active') && (
                 <button type="button" className="el__btn el__btn--ghost" onClick={handleClearFilters}>Quitar filtros</button>
               )}
             </div>
@@ -978,6 +1040,11 @@ export default function ClientManager() {
             <ClientCards clients={filteredClients} overview={overview} groupNames={groupNames} onOpen={openFromList} />
           )}
         </>
+      )}
+
+      {stateChange && (
+        <ClientStateDialog client={stateChange.client} state={stateChange.state} onClose={() => setStateChange(null)}
+          onConfirm={({ cancelIds, reason }) => applyClientState({ ...stateChange, cancelIds, reason })} />
       )}
 
       {showGroups && <ClientGroupManager onClose={() => setShowGroups(false)} onChanged={loadData} />}

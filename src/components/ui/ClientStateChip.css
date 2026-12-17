@@ -1,0 +1,13 @@
+.cstate {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}

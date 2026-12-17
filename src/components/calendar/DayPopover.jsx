@@ -28,7 +28,7 @@ export default function DayPopover({ day, rect, holiday, onClose, children }) {
   }, [rect, day]);
 
   useEffect(() => {
-    ref.current?.querySelector('.cv__card')?.focus();
+    ref.current?.querySelector('.tcv__card')?.focus();
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     const onDown = (e) => { if (!ref.current?.contains(e.target)) onClose(); };
     document.addEventListener('keydown', onKey);
