@@ -80,10 +80,12 @@
 .today__cards {
   margin-top: 16px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch; /* misma altura en cada fila */
 }
+@media (max-width: 1099px) { .today__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 699px) { .today__cards { grid-template-columns: minmax(0, 1fr); } }
 
 .today__card--flash {
   border-color: var(--accent);
@@ -426,10 +428,12 @@
 .today__row-top {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   min-width: 0;
 }
+.today__row-top .today__item-date { margin-left: auto; }
 
 .today__pain {
   color: var(--orange);
