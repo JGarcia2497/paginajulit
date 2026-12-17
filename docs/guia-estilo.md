@@ -178,8 +178,8 @@ Igual en la web, el portal del deportista y el PDF:
 
 ## Ficha del cliente y Clientes (fase 9c)
 
-- Tarjetas de cliente: 160 px de ancho mínimo, 56 px de alto, barrita de 3 px
-  (verde con sesiones por delante, naranja sin ninguna). Lista: filas de 44 px,
+- Tarjetas de cliente (9e): 200 px de ancho, 70 px de alto, todas iguales, nombre completo, chip blanco del grupo y próxima sesión, barrita de 3 px
+  (verde con sesiones por delante, naranja sin ninguna). Filtro de grupos: `ui/GroupTreeSelect.jsx`, nunca una lista plana. Lista: filas de 44 px,
   cabecera fija y columnas ordenables. Ambas en `ClientListViews.jsx`.
 - Gráficas reutilizables en `components/charts/` (`BarChart`, `LineChart`,
   `ActivityStrip`): la barra actual en `--accent`, las demás en

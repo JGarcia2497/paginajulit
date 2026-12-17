@@ -28,21 +28,27 @@ export function ClientAvatar({ client, size = 32 }) {
   );
 }
 
-export function ClientCards({ clients, overview, groupLabel, onOpen }) {
+export function ClientCards({ clients, overview, groupNames, onOpen }) {
   return (
     <ul className="cv__cards" aria-label="Clientes">
       {clients.map(c => {
         const info = overview?.[String(c.id)] || (overview ? {} : null);
-        const next = overview ? nextSessionLabel(info?.nextDate) : '';
-        const sub = [groupLabel(c), next].filter(Boolean).join(' · ');
+        const next = overview ? (info?.nextDate ? nextSessionLabel(info.nextDate) : 'Sin sesión') : '';
+        const names = groupNames(c);
+        const chip = names.length ? `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}` : '';
         return (
           <li key={c.id}>
             <button type="button" className="cv__card" onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
               <span className="cv__bar" style={{ background: barColor(overview ? info : null) }} aria-hidden="true" />
-              <ClientAvatar client={c} />
+              <ClientAvatar client={c} size={36} />
               <span className="cv__card-text">
                 <span className="cv__card-name">{fullName(c)}</span>
-                {sub && <span className="cv__card-sub">{sub}</span>}
+                {(chip || next) && (
+                  <span className="cv__card-sub">
+                    {chip && <span className="cv__chip" title={names.join(', ')}>{chip}</span>}
+                    {next && <span className="cv__card-next">{next}</span>}
+                  </span>
+                )}
               </span>
             </button>
           </li>

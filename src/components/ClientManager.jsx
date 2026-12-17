@@ -3,10 +3,9 @@ import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate } from '../utils/dateUtils';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
-import { catalogPath } from '../utils/catalogLinks';
 import ClientPrograms from './ClientPrograms';
 import ClientSummary from './ClientSummary';
 import AssessmentForm from './assessment/AssessmentForm';
@@ -14,7 +13,8 @@ import AssessmentPdfViewer from './assessment/AssessmentPdfViewer';
 import ValoracionTab from './assessment/ValoracionTab';
 import ClientTracking from './ClientTracking';
 import ClientLoads from './ClientLoads';
-import TeamLoads from './TeamLoads';
+import GroupTreeSelect from './ui/GroupTreeSelect';
+import ClientGroupManager from './ClientGroupManager';
 import SegmentedControl from './ui/SegmentedControl';
 import FilterSelect from './ui/FilterSelect';
 import { ClientCards, ClientTable, fullName } from './ClientListViews';
@@ -24,7 +24,7 @@ import { toDateKey } from '../utils/dateUtils';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import { useAuth } from '../contexts/AuthProvider';
 import GroupPicker from './GroupPicker';
-import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
+import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, groupDisplayName } from '../utils/clientGroups';
 import './ClientManager.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { createInvite } from '../services/invitations';
@@ -549,8 +549,9 @@ export default function ClientManager() {
   // Vista elegida (tarjetas o lista): se recuerda en este navegador. "Cargas"
   // es una tercera pantalla que no se recuerda.
   const [vista, setVista] = useStoredState('julit.clientes.vista', 'tarjetas');
-  const [showLoads, setShowLoads] = useState(false);
-  const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
+  // Orden elegido (desplegable "Orden" o columna de la lista): se recuerda.
+  const [sort, setSort] = useStoredState('julit.clientes.orden', { key: 'name', dir: 'asc' });
+  const [showGroups, setShowGroups] = useState(false);
   const [overview, setOverview] = useState(null);
 
   /* Ficha abierta: va en la URL (/coach/clients?cliente=<id>) para que otras
@@ -576,7 +577,6 @@ export default function ClientManager() {
 
   /* Modales */
   const [showModal, setShowModal] = useState(false);
-  const navigate = useNavigate();
   const [editingClient, setEditingClient] = useState(null);
   const [deletingClient, setDeletingClient] = useState(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState('');
@@ -640,23 +640,19 @@ export default function ClientManager() {
     setSelectedCoachFilter('Todos');
   };
 
-  const groupLabel = (c) => [...getClientGroupIds(c), ...getClientSubgroupIds(c)]
+  const groupNames = (c) => [...getClientGroupIds(c), ...getClientSubgroupIds(c)]
     .map(id => groupDisplayName(id, groups, subgroups))
-    .filter(Boolean)
-    .join(', ');
+    .filter(Boolean);
+  const groupLabel = (c) => groupNames(c).join(', ');
 
   const handleSort = (key) => setSort(prev => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
 
-  // Opciones del filtro de grupo, cada una con su número de clientes
-  const groupFilterOptions = useMemo(() => {
-    const count = (id) => clients.filter(c => clientInGroup(c, id, subgroups)).length;
-    const opts = buildGroupOptions(groups, subgroups).map(o => ({
-      value: o.id,
-      label: o.isSubgroup ? `↳ ${o.name}` : o.name,
-      count: count(o.id),
-    }));
-    const none = clients.filter(c => getClientGroupIds(c).length === 0 && getClientSubgroupIds(c).length === 0).length;
-    return [...opts, { value: 'none', label: 'Sin grupo', count: none }];
+  // Número de clientes de cada grupo y subgrupo (para el desplegable en árbol)
+  const groupCounts = useMemo(() => {
+    const out = {};
+    [...groups, ...subgroups].forEach(x => { out[String(x.id)] = clients.filter(c => clientInGroup(c, x.id, subgroups)).length; });
+    out.none = clients.filter(c => getClientGroupIds(c).length === 0 && getClientSubgroupIds(c).length === 0).length;
+    return out;
   }, [clients, groups, subgroups]);
 
   const coachFilterOptions = useMemo(() => [
@@ -714,7 +710,9 @@ export default function ClientManager() {
     const sorted = [...result];
     sorted.sort((a, b) => {
       let r = 0;
-      if (sort.key === 'next') {
+      if (sort.key === 'created') {
+        r = String(a.createdAt || a.updatedAt || '').localeCompare(String(b.createdAt || b.updatedAt || ''));
+      } else if (sort.key === 'next') {
         const x = info(a).nextDate || '9999';
         const y = info(b).nextDate || '9999';
         r = x.localeCompare(y);
@@ -939,10 +937,6 @@ export default function ClientManager() {
             subtitle="Gestiona y revisa los datos de tus deportistas y grupos de entrenamiento."
             actions={
               <>
-                <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
-                  <Tags size={16} strokeWidth={2} aria-hidden="true" />
-                  Grupos
-                </button>
                 <button type="button" className="ph__btn" onClick={handleOpenCreateModal}>
                   <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
                   Añadir cliente
@@ -970,21 +964,21 @@ export default function ClientManager() {
               )}
             </div>
 
-            <FilterSelect
+            <GroupTreeSelect
               className="cm__filter"
               placeholder="Grupo"
-              searchPlaceholder="Buscar grupo…"
               ariaLabel="Filtrar por grupo"
-              value={selectedGroupFilter === 'Todos' ? null : selectedGroupFilter}
-              options={groupFilterOptions}
-              onChange={v => setSelectedGroupFilter(v || 'Todos')}
-              renderOption={o => (
-                <>
-                  <span className="fsel__option-label">{o.label}</span>
-                  <span className="cm__opt-count">{o.count}</span>
-                </>
-              )}
+              groups={groups}
+              subgroups={subgroups}
+              counts={groupCounts}
+              extra={[{ value: 'none', label: 'Sin grupo' }]}
+              value={selectedGroupFilter === 'Todos' ? [] : [selectedGroupFilter]}
+              onChange={v => setSelectedGroupFilter(v[0] || 'Todos')}
             />
+            <button type="button" className="cm__org-btn" onClick={() => setShowGroups(true)}>
+              <Tags size={15} strokeWidth={2} aria-hidden="true" />
+              Organizar grupos
+            </button>
 
             {isOwner && (
               <FilterSelect
@@ -998,17 +992,25 @@ export default function ClientManager() {
               />
             )}
 
+            <FilterSelect
+              className="cm__filter cm__filter--sort"
+              placeholder="Orden"
+              ariaLabel="Orden"
+              clearable={false}
+              value={sort.key === 'name' && sort.dir === 'asc' ? 'az' : sort.key === 'created' && sort.dir === 'desc' ? 'recent' : null}
+              options={[{ value: 'az', label: 'A-Z' }, { value: 'recent', label: 'Añadidos recientemente' }]}
+              onChange={v => setSort(v === 'recent' ? { key: 'created', dir: 'desc' } : { key: 'name', dir: 'asc' })}
+            />
+
             <SegmentedControl
               ariaLabel="Vista de clientes"
-              options={[{ value: 'tarjetas', label: 'Tarjetas' }, { value: 'lista', label: 'Lista' }, { value: 'cargas', label: 'Cargas' }]}
-              value={showLoads ? 'cargas' : vista}
-              onChange={v => { if (v === 'cargas') { setShowLoads(true); } else { setShowLoads(false); setVista(v); } }}
+              options={[{ value: 'tarjetas', label: 'Tarjetas' }, { value: 'lista', label: 'Lista' }]}
+              value={vista}
+              onChange={setVista}
             />
           </div>
 
-          {showLoads && filteredClients.length > 0 ? (
-            <TeamLoads clients={filteredClients} onOpen={(id) => setSearchParams({ cliente: String(id), tab: 'seguimiento' })} />
-          ) : filteredClients.length === 0 ? (
+          {filteredClients.length === 0 ? (
             <div className="cm__empty">
               <p>{clients.length === 0 ? 'Todavía no hay clientes.' : 'No hay clientes con estos filtros.'}</p>
               {(search || selectedGroupFilter !== 'Todos' || selectedCoachFilter !== 'Todos') && (
@@ -1018,10 +1020,12 @@ export default function ClientManager() {
           ) : vista === 'lista' ? (
             <ClientTable clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={openFromList} sort={sort} onSort={handleSort} />
           ) : (
-            <ClientCards clients={filteredClients} overview={overview} groupLabel={groupLabel} onOpen={openFromList} />
+            <ClientCards clients={filteredClients} overview={overview} groupNames={groupNames} onOpen={openFromList} />
           )}
         </>
       )}
+
+      {showGroups && <ClientGroupManager onClose={() => setShowGroups(false)} onChanged={loadData} />}
 
       {/* ══ MODAL ÚNICO: CREAR / EDITAR CLIENTE ═══════════════ */}
       {showModal && (

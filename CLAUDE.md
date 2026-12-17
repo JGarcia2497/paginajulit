@@ -86,9 +86,16 @@ seguridad va en `firestore.rules`:
 - Filtros de Categoría/Subcategoría: `ui/FilterSelect.jsx` (desplegable con
   buscador) con las opciones de `utils/categoryFilterOptions.js`. Categoría
   con su subcategorías debajo: `ui/CategoryMark.jsx` (barrita del color).
-- Pantalla Clientes (9c · parte 1): vistas Tarjetas / Lista / Cargas
-  (`ClientListViews.jsx`; la elegida entre tarjetas y lista se recuerda en
-  `julit.clientes.vista`). Próxima sesión, programa y adherencia de 30 días de
+- Pantalla Clientes (9c · parte 1, 9e · parte 1): vistas Tarjetas / Lista
+  (`ClientListViews.jsx`; la elegida se recuerda en `julit.clientes.vista`; ya
+  no hay vista "Cargas", `TeamLoads.jsx` queda sin usar para la fase 10).
+  Tarjetas de 200×70 px con chip del grupo ("Tolosa +1") y próxima sesión.
+  Desplegable "Orden" (A-Z / Añadidos recientemente, por `createdAt`, o
+  `updatedAt` si falta; se recuerda en `julit.clientes.orden`). Filtro de grupo:
+  `ui/GroupTreeSelect.jsx` (árbol plegable con buscador y recuento; también con
+  casillas, `multiple`, para formularios). "Organizar grupos":
+  `ClientGroupManager.jsx` (ventana en Clientes y, `inline`, en Ajustes →
+  Catálogos → Grupos; mover un subgrupo = arrastrarlo a otro grupo con dnd-kit). Próxima sesión, programa y adherencia de 30 días de
   cada cliente salen de `utils/clientsOverview.js` con tres consultas de la
   organización en paralelo (no una por cliente). Filtros con `FilterSelect`.
 - Cabecera de la ficha (9c · parte 2): `PageHeader` con avatar, nombre con

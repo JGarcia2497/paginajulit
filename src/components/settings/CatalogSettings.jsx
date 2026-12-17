@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { KEYS } from '../../services/storage';
 import GlobalCatalogModal from '../GlobalCatalogModal';
 import ExerciseCategoryManager from '../ExerciseCategoryManager';
+import ClientGroupManager from '../ClientGroupManager';
 import HolidayCatalog from './HolidayCatalog';
 import CheckinTemplateEditor from './CheckinTemplateEditor';
 import { CATALOG_SECTIONS } from '../../utils/catalogLinks';
@@ -50,6 +51,9 @@ export default function CatalogSettings() {
         <HolidayCatalog />
       ) : section === 'checkin' ? (
         <CheckinTemplateEditor />
+      ) : section === 'grupos' ? (
+        // El mismo componente que "Organizar grupos" en Clientes.
+        <ClientGroupManager inline />
       ) : section === 'ejercicios' ? (
         // La misma ventana de Categorías que se abre desde Ejercicios.
         <ExerciseCategoryManager inline />
