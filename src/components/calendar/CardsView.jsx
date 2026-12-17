@@ -1,38 +1,18 @@
-import { useLayoutEffect, useRef, useState } from 'react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { WEEKDAYS_SHORT, formatLongDay, parseKey, STATE_LABELS } from '../today/todayUtils';
 
+const MONTH_MAX = 4;
 const dow = (key) => (parseKey(key).getDay() + 6) % 7;
 
 /* Vista Tarjetas: una columna por día (3 y 7 días) con las sesiones de todos
    los clientes como tarjetas; en Mes, la rejilla del mes natural con hasta 2
-   sesiones por día; en el móvil, una lista por días. "+N más" abre el día. */
+   sesiones por día ("+N más" abre el día); en el móvil, una lista por días.
+   En 3 y 7 días las columnas tienen alto fijo y comparten un solo scroll
+   vertical (la cabecera de cada día queda fija), sin "+N más". */
 export default function CardsView({
   days, byDay, mode, range, todayKey, holidayOf, fill, draggable, drag, onOpen, onMore, month, status, error, onRetry,
 }) {
-  const gridRef = useRef(null);
-  const [fits, setFits] = useState({});
   const loading = status === 'loading' && byDay === null;
-  const grid = mode === 'columns' && !loading && status !== 'error';
-
-  // Con fill (Agenda): cuántas tarjetas caben en cada columna, medido tras pintar.
-  useLayoutEffect(() => {
-    if (!fill || !grid) return undefined;
-    const el = gridRef.current;
-    if (!el) return undefined;
-    const measure = () => {
-      const next = {};
-      el.querySelectorAll('[data-day]').forEach(ul => {
-        const items = [...ul.children];
-        next[ul.dataset.day] = items.filter(li => li.offsetTop + li.offsetHeight <= ul.clientHeight + 1).length;
-      });
-      setFits(prev => (Object.keys(next).length === Object.keys(prev).length && Object.entries(next).every(([d, k]) => prev[d] === k) ? prev : next));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [fill, grid, byDay, days]);
 
   if (status === 'error') {
     return (
@@ -56,14 +36,13 @@ export default function CardsView({
     drag?.overKey === d ? 'cv__day--drop' : '',
   ].filter(Boolean).join(' ');
 
-  const card = (ev, small = false, hidden = false) => {
+  const card = (ev, small = false) => {
     const st = SESSION_STATES[ev.state];
     const can = draggable && drag.canDrag(ev);
     return (
-      <li key={ev.id} className={hidden ? 'cv__li--hidden' : undefined} aria-hidden={hidden || undefined}>
+      <li key={ev.id}>
         <button type="button" className={`cv__card cv__card--${ev.state} ${small ? 'cv__card--small' : ''}`}
           style={{ '--state-color': st?.color }}
-          tabIndex={hidden ? -1 : undefined}
           onClick={(e) => onOpen(ev, e.currentTarget.getBoundingClientRect())}
           title={`${ev.clientName} · ${ev.title} · ${STATE_LABELS[ev.state]}${ev.state === 'cancelled' && ev.cancelReason ? ` · ${ev.cancelReason}` : ''}${can ? ' · Arrastra a otro día para reprogramar' : ''}`}
           aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}${ev.state === 'completed' && ev.rpe ? `, RPE ${ev.rpe}` : ''}. Abrir menú de la sesión`}
@@ -71,8 +50,12 @@ export default function CardsView({
           draggable={can || undefined}
           {...(can ? drag.itemProps(ev) : {})}>
           <span className="cv__card-name">{ev.clientName}</span>
-          {!small && <span className="cv__card-title">{ev.title}</span>}
-          {!small && <span className="cv__card-state">{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>}
+          {!small && (
+            <span className="cv__card-sub">
+              <span className="cv__card-title">{ev.title}</span>
+              <span className="cv__card-state">{" · "}{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>
+            </span>
+          )}
         </button>
       </li>
     );
@@ -110,13 +93,13 @@ export default function CardsView({
         {days.map(d => {
           const list = byDay.get(d) || [];
           const outside = parseKey(d).getMonth() !== month;
-          const hidden = Math.max(0, list.length - 2);
+          const hidden = Math.max(0, list.length - MONTH_MAX);
           return (
             <section key={d} className={`${dayCls(d)} ${outside ? 'cv__day--outside' : ''}`} title={holidayTitle(d)}
               aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
               {...(draggable ? drag.dayProps(d) : {})}>
               <span className="cv__num">{parseKey(d).getDate()}</span>
-              {list.length > 0 && <ul className="cv__cards">{list.slice(0, 2).map(ev => card(ev, true))}</ul>}
+              {list.length > 0 && <ul className="cv__cards">{list.slice(0, MONTH_MAX).map(ev => card(ev, true))}</ul>}
               {hidden > 0 && moreBtn(d, list.length, hidden)}
             </section>
           );
@@ -125,30 +108,21 @@ export default function CardsView({
     );
   }
 
-  const cap = range === '3d' ? 8 : 5;
   return (
-    <div ref={gridRef} className={`cv__cols ${fill ? 'cv__cols--fill' : ''}`} style={{ '--cols': days.length }}>
+    <div className={`cv__cols ${fill ? 'cv__cols--fill' : ''}`} style={{ '--cols': days.length }}>
       {days.map(d => {
         const list = byDay.get(d) || [];
-        const max = fill ? (fits[d] ?? list.length) : cap;
-        const hiddenCount = Math.max(0, list.length - max);
-        const [wd] = [WEEKDAYS_SHORT[dow(d)]];
         return (
           <section key={d} className={dayCls(d)} title={holidayTitle(d)}
             aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
             {...(draggable ? drag.dayProps(d) : {})}>
             <header className="cv__head">
-              <span className="cv__wd">{wd}</span>
+              <span className="cv__wd">{WEEKDAYS_SHORT[dow(d)]}</span>
               <span className="cv__num">{parseKey(d).getDate()}</span>
               {d === todayKey && <span className="cv__today-pill">Hoy</span>}
               {holidayOf?.(d) && <span className="cv__holiday-tag">{holidayOf(d).name}</span>}
             </header>
-            {list.length > 0 && (
-              <ul className="cv__cards" data-day={d}>
-                {fill ? list.map((ev, i) => card(ev, false, i >= max)) : list.slice(0, max).map(ev => card(ev))}
-              </ul>
-            )}
-            {hiddenCount > 0 && moreBtn(d, list.length, hiddenCount)}
+            {list.length > 0 && <ul className="cv__cards">{list.map(ev => card(ev))}</ul>}
           </section>
         );
       })}

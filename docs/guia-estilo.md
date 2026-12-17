@@ -213,3 +213,11 @@ Igual en la web, el portal del deportista y el PDF:
 - Excepciones válidas: el color de cada categoría/estado (`categoryColors`,
   `sessionStatus`), fondos negros de vídeo/imagen y sombras con `rgba`.
 - Contraste mínimo 4,5:1 en ambos temas.
+
+## Calendario (Hoy y Agenda)
+
+- Planificador: alto propio (≈ cabecera + 5 filas) con scroll interno y sombra
+  inferior; filas de 60 px mínimo. Tarjetas (3 y 7 días): columnas de 460 px
+  con un único scroll vertical compartido y cabecera de día fija; tarjetas de
+  ≈ 44 px. "+N más" solo en Mes (4 sesiones visibles). En Agenda ambos ocupan
+  todo el alto disponible.
