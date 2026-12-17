@@ -1,0 +1,49 @@
+/* Historial y programas (9e · parte 5) */
+.hs { display: flex; flex-direction: column; gap: 12px; }
+.hs__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.hs__side { display: flex; flex-direction: column; gap: 12px; }
+.hs__card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hs__title { margin: 0; font-size: 15px; font-weight: 600; color: var(--gray-900); }
+.hs__strong { margin: 0; font-size: 14px; font-weight: 600; color: var(--gray-900); }
+.hs__muted { margin: 0; font-size: 13px; color: var(--gray-500); }
+.hs__cal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hs__nav { display: flex; align-items: center; gap: 6px; }
+.hs__month { min-width: 130px; text-align: center; font-size: 15px; font-weight: 600; }
+.hs__month::first-letter { text-transform: uppercase; }
+.hs__icon, .hs__today { height: 36px; min-width: 36px; padding: 0 10px; border: 1px solid var(--gray-200); background: #fff; border-radius: var(--radius-sm); color: var(--gray-700); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 13px; }
+.hs__icon:hover, .hs__today:hover { background: var(--gray-100); }
+.hs__week, .hs__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.hs__week span { text-align: center; font-size: 12px; color: var(--gray-500); }
+.hs__cell { min-height: 52px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: #fff; padding: 4px 6px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; cursor: pointer; font: inherit; color: var(--gray-800); }
+.hs__cell--blank { border: none; background: transparent; cursor: default; }
+.hs__cell--prog { background: #EEF2FF; }
+.hs__cell--today .hs__num { color: var(--accent-text); font-weight: 600; }
+.hs__cell--sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+.hs__cell:hover:not(.hs__cell--blank) { border-color: var(--gray-400); }
+.hs__num { font-size: 13px; }
+.hs__dots { display: flex; gap: 3px; }
+.hs__dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.hs__legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--gray-500); }
+.hs__legend span { display: inline-flex; align-items: center; gap: 5px; }
+.hs__day { border-top: 1px solid var(--gray-200); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.hs__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hs__row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 4px; background: none; border: none; border-bottom: 1px solid var(--gray-100); font: inherit; font-size: 14px; color: var(--gray-800); text-align: left; cursor: pointer; }
+.hs__row:hover { background: var(--gray-50); }
+.hs__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs__date { font-size: 13px; color: var(--gray-500); flex: none; }
+.hs__info { font-size: 13px; color: var(--gray-500); }
+.hs__state { font-size: 13px; flex: none; }
+.hs__row--prog { flex-wrap: wrap; }
+.hs__link { align-self: flex-start; background: none; border: none; padding: 4px 0; color: var(--accent-text); font: inherit; font-size: 13px; cursor: pointer; }
+.hs__link:hover { text-decoration: underline; }
+.hs__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.hs__modal { width: min(560px, 94vw); }
+.hs__modal-body { padding: 8px 20px 20px; max-height: 60vh; overflow-y: auto; }
+@media (max-width: 900px) {
+  .hs__grid { grid-template-columns: 1fr; }
+  .hs__cell { min-height: 44px; padding: 3px 4px; }
+}
+@media (max-width: 600px) {
+  .hs__month { min-width: 0; font-size: 14px; white-space: nowrap; }
+  .hs__row--prog .hs__name { white-space: normal; flex-basis: 100%; }
+}

@@ -10,7 +10,7 @@ import './WorkoutList.css';
    su progreso, y el botón para cancelar los que siguen activos. */
 const STATUS = { active: 'Activo', completed: 'Completado', cancelled: 'Cancelado' };
 
-function endKey(startDate, weeks) {
+export function endKey(startDate, weeks) {
   const monday = mondayOf(startDate);
   if (!monday) return null;
   const [y, m, d] = monday.split('-').map(Number);

@@ -6,7 +6,7 @@ import { formatDate } from '../utils/dateUtils';
 import { useSearchParams } from 'react-router-dom';
 import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
-import ClientPrograms from './ClientPrograms';
+import ClientHistory from './history/ClientHistory';
 import ClientSeguimiento from './tracking/ClientSeguimiento';
 import { latestAssessment } from '../utils/assessments';
 import AssessmentForm from './assessment/AssessmentForm';
@@ -21,7 +21,6 @@ import { ClientCards, ClientTable, fullName } from './ClientListViews';
 import { buildClientsOverview } from '../utils/clientsOverview';
 import { useStoredState } from '../hooks/useStoredState';
 import { toDateKey } from '../utils/dateUtils';
-import { ClientCalendarTab } from './ClientCalendarTab';
 import { useAuth } from '../contexts/AuthProvider';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, groupDisplayName } from '../utils/clientGroups';
 import './ClientManager.css';
@@ -107,7 +106,6 @@ function ClientDetail({
   }, { replace: true });
   // Deporte y posición de la última valoración (para la línea de la cabecera)
   const [headAssessment, setHeadAssessment] = useState(null);
-  const [historySub, setHistorySub] = useState('lista');
   // Formulario de valoración abierto ({ section }) y recarga de la pestaña al cerrarlo
   const [assessmentForm, setAssessmentForm] = useState(null);
   const [assessmentReload, setAssessmentReload] = useState(0);
@@ -416,19 +414,7 @@ function ClientDetail({
         {activeTab === 'seguimiento' && <ClientSeguimiento client={client} />}
 
         {activeTab === 'historial' && (
-          <div className="cm__stack">
-            <div className="cm__detail-section"><ClientPrograms client={client} /></div>
-            <SegmentedControl
-              ariaLabel="Vista del historial"
-              options={[{ value: 'lista', label: 'Lista' }, { value: 'calendario', label: 'Calendario' }]}
-              value={historySub}
-              onChange={setHistorySub}
-            />
-            {historySub === 'calendario' ? (
-              <div className="cm__detail-section">
-                <ClientCalendarTab clientId={client.id} />
-              </div>
-            ) : (
+          <ClientHistory client={client} listView={(
           <div className="cm__workouts-list" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {results.filter(r => r.status === 'completed' || r.status === 'submitted').sort((a, b) => new Date(b.performedAt || b.createdAt) - new Date(a.performedAt || a.createdAt)).map(res => {
               const assign = workouts.find(w => w.id === res.workoutAssignmentId);
@@ -502,8 +488,7 @@ function ClientDetail({
               </div>
             )}
           </div>
-            )}
-          </div>
+          )} />
         )}
 
         {activeTab === 'chat' && (

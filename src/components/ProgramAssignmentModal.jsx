@@ -25,7 +25,7 @@ const initials = (c) => `${(c.firstName || '').charAt(0)}${(c.lastName || '').ch
    mini calendario con festivos. Al asignar se crean las sesiones del programa
    día a día; cada repetición de una sesión con ciclo usa la siguiente
    aparición del cliente. */
-export default function ProgramAssignmentModal({ programId, programIds, onClose, onSave }) {
+export default function ProgramAssignmentModal({ programId, programIds, initialClientId = null, onClose, onSave }) {
   const fixedProgramIds = useMemo(() => (
     programIds && programIds.length > 0 ? programIds.map(String) : (programId ? [String(programId)] : [])
   ), [programId, programIds]);
@@ -38,7 +38,7 @@ export default function ProgramAssignmentModal({ programId, programIds, onClose,
   const [workoutList, setWorkoutList] = useState([]);
   const [loaded, setLoaded] = useState(false);
 
-  const [clientIds, setClientIds] = useState([]); // chips
+  const [clientIds, setClientIds] = useState(initialClientId ? [String(initialClientId)] : []); // chips
   const [startDate, setStartDate] = useState(todayKey);
   const [conflicts, setConflicts] = useState([]);
   const [overlapResolution, setOverlapResolution] = useState('pause'); // 'pause' | 'overlap'

@@ -85,15 +85,24 @@ export default function ProgramPreviewModal({ program, activeAssignments = 0, on
               <Ban size={15} strokeWidth={2} aria-hidden="true" /> Cancelar programa
             </button>
           )}
-          <button type="button" className="el__btn el__btn--ghost" onClick={onDuplicate}>
-            <Copy size={15} strokeWidth={2} aria-hidden="true" /> Duplicar
-          </button>
-          <button type="button" className="el__btn el__btn--ghost" onClick={onEdit}>
-            <Pencil size={15} strokeWidth={2} aria-hidden="true" /> Editar
-          </button>
-          <button type="button" className="el__btn el__btn--primary" onClick={onAssign}>
-            <Send size={15} strokeWidth={2} aria-hidden="true" /> Asignar
-          </button>
+          {onDuplicate && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={onDuplicate}>
+              <Copy size={15} strokeWidth={2} aria-hidden="true" /> Duplicar
+            </button>
+          )}
+          {onEdit && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={onEdit}>
+              <Pencil size={15} strokeWidth={2} aria-hidden="true" /> Editar
+            </button>
+          )}
+          {onAssign && (
+            <button type="button" className="el__btn el__btn--primary" onClick={onAssign}>
+              <Send size={15} strokeWidth={2} aria-hidden="true" /> Asignar
+            </button>
+          )}
+          {!onAssign && !onEdit && !onDuplicate && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={onClose}>Cerrar</button>
+          )}
         </div>
       </div>
     </div>
