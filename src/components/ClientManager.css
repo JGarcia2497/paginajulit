@@ -938,3 +938,6 @@
 .cm__state-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .cm__msg { margin-right: 4px; }
+
+/* Deporte · posición · edad, a la derecha del nombre */
+.cm__ficha-data { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--gray-600); }

@@ -239,6 +239,7 @@ function ClientDetail({
   const age = calculateAge(client.birthDate);
   const hs = headAssessment?.sections?.sport || {};
   const sportLine = [hs.sport || client.sport, hs.position || client.position].filter(v => typeof v === 'string' && v.trim()).map(v => v.trim());
+  const dataLine = [...sportLine, ...(age !== '' && age > 0 ? [`${age} años`] : [])].join(' · ');
   // El entrenador que no es owner solo ve sus propias fichas: el nombre es el suyo.
   const coachLabel = client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId)
     ? (userProfile?.fullName || userProfile?.email || 'Tú')
@@ -274,6 +275,7 @@ function ClientDetail({
             )}
             <span>{client.firstName} {client.lastName}</span>
             <ClientStateChip client={client} className="cm__ficha-state" />
+            {dataLine && <span className="cm__ficha-data">{dataLine}</span>}
             {neighbors && (
               <button type="button" className="cm__ficha-arrow" onClick={() => neighbors.next && onNavigate(neighbors.next)} disabled={!neighbors.next} aria-label="Cliente siguiente" title="Cliente siguiente">
                 <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
@@ -283,11 +285,6 @@ function ClientDetail({
         }
         subtitle={
           <>
-            {(sportLine.length > 0 || (age !== '' && age > 0)) && (
-              <span className="cm__idline">
-                {[...sportLine, ...(age !== '' && age > 0 ? [`${age} años`] : [])].join(' · ')}
-              </span>
-            )}
             {groupPath && <span className="cm__idline">{groupPath}</span>}
           </>
         }
