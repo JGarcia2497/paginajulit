@@ -7,13 +7,11 @@ import { useSearchParams } from 'react-router-dom';
 import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import ClientPrograms from './ClientPrograms';
-import ClientSummary from './ClientSummary';
+import ClientSeguimiento from './tracking/ClientSeguimiento';
 import { latestAssessment } from '../utils/assessments';
 import AssessmentForm from './assessment/AssessmentForm';
 import AssessmentPdfViewer from './assessment/AssessmentPdfViewer';
 import ValoracionTab from './assessment/ValoracionTab';
-import ClientTracking from './ClientTracking';
-import ClientLoads from './ClientLoads';
 import GroupTreeSelect from './ui/GroupTreeSelect';
 import ClientGroupManager from './ClientGroupManager';
 import ClientFormModal from './ClientFormModal';
@@ -107,7 +105,6 @@ function ClientDetail({
     if (id === 'seguimiento') next.delete('tab'); else next.set('tab', id);
     return next;
   }, { replace: true });
-  const [trackSub, setTrackSub] = useState(tabParams.get('pestana') === 'cargas' ? 'cargas' : 'resumen');
   // Deporte y posición de la última valoración (para la línea de la cabecera)
   const [headAssessment, setHeadAssessment] = useState(null);
   const [historySub, setHistorySub] = useState('lista');
@@ -416,17 +413,7 @@ function ClientDetail({
           <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} onPdf={openAssessmentPdf} reloadKey={assessmentReload} />
         )}
 
-        {activeTab === 'seguimiento' && (
-          <div className="cm__stack">
-            <SegmentedControl
-              ariaLabel="Sección de seguimiento"
-              options={[{ value: 'resumen', label: 'Resumen' }, { value: 'seguimiento', label: 'Bienestar y carga' }, { value: 'cargas', label: 'Cargas' }]}
-              value={trackSub}
-              onChange={setTrackSub}
-            />
-            {trackSub === 'cargas' ? <ClientLoads clientId={client.id} /> : trackSub === 'seguimiento' ? <ClientTracking clientId={client.id} /> : <ClientSummary client={client} onOpenTab={setActiveTab} />}
-          </div>
-        )}
+        {activeTab === 'seguimiento' && <ClientSeguimiento client={client} />}
 
         {activeTab === 'historial' && (
           <div className="cm__stack">

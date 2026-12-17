@@ -5,7 +5,6 @@ import { savedAssessments, latestAssessment, draftAssessment, assessmentDateLabe
 import { lastTests } from '../../utils/clientSummary';
 import { formatDayKey } from '../../utils/dateUtils';
 import AssessmentTab from '../AssessmentTab';
-import ClientMarks from '../ClientMarks';
 import './assessment.css';
 
 /* Pestaña Valoración: lo guardado en tarjetas compactas (texto tal cual, con
@@ -198,10 +197,8 @@ export default function ValoracionTab({ client, onOpenForm, onPdf, reloadKey }) 
         </>
       )}
 
-      <section className="vt__old" aria-label="Valoraciones anteriores y marcas">
+      <section className="vt__old" aria-label="Valoraciones anteriores">
         <AssessmentTab clientId={client.id} />
-        <h3 className="vt__old-title">Marcas (1RM)</h3>
-        <ClientMarks clientId={client.id} />
       </section>
     </div>
   );

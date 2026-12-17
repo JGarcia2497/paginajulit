@@ -116,7 +116,8 @@ seguridad va en `firestore.rules`:
   posición son campos de la ficha (`clients.sport`, `clients.position`). Los enlaces antiguos `?pestana=` aún
   se entienden. La pestaña "Notas Privadas" se quitó de la interfaz, pero la
   colección `private_notes` no se ha tocado ni se ha borrado ningún dato.
-- Resumen de la ficha (9c · parte 4): `ClientSummary` pide en paralelo eventos
+- Seguimiento de la ficha (9e · parte 4): `tracking/ClientSeguimiento.jsx` (+ `tracking.css`), la pestaña de entrada, en tarjetas bajas de dos columnas: Objetivos y Lesiones/molestias (valoración + molestias marcadas por el deportista), 4 cifras (adherencia 30 d, próxima sesión, racha ≥ 80 % `adherenceStreak`, RPE medio), Valoración cuantitativa (tabla + evolución), Marcas 1RM (`ClientMarks`, movida desde Valoración) y Records recientes, Bienestar y Carga (una línea gris si no hay datos), Progresión de cargas (hasta 4 ejercicios, 8/12/26 semanas, se recuerdan por cliente; "Ver analítica detallada" abre `ClientLoads`) y Peso corporal (valoraciones y check-in). `ClientSummary.jsx`, `ClientTracking.jsx` (solo `RatioMeter`) y las funciones nuevas de `utils/clientSummary.js` (con tests en `test/clientTracking.test.js`).
+- Resumen de la ficha (9c · parte 4, sustituido por el Seguimiento): `ClientSummary` pide en paralelo eventos
   del calendario, resultados, marcas, tests y programas; todas las cifras salen
   de `utils/clientSummary.js` (con tests). Cada bloque se oculta si no hay
   datos. Gráficas reutilizables, en SVG propio y sin librerías, en

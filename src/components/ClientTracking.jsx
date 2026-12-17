@@ -108,7 +108,7 @@ export default function ClientTracking({ clientId }) {
 
 /* Ratio de la última semana completa frente a la media de las 4 anteriores,
    con la banda 0,8–1,3 marcada. Escala de 0 a 2. */
-function RatioMeter({ ratio }) {
+export function RatioMeter({ ratio }) {
   if (!ratio) return <p className="trk__state">Aún no hay 2 semanas previas con carga para calcular el ratio.</p>;
   const zone = ratioZone(ratio.ratio);
   const pos = (v) => `${Math.min(100, Math.max(0, (v / 2) * 100))}%`;

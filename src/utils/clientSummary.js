@@ -124,3 +124,54 @@ export function lastTests(definitions, results, limit = 6) {
   });
   return rows.sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
 }
+
+/** Racha de semanas (lunes a domingo, completas) seguidas con adherencia del
+ *  80 % o más (hechas / (hechas + perdidas)). Una semana sin sesiones exigibles
+ *  ni suma ni corta; la racha termina en la primera semana por debajo. */
+export function adherenceStreak(events, todayKey, { weeks = 26, threshold = 0.8 } = {}) {
+  const thisWeek = weekStartKey(todayKey);
+  const slots = new Map();
+  for (let i = 1; i <= weeks; i++) slots.set(addDays(thisWeek, -7 * i), { done: 0, missed: 0 });
+  (events || []).filter(isWorkout).forEach(e => {
+    const slot = slots.get(weekStartKey(e.date));
+    if (!slot) return;
+    if (e.state === 'completed') slot.done++; else if (e.state === 'missed') slot.missed++;
+  });
+  let streak = 0;
+  for (const slot of slots.values()) {
+    const total = slot.done + slot.missed;
+    if (total === 0) continue;
+    if (slot.done / total >= threshold) streak++; else break;
+  }
+  return streak;
+}
+
+/** 1RM estimado por semana de un ejercicio (el mejor de la semana), para las
+ *  últimas `weeks` semanas: [{ weekKey, value | null }]. `sessions` sale de buildSessions. */
+export function weeklyE1rm(sessions, todayKey, weeks = 12) {
+  const thisWeek = weekStartKey(todayKey);
+  const map = new Map();
+  for (let i = weeks - 1; i >= 0; i--) map.set(addDays(thisWeek, -7 * i), null);
+  (sessions || []).forEach(s => {
+    if (s.e1rm === null || s.e1rm === undefined) return;
+    const key = weekStartKey(s.date);
+    if (!map.has(key)) return;
+    map.set(key, Math.max(map.get(key) ?? 0, s.e1rm));
+  });
+  return [...map.entries()].map(([weekKey, value]) => ({ weekKey, value }));
+}
+
+/** Marcas (1RM) con fecha dentro de las últimas `weeks` semanas, de la más
+ *  reciente a la más antigua: la mejor de cada ejercicio en ese periodo. */
+export function recentRecords(marks, todayKey, weeks = 8) {
+  const from = addDays(todayKey, -weeks * 7);
+  const best = new Map();
+  (marks || []).forEach(m => {
+    const date = String(m.date || '').slice(0, 10);
+    if (!date || date < from || date > todayKey || !(Number(m.value) > 0)) return;
+    const id = String(m.exerciseId);
+    const cur = best.get(id);
+    if (!cur || Number(m.value) > cur.value) best.set(id, { exerciseId: id, name: m.exerciseName || '', value: Number(m.value), date });
+  });
+  return [...best.values()].sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
+}
