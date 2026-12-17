@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
@@ -15,6 +16,20 @@ const dow = (key) => (parseKey(key).getDay() + 6) % 7; // 0 = lunes
 export default function PlannerView({
   days, rows, compact, todayKey, holidayOf, fill, draggable, drag, onOpen, onAssign, status, error, onRetry,
 }) {
+  const scrollRef = useRef(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 2);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => { el.removeEventListener('scroll', check); ro.disconnect(); };
+  }, [rows, days, status, compact]);
+
   if (status === 'error') {
     return (
       <div className="tm__state tm__state--error" role="alert">
@@ -39,7 +54,8 @@ export default function PlannerView({
   };
 
   return (
-    <div className={`tm__scroll ${fill ? 'tm__scroll--fill' : ''}`}>
+    <div className={`tm__scrollwrap ${more ? 'tm__scrollwrap--more' : ''}`}>
+    <div ref={scrollRef} className="tm__scroll">
       <table className={`pv ${compact ? 'pv--compact' : ''} ${fill ? 'pv--fill' : ''}`}>
         <thead>
           <tr>
@@ -122,6 +138,7 @@ export default function PlannerView({
           })}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }
