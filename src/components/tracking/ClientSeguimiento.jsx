@@ -24,6 +24,12 @@ import GoalFormModal from '../goals/GoalFormModal';
 import GoalsListModal from '../goals/GoalsListModal';
 import { activeGoalsSorted } from '../../utils/goals';
 import { toast } from '../../utils/toast';
+import { buildTimeline, latestPerType } from '../../utils/timeline';
+import { TimelineList, TimelineModal } from './Timeline';
+import { useAuth } from '../../contexts/AuthProvider';
+import ProgramPreviewModal from '../ProgramPreviewModal';
+import AssessmentPdfViewer from '../assessment/AssessmentPdfViewer';
+import AssignmentDetailModal from '../AssignmentDetailModal';
 import { RatioMeter } from '../ClientTracking';
 import '../ClientTracking.css';
 import './tracking.css';
@@ -42,9 +48,9 @@ const ok = (p) => p.catch(err => { console.error(err); return null; });
 const PALETTE = ['var(--accent)', 'var(--green)', 'var(--orange)', 'var(--red)', 'var(--gray-500)'];
 const dayOf = (iso) => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? toDateKey(d) : ''; };
 
-function Card({ title, color = 'var(--accent)', aside, wide = false, children }) {
+function Card({ title, color = 'var(--accent)', aside, wide = false, id, children }) {
   return (
-    <section className={`sg__card ${wide ? 'sg__card--wide' : ''}`} aria-label={title}>
+    <section id={id} className={`sg__card ${wide ? 'sg__card--wide' : ''}`} aria-label={title}>
       <header className="sg__head">
         <span className="sg__bar" style={{ background: color }} aria-hidden="true" />
         <h3 className="sg__title">{title}</h3>
@@ -65,6 +71,9 @@ export default function ClientSeguimiento({ client }) {
   const [showLoads, setShowLoads] = useState(false);
   const [goalForm, setGoalForm] = useState(null); // null | { goal? }
   const [goalsList, setGoalsList] = useState(false);
+  const [tlAll, setTlAll] = useState(false);
+  const [tlOpen, setTlOpen] = useState(null); // { kind: 'program' | 'pdf' | 'session', ... }
+  const { userProfile } = useAuth();
   const today = toDateKey(new Date());
 
   const load = useCallback(async () => {
@@ -77,14 +86,17 @@ export default function ClientSeguimiento({ client }) {
       ok(storage.getAssessments(client.id)),
       ok(storage.getClientCheckins(client.id)),
       ok(storage.getClientGoals(client.id)),
+      ok(storage.getProgramAssignments(client.id)),
+      ok(storage.getPrograms()),
     ]);
     if (res.every(r => r === null)) { setError(true); return; }
-    const [events, results, markData, testResults, definitions, assessments, checkins, goals] = res;
+    const [events, results, markData, testResults, definitions, assessments, checkins, goals, programAssignments, programs] = res;
     setData({
       events: (events || []).filter(e => e.type === 'workout' || e.type === 'free_session')
         .map(e => ({ ...e, state: sessionState({ status: e.status, date: e.date, type: e.type }, today) })).filter(e => e.state),
       results: results || [], markData, testResults: testResults || [], definitions: definitions || [],
       assessments: assessments || [], checkins: checkins || [], goals: goals || [],
+      programAssignments: programAssignments || [], programs: programs || [],
     });
   }, [client.id, today]);
   useEffect(() => { load(); }, [load]);
@@ -111,9 +123,10 @@ export default function ClientSeguimiento({ client }) {
       tests: lastTests(data.definitions, data.testResults, 12),
       exercises, wellness, load12, anyLoad: load12.some(w => w.load > 0), ratio: loadRatio(results, today),
       markMap: markData?.map || new Map(), weight,
+      timeline: buildTimeline({ client, programAssignments: data.programAssignments, programs: data.programs, assessments: data.assessments, testResults: data.testResults, definitions: data.definitions, marks: markData?.marks || [], results, goals: data.goals, todayKey: today }),
       goalCtx: { testResults: data.testResults, definitions: data.definitions, markMap: markData?.map || new Map(), weightPoints: weight },
     };
-  }, [data, today]);
+  }, [data, today, client]);
 
 
   // Prog. de cargas: los elegidos (o los 4 con más sesiones) y sus series semanales
@@ -136,6 +149,24 @@ export default function ClientSeguimiento({ client }) {
     } catch (err) {
       console.error(err);
       toast.error('No se pudo guardar: ' + (err.message || 'error'));
+    }
+  };
+
+  const scrollTo = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  // Al pulsar un hito se abre lo que corresponde.
+  const openMilestone = (it) => {
+    setTlAll(false);
+    if (it.type === 'programa') { if (it.ref.program) setTlOpen({ kind: 'program', program: it.ref.program, assignment: it.ref.assignment }); else toast.info('Este programa ya no existe.'); }
+    else if (it.type === 'valoracion') setTlOpen({ kind: 'pdf', assessment: it.ref.assessment });
+    else if (it.type === 'test') { setTestId(it.ref.definitionId); scrollTo('sg-tests'); }
+    else if (it.type === 'marca') scrollTo('sg-marks');
+    else if (it.type === 'objetivo') setGoalForm({ goal: it.ref.goal });
+    else if (it.type === 'molestia') {
+      const r = it.ref.result;
+      const aid = String(r.assignmentId || r.workoutAssignmentId || '');
+      const ev = aid && data.events.find(e => String(e.assignmentId) === aid);
+      if (ev) setTlOpen({ kind: 'session', event: ev });
+      else toast.info('Esta molestia es de una sesión libre: no hay sesión que abrir.');
     }
   };
 
@@ -227,7 +258,7 @@ export default function ClientSeguimiento({ client }) {
       </div>
 
       {view.tests.length > 0 && (
-        <Card title="Valoración cuantitativa" wide>
+        <Card title="Valoración cuantitativa" wide id="sg-tests">
           <div className="sg__two">
             <table className="sg__table">
               <thead><tr><th scope="col">Test</th><th scope="col">Actual</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
@@ -250,7 +281,7 @@ export default function ClientSeguimiento({ client }) {
         </Card>
       )}
 
-      <Card title="Marcas (1RM)" wide><ClientMarks clientId={client.id} /></Card>
+      <Card title="Marcas (1RM)" wide id="sg-marks"><ClientMarks clientId={client.id} /></Card>
 
       {view.exercises.length > 0 && (
         <Card title="Progresión de cargas" wide aside={
@@ -280,6 +311,12 @@ export default function ClientSeguimiento({ client }) {
 
       {showLoads && <div className="sg__loads"><ClientLoads clientId={client.id} /></div>}
 
+      {view.timeline.length > 0 && (
+        <Card title="Línea de tiempo" wide color="var(--gray-400)" aside={view.timeline.length > 8 ? <button type="button" className="gl__link" onClick={() => setTlAll(true)}>Ver todo</button> : null}>
+          <TimelineList items={latestPerType(view.timeline, 8).slice(0, 8)} onOpen={openMilestone} />
+        </Card>
+      )}
+
       {(w.length >= 1 || client.weight) && (
         <Card title="Peso corporal" wide color="var(--gray-400)">
           {w.length >= 2 ? (
@@ -289,6 +326,16 @@ export default function ClientSeguimiento({ client }) {
           )}
         </Card>
       )}
+      {tlAll && <TimelineModal items={view.timeline} onClose={() => setTlAll(false)} onOpen={openMilestone} />}
+      {tlOpen?.kind === 'program' && (
+        <ProgramPreviewModal program={tlOpen.program} activeAssignments={tlOpen.assignment?.status === 'active' ? 1 : 0} onClose={() => setTlOpen(null)} />
+      )}
+      {tlOpen?.kind === 'pdf' && (
+        <AssessmentPdfViewer assessment={tlOpen.assessment} client={client}
+          coachName={client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId) ? (userProfile?.fullName || userProfile?.email || '') : ''}
+          onClose={() => setTlOpen(null)} />
+      )}
+      {tlOpen?.kind === 'session' && <AssignmentDetailModal event={tlOpen.event} readOnly onClose={() => setTlOpen(null)} />}
       {goalForm && (
         <GoalFormModal client={client} goal={goalForm.goal} ctx={view.goalCtx} onClose={() => setGoalForm(null)}
           onSaved={(saved) => { upsertGoal(saved); setGoalForm(null); }} />

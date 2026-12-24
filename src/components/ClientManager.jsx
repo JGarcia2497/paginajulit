@@ -20,6 +20,7 @@ import FilterSelect from './ui/FilterSelect';
 import { ClientCards, ClientTable, fullName } from './ClientListViews';
 import { buildClientsOverview } from '../utils/clientsOverview';
 import { CLIENT_STATES, clientStateOf } from '../utils/clientState';
+import { appendStateLog } from '../utils/timeline';
 import ClientStateChip from './ui/ClientStateChip';
 import ClientStateDialog from './ClientStateDialog';
 import MessageButtons from './ui/MessageButtons';
@@ -764,6 +765,8 @@ export default function ClientManager() {
     if (editingClient && !stateChanged && editingClient.clientState) clientData.clientState = editingClient.clientState;
     if (!editingClient && stateChanged) clientData.clientState = wantState;
     if (editingClient && stateChanged && wantState === 'active') clientData.clientState = 'active';
+    // Historial de estados (fase 12): se apunta aquí lo que se guarda ahora; pasar a En pausa o Baja se apunta al confirmar.
+    if (stateChanged && (!editingClient || wantState === 'active')) clientData.clientStateLog = appendStateLog(editingClient?.clientStateLog, wantState, toDateKey(new Date()));
 
     try {
       const saved = await storage.saveClient(clientData);
@@ -839,7 +842,7 @@ export default function ClientManager() {
 
   // Guardar el nuevo estado (y, si se pidió, cancelar sus sesiones por delante).
   const applyClientState = async ({ client, state, cancelIds, reason }) => {
-    const saved = await storage.saveClient({ ...client, clientState: state });
+    const saved = await storage.saveClient({ ...client, clientState: state, clientStateLog: appendStateLog(client.clientStateLog, state, toDateKey(new Date())) });
     setClients(prev => prev.map(c => (c.id === saved.id ? { ...c, ...saved } : c)));
     let failed = 0;
     for (const id of cancelIds) {
