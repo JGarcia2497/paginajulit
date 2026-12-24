@@ -19,6 +19,11 @@ import Chart from '../ui/Chart';
 import LineChart from '../charts/LineChart';
 import ClientMarks from '../ClientMarks';
 import ClientLoads from '../ClientLoads';
+import GoalRow from '../goals/GoalRow';
+import GoalFormModal from '../goals/GoalFormModal';
+import GoalsListModal from '../goals/GoalsListModal';
+import { activeGoalsSorted } from '../../utils/goals';
+import { toast } from '../../utils/toast';
 import { RatioMeter } from '../ClientTracking';
 import '../ClientTracking.css';
 import './tracking.css';
@@ -58,6 +63,8 @@ export default function ClientSeguimiento({ client }) {
   const [picked, setPicked] = useStoredState(`julit.progresion.${client.id}`, null);
   const [weeks, setWeeks] = useStoredState('julit.progresion.semanas', 12);
   const [showLoads, setShowLoads] = useState(false);
+  const [goalForm, setGoalForm] = useState(null); // null | { goal? }
+  const [goalsList, setGoalsList] = useState(false);
   const today = toDateKey(new Date());
 
   const load = useCallback(async () => {
@@ -69,14 +76,15 @@ export default function ClientSeguimiento({ client }) {
       ok(storage.getTestDefinitions()),
       ok(storage.getAssessments(client.id)),
       ok(storage.getClientCheckins(client.id)),
+      ok(storage.getClientGoals(client.id)),
     ]);
     if (res.every(r => r === null)) { setError(true); return; }
-    const [events, results, markData, testResults, definitions, assessments, checkins] = res;
+    const [events, results, markData, testResults, definitions, assessments, checkins, goals] = res;
     setData({
       events: (events || []).filter(e => e.type === 'workout' || e.type === 'free_session')
         .map(e => ({ ...e, state: sessionState({ status: e.status, date: e.date, type: e.type }, today) })).filter(e => e.state),
       results: results || [], markData, testResults: testResults || [], definitions: definitions || [],
-      assessments: assessments || [], checkins: checkins || [],
+      assessments: assessments || [], checkins: checkins || [], goals: goals || [],
     });
   }, [client.id, today]);
   useEffect(() => { load(); }, [load]);
@@ -103,6 +111,7 @@ export default function ClientSeguimiento({ client }) {
       tests: lastTests(data.definitions, data.testResults, 12),
       exercises, wellness, load12, anyLoad: load12.some(w => w.load > 0), ratio: loadRatio(results, today),
       markMap: markData?.map || new Map(), weight,
+      goalCtx: { testResults: data.testResults, definitions: data.definitions, markMap: markData?.map || new Map(), weightPoints: weight },
     };
   }, [data, today]);
 
@@ -117,6 +126,18 @@ export default function ClientSeguimiento({ client }) {
       return { id, name: ex.name || 'Ejercicio', color: PALETTE[i], series: weeklyE1rm(sessions, today, weeks) };
     });
   }, [view, data, picked, weeks, today]);
+
+  const upsertGoal = (saved) => setData(d => ({ ...d, goals: d.goals.some(g => g.id === saved.id) ? d.goals.map(g => (g.id === saved.id ? saved : g)) : [...d.goals, saved] }));
+  const achieveGoal = async (goal) => {
+    try {
+      const saved = await storage.saveClientGoal({ ...goal, status: 'achieved', achievedAt: today });
+      upsertGoal(saved);
+      toast.success('Objetivo conseguido');
+    } catch (err) {
+      console.error(err);
+      toast.error('No se pudo guardar: ' + (err.message || 'error'));
+    }
+  };
 
   if (error) return <p className="sg__empty" role="alert">No se pudo cargar el seguimiento.</p>;
   if (!data || !view) return <div className="sg__skeleton" role="status" aria-label="Cargando el seguimiento"><span /><span /><span /><span /></div>;
@@ -134,13 +155,28 @@ export default function ClientSeguimiento({ client }) {
   const setChosen = (ids) => setPicked(ids);
   const hasInjuryData = view.injuries.length > 0 || view.discomforts.length > 0;
   const w = view.weight;
+  const shownGoals = activeGoalsSorted(data.goals).slice(0, 3);
 
   return (
     <div className="sg">
       <div className="sg__grid">
-        {view.goals && (
-          <Card title="Objetivos" color="var(--green)"><ClampText text={view.goals} lines={3} /></Card>
-        )}
+        <Card title="Objetivos" color="var(--green)" aside={
+          <button type="button" className="gl__add" onClick={() => setGoalForm({})}>Añadir objetivo</button>
+        }>
+          {view.goals && <ClampText text={view.goals} lines={3} />}
+          {data.goals.length > 0 && (
+            <>
+              {shownGoals.length > 0 && (
+                <ul className="gl__list">
+                  {shownGoals.map(g => <GoalRow key={g.id} goal={g} ctx={view.goalCtx} onEdit={(x) => setGoalForm({ goal: x })} onAchieve={achieveGoal} />)}
+                </ul>
+              )}
+              {(data.goals.length > shownGoals.length) && (
+                <button type="button" className="gl__link" onClick={() => setGoalsList(true)}>Ver todos</button>
+              )}
+            </>
+          )}
+        </Card>
         {hasInjuryData && (
           <Card title="Lesiones y molestias" color="var(--orange)">
             {view.injuries.map(([l, t]) => (
@@ -252,6 +288,15 @@ export default function ClientSeguimiento({ client }) {
             <p className="sg__big">{fmt(w.length ? w[0].value : Number(client.weight))} kg{w.length ? <span className="sg__muted"> · {formatDayKey(w[0].date)}</span> : null}</p>
           )}
         </Card>
+      )}
+      {goalForm && (
+        <GoalFormModal client={client} goal={goalForm.goal} ctx={view.goalCtx} onClose={() => setGoalForm(null)}
+          onSaved={(saved) => { upsertGoal(saved); setGoalForm(null); }} />
+      )}
+      {goalsList && (
+        <GoalsListModal goals={data.goals} ctx={view.goalCtx} onClose={() => setGoalsList(false)}
+          onEdit={(g) => { setGoalsList(false); setGoalForm({ goal: g, back: true }); }} onAchieve={achieveGoal}
+          onAdd={() => { setGoalsList(false); setGoalForm({}); }} />
       )}
     </div>
   );

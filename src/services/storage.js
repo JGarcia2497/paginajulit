@@ -557,6 +557,7 @@ export const storage = {
       targetText: nul(goal.targetText),
       deadline: nul(goal.deadline),
       status: goal.status || 'active',
+      achievedAt: nul(goal.achievedAt),
       createdBy: goal.createdBy || sessionService.getUserId() || '',
       createdAt: goal.createdAt || now,
       updatedAt: now

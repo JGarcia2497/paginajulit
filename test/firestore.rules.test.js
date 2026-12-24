@@ -123,6 +123,13 @@ describe('Firestore Security Rules', () => {
       await assertSucceeds(getDb('ownerA').collection('clients').doc('clientDocA').update({ clientState: 'left' }));
       await assertSucceeds(getDb('ownerA').collection('clients').doc('clientDocA').update({ clientState: 'active' }));
     });
+    it('El historial de estados es una lista y no puede crecer sin límite (fase 12)', async () => {
+      const ref = getDb('coachA').collection('clients').doc('clientDocA');
+      await assertSucceeds(ref.update({ clientState: 'paused', clientStateLog: [{ date: '2026-12-24', state: 'paused' }] }));
+      await assertFails(ref.update({ clientStateLog: 'pausa' }));
+      await assertFails(ref.update({ clientStateLog: Array.from({ length: 201 }, () => ({ date: '2026-12-24', state: 'paused' })) }));
+      await assertFails(getDb('clientA').collection('clients').doc('clientDocA').update({ clientStateLog: [] }));
+    });
     it('Un estado que no existe se rechaza', async () => {
       await assertFails(getDb('coachA').collection('clients').doc('clientDocA').update({ clientState: 'vip' }));
     });
@@ -592,6 +599,13 @@ describe('Firestore Security Rules', () => {
       await assertFails(db.collection('client_limitations').doc('lim_A').update({ status: 'resolved' }));
       await assertFails(db.collection('client_goals').doc('goal_A').delete());
       await assertFails(db.collection('client_limitations').doc('lim_A').delete());
+    });
+
+    it('Un objetivo conseguido guarda su fecha; una fecha mal escrita se rechaza (fase 12)', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(db.collection('client_goals').doc('goal_A').update({ status: 'achieved', achievedAt: '2026-12-24' }));
+      await assertFails(db.collection('client_goals').doc('goal_A').update({ achievedAt: 'ayer' }));
+      await assertFails(db.collection('client_goals').doc('goal_A').update({ achievedAt: 20261224 }));
     });
 
     it('Un objetivo y una limitante tienen que ser válidos', async () => {

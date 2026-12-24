@@ -14,6 +14,7 @@ import { useAuth } from '../contexts/AuthProvider';
 import { assignmentState, sessionStateColor } from '../utils/sessionStatus';
 import { ClientCalendarTab } from './ClientCalendarTab';
 import ClientMarks from './ClientMarks';
+import PortalGoals from './goals/PortalGoals';
 import CheckinModal from './CheckinModal';
 import { addDaysKey } from './today/todayUtils';
 import { checkinWeekKey, normalizeTemplate } from '../utils/checkins';
@@ -1818,7 +1819,10 @@ export default function ClientPortal() {
       )}
 
       {activeTab === 'marks' && userProfile?.clientId && (
-        <ClientMarks clientId={userProfile.clientId} readOnly />
+        <>
+          <PortalGoals clientId={userProfile.clientId} />
+          <ClientMarks clientId={userProfile.clientId} readOnly />
+        </>
       )}
 
       {/* PESTAÑA NUEVA: MIS RÉCORDS */}
