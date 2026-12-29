@@ -261,7 +261,7 @@ export default function ClientSeguimiento({ client }) {
 
       {tlAll && <TimelineModal items={view.timeline} onClose={() => setTlAll(false)} onOpen={openMilestone} />}
       {tlOpen?.kind === 'program' && (
-        <ProgramPreviewModal program={tlOpen.program} activeAssignments={tlOpen.assignment?.status === 'active' ? 1 : 0} onClose={() => setTlOpen(null)} />
+        <ProgramPreviewModal program={tlOpen.program} assignment={tlOpen.assignment} client={client} onClose={() => setTlOpen(null)} />
       )}
       {tlOpen?.kind === 'pdf' && (
         <AssessmentPdfViewer assessment={tlOpen.assessment} client={client}

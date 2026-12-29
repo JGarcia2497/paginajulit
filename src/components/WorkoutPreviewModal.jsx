@@ -101,6 +101,7 @@ function CardioStructure({ block }) {
   );
 }
 
+/* Solo salen los botones cuyo manejador se pasa. */
 export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplicate, onAssign }) {
   const [exercisesById, setExercisesById] = useState(new Map());
   const [loading, setLoading] = useState(true);
@@ -122,6 +123,12 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
     loadExercises();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const toggleExercise = (exId) => {
     setExpanded(prev => ({ ...prev, [exId]: !prev[exId] }));
@@ -194,12 +201,19 @@ export default function WorkoutPreviewModal({ workout, onClose, onEdit, onDuplic
         </div>
 
         <div className="el__modal-actions">
-          <button type="button" className="el__btn el__btn--ghost" onClick={onDuplicate}>
-            <Copy size={15} strokeWidth={2} aria-hidden="true" /> Duplicar
-          </button>
-          <button type="button" className="el__btn el__btn--ghost" onClick={onEdit}>
-            <Pencil size={15} strokeWidth={2} aria-hidden="true" /> Editar
-          </button>
+          {onDuplicate && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={onDuplicate}>
+              <Copy size={15} strokeWidth={2} aria-hidden="true" /> Duplicar
+            </button>
+          )}
+          {onEdit && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={onEdit}>
+              <Pencil size={15} strokeWidth={2} aria-hidden="true" /> Editar
+            </button>
+          )}
+          {!onDuplicate && !onEdit && !onAssign && (
+            <button type="button" className="el__btn el__btn--ghost" onClick={onClose}>Cerrar</button>
+          )}
           {onAssign && (
             <button type="button" className="el__btn el__btn--primary" onClick={onAssign}>
               <Send size={15} strokeWidth={2} aria-hidden="true" /> Asignar

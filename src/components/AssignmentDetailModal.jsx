@@ -10,6 +10,7 @@ import { overlayCloseProps } from '../utils/overlayClose';
 import { toast } from '../utils/toast';
 import { useAuth } from '../contexts/AuthProvider';
 import { FileDown } from 'lucide-react';
+import SessionBlocks from './ui/SessionBlocks';
 
 export default function AssignmentDetailModal({
   event,
@@ -57,6 +58,17 @@ export default function AssignmentDetailModal({
     return () => { cancelled = true; };
   }, [event]);
 
+  // Los ejercicios de la copia asignada, para verlos sin abrir nada más.
+  const [planned, setPlanned] = useState(null);
+  useEffect(() => {
+    if (event?.type !== 'workout' || !event.assignmentId) return undefined;
+    let off = false;
+    firestoreService.getDocument('workout_assignments', String(event.assignmentId))
+      .then(a => { if (!off) setPlanned(a?.plannedSnapshot?.blocks || null); })
+      .catch(err => console.error(err));
+    return () => { off = true; };
+  }, [event]);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -82,20 +94,11 @@ export default function AssignmentDetailModal({
     <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ad-modal-title" {...overlayCloseProps(() => onClose())}>
       <div className="el__modal" style={{ maxWidth: '540px' }} onClick={e => e.stopPropagation()} ref={modalRef}>
         <div className="el__modal-header">
-          <h2 id="ad-modal-title" className="el__modal-title">Detalles del Evento</h2>
+          <h2 id="ad-modal-title" className="el__modal-title">{event.title}</h2>
           <button className="el__modal-close" onClick={onClose} aria-label="Cerrar modal">✕</button>
         </div>
 
         <div className="el__modal-body" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 'bold' }}>
-              Título
-            </span>
-            <div style={{ fontSize: '1.1rem', fontWeight: '600', marginTop: '4px' }}>
-              {event.title}
-            </div>
-          </div>
-
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div>
               <span style={{ fontSize: '0.75rem', color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 'bold' }}>
@@ -161,6 +164,8 @@ export default function AssignmentDetailModal({
               )}
             </div>
           )}
+
+          {planned?.length > 0 && <div><SessionBlocks blocks={planned} /></div>}
 
           {event.type === 'free_session' && (
             <div style={{ background: 'var(--gray-50)', padding: '12px', borderRadius: '8px', fontSize: '0.85rem', color: 'var(--gray-600)' }}>
