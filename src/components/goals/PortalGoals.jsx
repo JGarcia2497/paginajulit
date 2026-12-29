@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { storage } from '../../services/storage';
 import { activeGoalsSorted } from '../../utils/goals';
+import { weightPointsOf } from '../../utils/tracking';
 import GoalRow from './GoalRow';
 import './goals.css';
 
 /* Objetivos del deportista en su portal: solo lectura. Si no tiene ninguno,
-   no se pinta nada. El peso sale de sus check-in (las valoraciones no las ve). */
+   no se pinta nada. El peso sale de sus check-in y del que añade el entrenador (las
+   valoraciones no las ve). */
 const ok = (p) => p.catch(() => null);
 
 export default function PortalGoals({ clientId }) {
@@ -16,9 +18,10 @@ export default function PortalGoals({ clientId }) {
     Promise.all([
       ok(storage.getClientGoals(clientId)), ok(storage.getClientMarkData(clientId)),
       ok(storage.getTestResults(clientId)), ok(storage.getTestDefinitions()), ok(storage.getClientCheckins(clientId)),
-    ]).then(([goals, markData, testResults, definitions, checkins]) => {
+      ok(storage.getBodyWeights(clientId)),
+    ]).then(([goals, markData, testResults, definitions, checkins, bodyWeights]) => {
       if (!alive) return;
-      const weightPoints = (checkins || []).map(c => ({ date: String(c.weekKey || '').slice(0, 10), value: Number(c.weight) > 0 ? Number(c.weight) : null })).filter(p => p.date && p.value);
+      const weightPoints = weightPointsOf({ checkins: checkins || [], bodyWeights: bodyWeights || [] });
       setData({ goals: goals || [], ctx: { testResults: testResults || [], definitions: definitions || [], markMap: markData?.map || new Map(), weightPoints } });
     });
     return () => { alive = false; };

@@ -4,6 +4,7 @@ import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivat
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
+import { JUMP_TESTS } from '../utils/periodicTests.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
 import { resolveTrackLoads } from '../utils/loadTracking';
 import { normalizeTemplate } from '../utils/checkins.js';
@@ -111,12 +112,18 @@ export const FREE_SESSION_ACTIVITY_TYPES = [
 // sesiones de golpe (Marcas de un cliente, ciclos): una asignación por
 // cliente × día lanzaría las mismas consultas decenas de veces.
 const memoCache = new Map();
+let jumpTestsQueue = Promise.resolve(); // en fila, para no crear dos veces el mismo test
 function memo(key, ttlMs, fn) {
   const hit = memoCache.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return hit.promise;
   const promise = fn().catch(err => { memoCache.delete(key); throw err; });
   memoCache.set(key, { at: Date.now(), promise });
   return promise;
+}
+
+// Tras cambiar una marca o un test, el 1RM guardado de memoria ya no vale.
+function forgetMarks() {
+  [...memoCache.keys()].filter(k => k.startsWith('marks:')).forEach(k => memoCache.delete(k));
 }
 
 // Helper para generar IDs únicos locales con fallback
@@ -483,29 +490,87 @@ export const storage = {
     return saved;
   },
 
+  getTestCategories: async () => storage.getEntities(KEYS.TEST_CATEGORIES),
+  // Test numérico creado al vuelo; sin categorías en el catálogo se crea "General".
+  createTestDefinition: async ({ name, unit, comparisonDirection, categoryId }) => {
+    const cats = await storage.getTestCategories();
+    const cat = cats.find(c => String(c.id) === String(categoryId)) || cats[0] || await storage.saveEntity(KEYS.TEST_CATEGORIES, { name: 'General' });
+    return storage.saveEntity(KEYS.TEST_DEFINITIONS, {
+      name, categoryId: String(cat.id), type: 'number', valueType: 'number', unit, defaultUnit: unit, comparisonDirection, allowClientEntry: false, frequencyWeeks: null
+    });
+  },
+  // Añade al catálogo los tests de salto que falten (categoría "Saltos", en cm).
+  // `shorts` = cuáles (CMJ, SJ...); sin él, todos. Devuelve cuántos ha añadido.
+  addJumpTests: (shorts = null) => {
+    jumpTestsQueue = jumpTestsQueue.catch(() => {}).then(async () => {
+      const defs = await storage.getTestDefinitions();
+      const has = (t) => defs.some(d => String(d.name || '').toUpperCase().split(/[^A-ZÁÉÍÓÚÑ0-9]+/).includes(t.short) || d.name?.trim().toLowerCase() === t.name.toLowerCase());
+      const missing = JUMP_TESTS.filter(t => (!shorts || shorts.includes(t.short)) && !has(t));
+      if (!missing.length) return 0;
+      const cats = await storage.getTestCategories();
+      const cat = cats.find(c => c.name.trim().toLowerCase() === 'saltos') || await storage.saveEntity(KEYS.TEST_CATEGORIES, { name: 'Saltos' });
+      for (const t of missing) {
+        await storage.saveEntity(KEYS.TEST_DEFINITIONS, {
+          name: t.name, categoryId: String(cat.id), type: 'number', valueType: 'number', unit: 'cm', defaultUnit: 'cm',
+          comparisonDirection: 'higher', protocol: t.protocol, isJump: true, allowClientEntry: false, frequencyWeeks: null
+        });
+      }
+      return missing.length;
+    });
+    return jumpTestsQueue;
+  },
+
   // MARCAS (1RM) del deportista: cada una es un registro con su fecha; las
   // nuevas no sustituyen a las anteriores (historial). Ver utils/marks.js.
   getClientMarks: async (clientId) => getClientCollection('client_marks', clientId),
-  saveClientMark: async ({ clientId, exerciseId, exerciseName, value, date }) => {
+  // value = 1RM. load/reps/rir = la serie de la que sale (null en las antiguas).
+  // Con `id` se corrige la que ya existe.
+  saveClientMark: async ({ id, clientId, exerciseId, exerciseName, value, date, load, reps, rir, source, createdBy, createdAt }) => {
     const orgId = sessionService.getOrgId();
     const now = new Date().toISOString();
     const saved = {
-      id: generateUUID(),
+      id: id || generateUUID(),
       orgId,
       clientId: String(clientId),
       exerciseId: String(exerciseId),
       exerciseName: String(exerciseName || ''),
       value: Number(value),
+      load: load ?? null,
+      reps: reps ?? null,
+      rir: rir ?? null,
       date: String(date),
-      source: 'coach',
-      createdBy: sessionService.getUserId() || '',
-      createdAt: now,
+      source: source || 'coach',
+      createdBy: createdBy || sessionService.getUserId() || '',
+      createdAt: createdAt || now,
       updatedAt: now
     };
     await firestoreService.setDocument('client_marks', saved.id, saved);
+    forgetMarks();
     return saved;
   },
-  deleteClientMark: async (id) => firestoreService.deleteDocument('client_marks', String(id)),
+  deleteClientMark: async (id) => {
+    await firestoreService.deleteDocument('client_marks', String(id));
+    forgetMarks();
+  },
+  // Peso corporal añadido por el entrenador en la ficha (fase 14). El de las
+  // valoraciones y el del check-in siguen en su sitio.
+  getBodyWeights: async (clientId) => getClientCollection('body_weights', clientId),
+  saveBodyWeight: async ({ id, clientId, value, date, createdBy, createdAt }) => {
+    const now = new Date().toISOString();
+    const saved = {
+      id: id || generateUUID(),
+      orgId: sessionService.getOrgId(),
+      clientId: String(clientId),
+      value: Number(value),
+      date: String(date),
+      createdBy: createdBy || sessionService.getUserId() || '',
+      createdAt: createdAt || now,
+      updatedAt: now
+    };
+    await firestoreService.setDocument('body_weights', saved.id, saved);
+    return saved;
+  },
+  deleteBodyWeight: async (id) => firestoreService.deleteDocument('body_weights', String(id)),
   // Valoraciones (fase 9d): clients/{clientId}/assessments. Solo entrenador u
   // owner; el deportista no las ve.
   getAssessments: async (clientId) => {
@@ -692,10 +757,12 @@ export const storage = {
     }
     saved.updatedAt = new Date().toISOString();
     await firestoreService.setDocument('test_results', String(saved.id), saved);
+    forgetMarks();
     return saved;
   },
   deleteTestResult: async (id) => {
     await firestoreService.deleteDocument('test_results', String(id));
+    forgetMarks();
     return true;
   },
 
@@ -1931,7 +1998,8 @@ export const storage = {
 // ── CAPABILITIES WRAPPING DE SEGURIDAD PARA EL ROL CLIENTE ──
 const coachOnlyMethods = [
   'saveEntity', 'deleteEntity', 'saveExercise', 'deleteExercise', 'migrateExerciseKinds', 'setExercisesTrackLoads',
-  'saveClient', 'deleteClient', 'saveAnamnesis', 'saveTestDefinition',
+  'saveClient', 'deleteClient', 'saveAnamnesis', 'saveTestDefinition', 'createTestDefinition', 'addJumpTests',
+  'saveClientMark', 'deleteClientMark', 'saveBodyWeight', 'deleteBodyWeight',
   'saveWorkout', 'deleteWorkout', 'saveProgram', 'deleteProgram',
   'saveProgramAssignment', 'deleteProgramAssignment', 'savePrivateNote',
   'deletePrivateNote', 'revertMissedAssignment', 'saveWorkoutFeedback', 'markWorkoutResultReviewed',

@@ -8,8 +8,10 @@
    Todo aquí son funciones puras (sin Firestore). */
 
 export const MARK_SOURCES = {
+  coach: 'Añadida por ti',
   test: 'Test',
-  coach: 'Entrenador'
+  test_day: 'Día de test',
+  record: 'Récord de un entrenamiento'
 };
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

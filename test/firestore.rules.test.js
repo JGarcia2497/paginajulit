@@ -678,9 +678,56 @@ describe('Firestore Security Rules', () => {
       await assertFails(db.collection('client_marks').doc('v6').set(marca('clientDocA', { source: 'test' })));
     });
 
+    it('La serie de la marca (kilos, repeticiones, RIR) es opcional y con valores posibles', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(db.collection('client_marks').doc('s1').set(marca('clientDocA', { load: 112.5, reps: 4, rir: 1 })));
+      await assertSucceeds(db.collection('client_marks').doc('s2').set(marca('clientDocA', { load: null, reps: null, rir: null })));
+      await assertSucceeds(db.collection('client_marks').doc('marks_A').update({ load: 100, reps: 1, rir: null }));
+      for (const [i, extra] of [{ load: 0 }, { load: 2000 }, { load: '100' }, { reps: 0 }, { reps: 13 }, { reps: 4.5 }, { rir: -1 }, { rir: 11 }].entries()) {
+        await assertFails(db.collection('client_marks').doc(`b${i}`).set(marca('clientDocA', extra)));
+      }
+    });
+
     it('Una marca no se cambia de deportista', async () => {
       await assertFails(getDb('coachA').collection('client_marks').doc('marks_A').update({ clientId: 'clientDocA2' }));
       await assertSucceeds(getDb('coachA').collection('client_marks').doc('marks_A').update({ value: 105 }));
+    });
+  });
+
+  // ── Peso corporal añadido por el entrenador (fase 14) ──
+  describe('Peso corporal', () => {
+    const peso = (clientId, extra = {}) => ({ id: 'w', orgId: 'orgA', clientId, value: 80.5, date: '2026-12-01', createdBy: 'coachA', createdAt: 'x', updatedAt: 'x', ...extra });
+    const byClient = (db, clientId) => db.collection('body_weights').where('orgId', '==', 'orgA').where('clientId', '==', clientId).get();
+
+    it('Entrenador y owner lo gestionan; el entrenador, solo el de sus clientes', async () => {
+      const db = getDb('coachA');
+      await assertSucceeds(db.collection('body_weights').doc('w').set(peso('clientDocA')));
+      await assertSucceeds(byClient(db, 'clientDocA'));
+      await assertSucceeds(db.collection('body_weights').doc('w').update({ value: 81 }));
+      await assertFails(db.collection('body_weights').doc('w').update({ clientId: 'clientDocA2' }));
+      await assertFails(db.collection('body_weights').doc('w2').set(peso('clientDocA2')));
+      await assertFails(byClient(db, 'clientDocA2'));
+      await assertSucceeds(getDb('ownerA').collection('body_weights').doc('w2').set(peso('clientDocA2')));
+      await assertFails(getDb('ownerB').collection('body_weights').doc('w').get());
+      await assertSucceeds(db.collection('body_weights').doc('w').delete());
+    });
+
+    it('El deportista lee el suyo y no lo escribe', async () => {
+      await assertSucceeds(getDb('coachA').collection('body_weights').doc('w').set(peso('clientDocA')));
+      const db = getDb('clientA');
+      await assertSucceeds(byClient(db, 'clientDocA'));
+      await assertFails(byClient(db, 'clientDocA2'));
+      await assertFails(db.collection('body_weights').doc('mio').set(peso('clientDocA')));
+      await assertFails(db.collection('body_weights').doc('w').update({ value: 70 }));
+      await assertFails(db.collection('body_weights').doc('w').delete());
+      await assertFails(getUnauthDb().collection('body_weights').doc('w').get());
+    });
+
+    it('El peso tiene que ser válido', async () => {
+      const db = getDb('coachA');
+      for (const [i, extra] of [{ value: 10 }, { value: 500 }, { value: '80' }, { date: 'ayer' }, { nota: 'x' }].entries()) {
+        await assertFails(db.collection('body_weights').doc(`b${i}`).set(peso('clientDocA', extra)));
+      }
     });
   });
 

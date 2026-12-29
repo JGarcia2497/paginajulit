@@ -1839,7 +1839,7 @@ export default function ClientPortal() {
       {activeTab === 'marks' && userProfile?.clientId && (
         <>
           <PortalGoals clientId={userProfile.clientId} />
-          <ClientMarks clientId={userProfile.clientId} readOnly />
+          <ClientMarks clientId={userProfile.clientId} />
         </>
       )}
 

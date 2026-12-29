@@ -1,7 +1,7 @@
 import { useState, useEffect, Fragment } from 'react';
 import { toast } from '../utils/toast';
 import { storage, KEYS } from '../services/storage';
-import { MAX_FREQUENCY_WEEKS, JUMP_TESTS } from '../utils/periodicTests';
+import { MAX_FREQUENCY_WEEKS } from '../utils/periodicTests';
 import './GlobalCatalogModal.css';
 import { overlayCloseProps } from '../utils/overlayClose';
 
@@ -135,19 +135,7 @@ export default function GlobalCatalogModal({
   async function handleAddJumpTests() {
     setErrorMsg('');
     try {
-      const cats = await storage.getEntities(KEYS.TEST_CATEGORIES);
-      let cat = cats.find(c => c.name.trim().toLowerCase() === 'saltos');
-      if (!cat) cat = await storage.saveEntity(KEYS.TEST_CATEGORIES, { name: 'Saltos' });
-      const defs = await storage.getEntities(KEYS.TEST_DEFINITIONS);
-      let added = 0;
-      for (const t of JUMP_TESTS) {
-        if (defs.some(d => d.name.trim().toLowerCase() === t.name.toLowerCase())) continue;
-        await storage.saveEntity(KEYS.TEST_DEFINITIONS, {
-          name: t.name, categoryId: String(cat.id), type: 'number', valueType: 'number', unit: 'cm', defaultUnit: 'cm',
-          comparisonDirection: 'higher', protocol: t.protocol, isJump: true, allowClientEntry: false, frequencyWeeks: null
-        });
-        added += 1;
-      }
+      const added = await storage.addJumpTests();
       toast.success(added ? `${added} ${added === 1 ? 'test de salto añadido' : 'tests de salto añadidos'}` : 'Los tests de salto ya están en el catálogo');
       const testCats = await storage.getEntities(KEYS.TEST_CATEGORIES);
       setTestCategories(testCats);

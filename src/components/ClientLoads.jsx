@@ -27,7 +27,7 @@ const WEEK_METRICS = [{ value: 'tonnage', label: 'Tonelaje' }, { value: 'effecti
 /* Pestaña "Cargas" de la ficha del cliente: progreso de un ejercicio con
    1RM estimado, tonelaje, series efectivas y zonas de intensidad. Todas las
    cifras salen de utils/loadAnalytics.js. */
-export default function ClientLoads({ clientId }) {
+export default function ClientLoads({ clientId, onMarkSaved }) {
   const [state, setState] = useState('loading');
   const [results, setResults] = useState([]);
   const [exercises, setExercises] = useState([]);
@@ -116,6 +116,7 @@ export default function ClientLoads({ clientId }) {
     try {
       await storage.saveClientMark({ clientId, exerciseId: current, exerciseName: name, value: Math.round(best.e1rm * 2) / 2, date: todayKey });
       toast.success('Marca guardada');
+      onMarkSaved?.();
       await load();
     } catch (err) {
       toast.error(err.message || 'No se pudo guardar la marca.');

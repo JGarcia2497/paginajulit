@@ -1,0 +1,9 @@
+.tkc__mini { display: block; }
+.tkc__scroll { overflow-x: auto; overflow-y: hidden; }
+.tkc__plot { position: relative; width: 100%; }
+.tkc__line { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tkc__col { position: absolute; top: 0; bottom: 0; }
+.tkc__val, .tkc__day { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tkc__val { font-size: 12px; font-weight: 600; line-height: 16px; color: var(--gray-900); }
+.tkc__day { bottom: 2px; font-size: 11px; line-height: 14px; color: var(--gray-600); }
+.tkc__dot { position: absolute; left: 50%; margin-left: -6px; overflow: visible; }

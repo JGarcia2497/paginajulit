@@ -7,7 +7,8 @@ import { parseKey } from '../today/todayUtils';
 import { weeklyE1rm } from '../../utils/clientSummary';
 import { exercisesWithData, buildSessions } from '../../utils/loadAnalytics';
 import { oneRmOf } from '../../utils/marks';
-import { latestAssessment, savedAssessments, parseQuantValue } from '../../utils/assessments';
+import { latestAssessment } from '../../utils/assessments';
+import { weightPointsOf } from '../../utils/tracking';
 import { wellbeingOf } from '../../utils/wellness';
 import { discomfortSummary, hasDiscomfort } from '../../utils/workoutResult';
 import { useStoredState } from '../../hooks/useStoredState';
@@ -15,7 +16,7 @@ import FilterSelect from '../ui/FilterSelect';
 import SegmentedControl from '../ui/SegmentedControl';
 import Chart from '../ui/Chart';
 import SessionBars from '../charts/SessionBars';
-import ClientMarks from '../ClientMarks';
+import TrackingCard from './TrackingCard';
 import ClientLoads from '../ClientLoads';
 import GoalFormModal from '../goals/GoalFormModal';
 import GoalsListModal from '../goals/GoalsListModal';
@@ -72,6 +73,7 @@ export default function ClientSeguimiento({ client }) {
   const [injuriesOpen, setInjuriesOpen] = useState(false);
   const [tlExpanded, setTlExpanded] = useState(false); // siempre recogida al entrar
   const [tlAll, setTlAll] = useState(false);
+  const [rowFocus, setRowFocus] = useState(null); // fila de Seguimiento que abre un hito
   const [tlOpen, setTlOpen] = useState(null); // { kind: 'program' | 'pdf' | 'session', ... }
   const { userProfile } = useAuth();
   const today = toDateKey(new Date());
@@ -88,15 +90,16 @@ export default function ClientSeguimiento({ client }) {
       ok(storage.getClientGoals(client.id)),
       ok(storage.getProgramAssignments(client.id)),
       ok(storage.getPrograms()),
+      ok(storage.getBodyWeights(client.id)),
     ]);
     if (res.every(r => r === null)) { setError(true); return; }
-    const [events, results, markData, testResults, definitions, assessments, checkins, goals, programAssignments, programs] = res;
+    const [events, results, markData, testResults, definitions, assessments, checkins, goals, programAssignments, programs, bodyWeights] = res;
     setData({
       events: (events || []).filter(e => e.type === 'workout' || e.type === 'free_session')
         .map(e => ({ ...e, state: sessionState({ status: e.status, date: e.date, type: e.type }, today) })).filter(e => e.state),
       results: results || [], markData, testResults: testResults || [], definitions: definitions || [],
       assessments: assessments || [], checkins: checkins || [], goals: goals || [],
-      programAssignments: programAssignments || [], programs: programs || [],
+      programAssignments: programAssignments || [], programs: programs || [], bodyWeights: bodyWeights || [],
     });
   }, [client.id, today]);
   useEffect(() => { load(); }, [load]);
@@ -115,10 +118,7 @@ export default function ClientSeguimiento({ client }) {
       .filter(x => x.date).sort((a, b) => a.at.localeCompare(b.at)).slice(-10);
     const wellness = last10(wellbeingOf);
     const rpe = last10(x => Number(x.feedbackRpe));
-    const weight = [
-      ...savedAssessments(data.assessments).map(a => ({ date: a.date, value: parseQuantValue(a.sections?.personal?.weight) })),
-      ...data.checkins.map(c => ({ date: String(c.weekKey || '').slice(0, 10), value: Number(c.weight) > 0 ? Number(c.weight) : null })),
-    ].filter(p => p.date && p.value > 0).sort((a, b) => a.date.localeCompare(b.date));
+    const weight = weightPointsOf(data);
     return {
       goals: (last?.sections?.goals?.text || '').trim(),
       injuries: [['Actuales', last?.sections?.injuries?.current], ['Previas', last?.sections?.injuries?.previous]].filter(([, t]) => (t || '').trim()),
@@ -154,14 +154,12 @@ export default function ClientSeguimiento({ client }) {
     }
   };
 
-  const scrollTo = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   // Al pulsar un hito se abre lo que corresponde.
   const openMilestone = (it) => {
     setTlAll(false);
     if (it.type === 'programa') { if (it.ref.program) setTlOpen({ kind: 'program', program: it.ref.program, assignment: it.ref.assignment }); else toast.info('Este programa ya no existe.'); }
     else if (it.type === 'valoracion') setTlOpen({ kind: 'pdf', assessment: it.ref.assessment });
-    else if (it.type === 'test') scrollTo('sg-marks');
-    else if (it.type === 'marca') scrollTo('sg-marks');
+    else if (it.type === 'test' || it.type === 'marca') setRowFocus({ ...it.ref });
     else if (it.type === 'objetivo') setGoalForm({ goal: it.ref.goal });
     else if (it.type === 'molestia') {
       const r = it.ref.result;
@@ -214,7 +212,7 @@ export default function ClientSeguimiento({ client }) {
         </InfoCard>
       </div>
 
-      <Card title="Marcas (1RM)" wide id="sg-marks"><ClientMarks clientId={client.id} /></Card>
+      <TrackingCard client={client} data={data} onChanged={load} focus={rowFocus} />
 
       {view.exercises.length > 0 && (
         <Card title="Progresión de cargas" wide aside={
@@ -242,7 +240,7 @@ export default function ClientSeguimiento({ client }) {
         </Card>
       )}
 
-      {showLoads && <div className="sg__loads"><ClientLoads clientId={client.id} /></div>}
+      {showLoads && <div className="sg__loads"><ClientLoads clientId={client.id} onMarkSaved={load} /></div>}
 
       {view.timeline.length > 0 && (
         <section className="sg__card sg__card--fold" aria-label="Línea de tiempo">
