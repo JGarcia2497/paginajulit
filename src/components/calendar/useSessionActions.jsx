@@ -8,6 +8,7 @@ import SessionMenu from './SessionMenu';
 import CancelSessionDialog from './CancelSessionDialog';
 import DeleteSessionDialog from './DeleteSessionDialog';
 import TeamSessionWindow from './TeamSessionWindow';
+import { personActionsFor, usePersonSession } from './usePersonSession';
 import { moveTeamSession } from '../../services/teamSync';
 
 /* Lo que se puede hacer con una sesión desde cualquier calendario (Hoy,
@@ -30,6 +31,7 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
   const [deleting, setDeleting] = useState(null);
   const [team, setTeam] = useState(null);       // { event, rect }
 
+  const person = usePersonSession({ onChanged });
   const closeTeam = useCallback(() => setTeam(null), []);
   const withState = (ev) => (ev.state ? ev : { ...ev, state: sessionState(ev) });
 
@@ -123,6 +125,7 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
           event={menu.event}
           anchorRect={menu.rect}
           startInReschedule={menu.reschedule}
+          personActions={personActionsFor(menu.event, person)}
           holidayOf={holidayOf}
           onClose={() => setMenu(null)}
           onOpen={(ev) => setDetail(ev)}
@@ -140,6 +143,7 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
           onRescheduleClick={(ev) => openMenu(ev, null, { reschedule: true })}
         />
       )}
+      {person.layer}
       {cancelling && (
         <CancelSessionDialog
           event={cancelling}
@@ -158,5 +162,5 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
     </>
   );
 
-  return { openMenu, moveSession, layer, busy: Boolean(menu || team || detail || cancelling || deleting) };
+  return { openMenu, moveSession, layer, busy: Boolean(menu || team || person.busy || detail || cancelling || deleting) };
 }

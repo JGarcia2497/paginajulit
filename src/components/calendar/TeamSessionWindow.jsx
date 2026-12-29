@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Users, X } from 'lucide-react';
+import { ChevronDown, Users, X } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { moveTeamSession, editTeamSession, deleteTeamSession } from '../../services/teamSync';
 import { toast } from '../../utils/toast';
@@ -10,6 +10,7 @@ import { memberStatus } from '../../utils/teamEvents';
 import { assignmentToEvent } from '../today/planning';
 import { clientFullName, formatLongDay, formatShortDay } from '../today/todayUtils';
 import SessionCopyEditor from './SessionCopyEditor';
+import { personActionsFor, usePersonSession } from './usePersonSession';
 import './TeamSession.css';
 
 const WIDTH = 340;
@@ -17,7 +18,8 @@ const MARGIN = 8;
 
 /* Ventana de una sesión de equipo: sus jugadores con el estado de cada uno, y
    Mover, Editar sesión y Borrar. Los tres cambian solo lo pendiente de quien
-   no tiene un cambio propio; lo hecho no se toca nunca. */
+   no tiene un cambio propio; lo hecho no se toca nunca. Pulsar a alguien abre
+   debajo lo que se puede cambiar solo a esa persona. */
 export default function TeamSessionWindow({ event, rect, startInMove = false, holidayOf, onClose, onChanged }) {
   const { teamAssignmentId: teamId, teamSessionId: sid } = event;
   const ref = useRef(null);
@@ -27,6 +29,7 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(event.date);
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState(null); // persona con sus acciones abiertas
   const [pos, setPos] = useState({ left: -9999, top: -9999 });
   const todayKey = toDateKey(new Date());
 
@@ -48,6 +51,9 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
   }, [teamId, sid, todayKey]);
   useEffect(() => { load(); }, [load]);
 
+  const person = usePersonSession({ onChanged: (info) => { setOpenId(null); load(); onChanged?.(info); } });
+  const blocked = editing || person.busy;
+
   const session = data.team?.sessions?.[sid];
   const alive = data.team?.status === 'active' && session && !session.deleted;
 
@@ -64,10 +70,10 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
     let top = rect ? rect.bottom + 4 : Math.max(MARGIN, (vh - h) / 2);
     if (top + h > vh - MARGIN) top = Math.max(MARGIN, vh - h - MARGIN);
     setPos({ left, top, width: w });
-  }, [rect, data, mode, editing]);
+  }, [rect, data, mode, blocked, openId]);
 
   useEffect(() => {
-    if (editing) return undefined;
+    if (blocked) return undefined;
     if (!ref.current?.contains(document.activeElement)) { trigger.current = trigger.current || document.activeElement; ref.current?.focus(); }
     const onKey = (e) => { if (e.key === 'Escape' && !busy) { e.stopPropagation(); onClose(); trigger.current?.focus?.(); } };
     const onDown = (e) => { if (!busy && !ref.current?.contains(e.target)) onClose(); };
@@ -79,7 +85,7 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('touchstart', onDown);
     };
-  }, [onClose, busy, editing]);
+  }, [onClose, busy, blocked]);
   useEffect(() => { if (mode === 'move') ref.current?.querySelector('input')?.focus(); }, [mode, data.state]);
 
   const run = async (job, done, fail) => {
@@ -125,6 +131,9 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
     );
   }
 
+  // Mientras hay otra ventana encima, esta espera cerrada.
+  if (person.busy) return person.layer;
+
   return createPortal(
     <div ref={ref} className="tsw" role="dialog" aria-label={`${event.teamName}: ${event.title}`} style={pos} tabIndex={-1}>
       <div className="tsw__head">
@@ -142,10 +151,27 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
           <ul className="tsw__list" aria-label="Personas del equipo">
             {data.rows.map(({ client, ev }) => {
               const st = memberStatus(ev, formatShortDay);
-              return (
-                <li key={client.id} className="tsw__row">
+              const id = String(client.id);
+              const actions = alive ? personActionsFor(ev || { teamAssignmentId: teamId, teamSessionId: sid, clientId: id, clientName: clientFullName(client) }, person, { canRestore: !!ev || session.date >= todayKey }) : [];
+              const open = openId === id;
+              const line = (
+                <>
                   <span className="tsw__name">{clientFullName(client)}</span>
                   <span className={`tsw__st tsw__st--${st.key}`} title={st.label}>{st.label}</span>
+                </>
+              );
+              return (
+                <li key={id} className="tsw__item">
+                  {actions.length === 0 ? <div className="tsw__row">{line}</div> : (
+                    <button type="button" className="tsw__row tsw__row--btn" aria-expanded={open} onClick={() => setOpenId(open ? null : id)}>
+                      {line}<ChevronDown size={14} strokeWidth={2} className="tsw__chev" aria-hidden="true" />
+                    </button>
+                  )}
+                  {open && (
+                    <div className="tsw__person" role="group" aria-label={`Cambiar solo a ${clientFullName(client)}`}>
+                      {actions.map(a => <button key={a.key} type="button" className={`tsw__link ${a.danger ? 'tsw__link--danger' : ''}`} onClick={a.run}>{a.label}</button>)}
+                    </div>
+                  )}
                 </li>
               );
             })}

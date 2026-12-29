@@ -267,7 +267,7 @@ img, svg, video, canvas {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--white);
   flex-shrink: 0;
 }
 
@@ -281,7 +281,7 @@ img, svg, video, canvas {
 .el__modal-close {
   background: none;
   border: none;
-  color: var(--gray-400);
+  color: var(--gray-600);
   font-size: 1.25rem;
   cursor: pointer;
   width: 32px;

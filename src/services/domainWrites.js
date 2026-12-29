@@ -437,6 +437,36 @@ async function teamChunkTx(team, { creates = [], updates = [], removes = [] }) {
   return done;
 }
 
+/**
+ * Cambia la sesión de UNA persona (su copia), solo si sigue sin hacer.
+ *   changed   'swapped' | 'edited': deja de seguir al equipo
+ *   null      vuelve a la del equipo (data trae lo del equipo)
+ */
+export async function changePersonSessionTx(assignmentId, data, changed) {
+  const ref = doc(db, 'workout_assignments', String(assignmentId));
+  await runTransaction(db, async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists()) throw new Error('Esta sesión ya no existe.');
+    const cur = snap.data();
+    const back = changed === null;
+    if (cur.lastResultId || !(['pending', 'missed', undefined].includes(cur.status) || (back && cur.status === 'cancelled'))) {
+      throw new Error('Ya la ha empezado o hecho: no se puede cambiar.');
+    }
+    t.update(ref, {
+      ...clean(data),
+      ...(back
+        ? { teamChanged: deleteField(), status: 'pending', statusBeforeCancel: deleteField(), cancelReason: deleteField(), cancelledAt: deleteField(), cancelledBy: deleteField(), pausedByState: deleteField() }
+        : (cur.teamAssignmentId ? { teamChanged: changed } : {})),
+      version: (cur.version || 0) + 1,
+      updatedAt: new Date().toISOString()
+    });
+    auditEntry(t, {
+      orgId: cur.orgId, action: back ? 'PERSON_SESSION_RESTORED' : 'PERSON_SESSION_CHANGED', entityId: String(assignmentId), entityType: 'workout_assignment',
+      details: { clientId: cur.clientId, change: changed, name: data.plannedSnapshot?.name ?? null }
+    });
+  });
+}
+
 /** Programa de un equipo para una persona: se crea si no existe. */
 export async function createProgramAssignmentTx(pa) {
   const ref = doc(db, 'program_assignments', String(pa.id));

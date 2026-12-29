@@ -7,11 +7,11 @@
    (storage.saveClient) y al abrir la web como entrenador. */
 import { storage, generateUUID } from './storage.js';
 import { sessionService } from './session.js';
-import { createTeamTx, updateTeamTx, applyTeamChunkTx, createProgramAssignmentTx } from './domainWrites.js';
+import { createTeamTx, updateTeamTx, applyTeamChunkTx, changePersonSessionTx, createProgramAssignmentTx, includeInTeamTx } from './domainWrites.js';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds } from '../utils/clientGroups.js';
 import { clientStateOf } from '../utils/clientState.js';
 import { toDateKey } from '../utils/dateUtils.js';
-import { planTeam, teamMembers, teamProgramId } from '../utils/teamPlan.js';
+import { planTeam, teamCopyId, teamCycleUses, teamMembers, teamProgramId } from '../utils/teamPlan.js';
 
 const CHUNK = 40;
 const isStaff = () => ['coach', 'owner'].includes(sessionService.getRole());
@@ -36,6 +36,17 @@ export const teamCopyOf = (w) => plain({
   ...(w.estimatedDurationMinutes ? { estimatedDurationMinutes: w.estimatedDurationMinutes } : {}),
   ...(w.kindOverride ? { kindOverride: w.kindOverride } : {}),
 });
+
+/** Lo que lleva la copia de una persona de una sesión del equipo. */
+async function copyData(team, clientId, sid, exercises) {
+  const s = team.sessions[sid];
+  return {
+    orgId: team.orgId, clientId, workoutId: s.workoutId, scheduledAt: s.date, status: 'pending', cycleIds: [],
+    ...(team.kind === 'program' ? { programAssignmentId: teamProgramId(team.id, clientId) } : {}),
+    ...(await storage.buildPlannedSnapshot(team.snaps[s.snap], clientId, s.occ || null, exercises)),
+    teamAssignmentId: team.id, teamSessionId: sid, teamGroupId: team.groupId, teamRev: s.rev, teamSnapRev: s.snapRev, teamDate: s.date,
+  };
+}
 
 // En fila: dos sincronizaciones a la vez se estorbarían.
 let queue = Promise.resolve();
@@ -90,14 +101,8 @@ async function runSync({ teamIds = null, clientIds = null, initial = false } = {
     for (const pa of plan.programActivate) await storage.saveProgramAssignment({ ...pa, status: 'active', teamLeft: false, cancelledAt: null });
 
     const dataFor = async (clientId, sid) => {
-      const s = team.sessions[sid];
       exercises = exercises || await storage.getExercises();
-      return {
-        orgId, clientId, workoutId: s.workoutId, scheduledAt: s.date, status: 'pending',
-        ...(team.kind === 'program' ? { programAssignmentId: teamProgramId(team.id, clientId) } : {}),
-        ...(await storage.buildPlannedSnapshot(team.snaps[s.snap], clientId, s.occ || null, exercises)),
-        teamAssignmentId: team.id, teamSessionId: sid, teamGroupId: team.groupId, teamRev: s.rev, teamSnapRev: s.snapRev, teamDate: s.date,
-      };
+      return copyData(team, clientId, sid, exercises);
     };
     const jobs = [
       ...plan.create.map(x => ({ kind: 'creates', x })),
@@ -213,11 +218,17 @@ export async function moveTeamSession(teamId, sid, date) {
 
 /** Editar sus ejercicios: cambia la copia del equipo, no la plantilla. */
 export async function editTeamSession(teamId, sid, session) {
+  const cycles = (session.blocks || []).filter(b => b.type === 'cycle' && b.cycleId);
+  const teams = cycles.length > 0 ? await storage.getTeamAssignments() : [];
   await updateTeamTx(teamId, 'TEAM_SESSION_EDITED', (team) => {
     const s = openSession(team, sid);
+    // Los ciclos que ya estaban conservan su aparición; uno nuevo usa la siguiente del equipo.
+    const before = new Map((team.snaps[s.snap]?.blocks || []).map(b => [b.id, String(b.cycleId || '')]));
+    const occ = Object.fromEntries(cycles.map(b => [b.id, before.get(b.id) === String(b.cycleId) && s.occ?.[b.id] !== undefined
+      ? s.occ[b.id] : teamCycleUses(teams, team.groupId, b.cycleId)]));
     // Copia propia para este día: otros días pueden compartir la original.
     const key = `e_${sid}`;
-    return { [`snaps.${key}`]: teamCopyOf({ ...session, id: s.workoutId }), [`sessions.${sid}.snap`]: key, [`sessions.${sid}.rev`]: s.rev + 1, [`sessions.${sid}.snapRev`]: s.snapRev + 1 };
+    return { [`snaps.${key}`]: teamCopyOf({ ...session, id: s.workoutId }), [`sessions.${sid}.snap`]: key, [`sessions.${sid}.occ`]: occ, [`sessions.${sid}.rev`]: s.rev + 1, [`sessions.${sid}.snapRev`]: s.snapRev + 1 };
   });
   return syncTeams({ teamIds: [teamId] });
 }
@@ -239,4 +250,51 @@ export async function cancelTeam(teamId, { keepSessions = false } = {}) {
   }
   await updateTeamTx(teamId, 'TEAM_CANCELLING', team => (team.status === 'cancelled' ? null : { status: 'cancelling' }));
   return syncTeams({ teamIds: [teamId] });
+}
+
+// ── Cambios a una sola persona (parte 6) ──
+// Aparición de un ciclo nuevo para esa persona, sin contar la sesión que cambia.
+async function personOccurrences(a, blocks) {
+  const occ = {};
+  for (const b of (blocks || []).filter(x => x.type === 'cycle' && x.cycleId)) {
+    const uses = await storage.countClientCycleUses(a.clientId, b.cycleId);
+    occ[b.id] = Math.max(0, uses - ((a.cycleIds || []).includes(String(b.cycleId)) ? 1 : 0));
+  }
+  return occ;
+}
+const readCopy = async (id) => {
+  const a = await storage.getWorkoutAssignmentById(id);
+  if (!a) throw new Error('Esta sesión ya no existe.');
+  return a;
+};
+
+/** Cambiarle la sesión por otra de la librería, ese mismo día. */
+export async function swapPersonSession(assignmentId, workout) {
+  const a = await readCopy(assignmentId);
+  const built = await storage.buildPlannedSnapshot(workout, String(a.clientId), await personOccurrences(a, workout.blocks));
+  await changePersonSessionTx(assignmentId, { cycleIds: [], ...built, workoutId: String(workout.id) }, 'swapped');
+}
+
+/** Editar sus ejercicios, sin tocar la plantilla ni a los demás. */
+export async function editPersonSession(assignmentId, form) {
+  const a = await readCopy(assignmentId);
+  const built = await storage.buildPlannedSnapshot({ ...form, id: String(a.workoutId) }, String(a.clientId), await personOccurrences(a, form.blocks));
+  // Si venía de un ciclo, esa aparición sigue contando como usada.
+  await changePersonSessionTx(assignmentId, { ...built, cycleIds: [...new Set([...(a.cycleIds || []), ...(built.cycleIds || [])])] }, a.teamChanged === 'swapped' ? 'swapped' : 'edited');
+}
+
+/** Volver a la del equipo: con su sesión, su día y sus ejercicios. */
+export async function restoreTeamSession(teamId, sid, clientId) {
+  const team = await storage.getTeamAssignment(teamId);
+  if (!team) throw new Error('la asignación del equipo ya no existe.');
+  const s = openSession(team, sid);
+  const id = teamCopyId(teamId, clientId, sid);
+  if (await storage.getWorkoutAssignmentById(id)) {
+    const { status: _status, ...data } = await copyData(team, String(clientId), sid, await storage.getExercises());
+    await changePersonSessionTx(id, data, null);
+    return;
+  }
+  if (s.date < toDateKey(new Date())) throw new Error('la sesión del equipo ya ha pasado.');
+  await includeInTeamTx(teamId, sid, clientId);
+  await syncTeams({ teamIds: [teamId], clientIds: [String(clientId)] });
 }

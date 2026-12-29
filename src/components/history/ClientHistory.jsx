@@ -14,6 +14,7 @@ import { formatShortDay } from '../today/todayUtils';
 import DayPopover from '../calendar/DayPopover';
 import SegmentedControl from '../ui/SegmentedControl';
 import AssignmentDetailModal from '../AssignmentDetailModal';
+import { personActionsFor, usePersonSession } from '../calendar/usePersonSession';
 import { RescheduleModal } from '../RescheduleModal';
 import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
 import ProgramPreviewModal from '../ProgramPreviewModal';
@@ -176,11 +177,13 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
   const tomorrowKey = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const monthLabel = `${month.toLocaleDateString('es-ES', { month: 'long' })} ${month.getFullYear()}`;
 
+  const person = usePersonSession({ onChanged: () => refresh() });
   const openEvent = (ev) => setDetail(ev);
   const openAssignment = (a) => setDetail({
     id: `wa-${a.id}`, type: 'workout', date: keyOf(a), title: a.plannedSnapshot?.name || 'Sesión',
     clientId: client.id, clientName: `${client.firstName || ''} ${client.lastName || ''}`.trim(),
     status: a.status, assignmentId: a.id, scheduledAt: keyOf(a), programAssignmentId: a.programAssignmentId || null,
+    teamAssignmentId: a.teamAssignmentId || null, teamSessionId: a.teamSessionId || null, teamChanged: a.teamChanged || null, teamDate: a.teamDate || null,
   });
 
   const stateDot = (st) => <span className="hs__dot" style={{ background: SESSION_STATES[st]?.color }} aria-hidden="true" />;
@@ -364,9 +367,10 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
       )}
 
       {detail && (
-        <AssignmentDetailModal event={detail} onClose={() => setDetail(null)}
+        <AssignmentDetailModal event={detail} onClose={() => setDetail(null)} personActions={personActionsFor(detail, person)}
           onRescheduleClick={(ev) => { setDetail(null); setResched(ev); }} />
       )}
+      {person.layer}
       {resched && (
         <RescheduleModal event={resched} onClose={() => setResched(null)}
           onSave={async (id, date) => { await storage.rescheduleWorkoutAssignment(id, date); toast.success('Sesión reprogramada'); setResched(null); refresh(); }} />

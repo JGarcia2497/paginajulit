@@ -276,6 +276,20 @@ Igual en la web, el portal del deportista y el PDF:
   columna del cliente de 172 px. Primera columna y cabecera fijas.
 - Móvil: lista por días, con tarjetas de tres líneas.
 
+## Equipos (fase 16-17)
+
+- Una asignación de equipo es **una sola entrada** en la vista Calendario y en
+  "Hoy entrenan": icono `Users`, nombre del grupo o subgrupo, sesión y
+  "hechas/total", con la barrita lateral del estado y fondo `--accent-soft`
+  (única tarjeta de calendario con fondo de color). En la vista Clientes, cada
+  persona ve la suya con un icono `Users` de 11 px.
+- La ventana del equipo (`.tsw`, 340 px) se abre junto a la entrada: una fila
+  de 28 px por persona (40 en el móvil) con su estado: Programada, Hecha, No
+  hecha, Cambiada y Quitada. Las acciones de una persona se abren debajo de su
+  fila; Mover, Editar sesión y Borrar, abajo, son las de todo el equipo.
+- Textos fijos: "Cambiar por otra sesión", "Editar sus ejercicios",
+  "Quitársela" y "Volver a la del equipo".
+
 ## Hoy: mosaico de tarjetas
 
 - Tres columnas (1,25 · 1 · 1) y dos filas: Por revisar ocupa las dos filas de la

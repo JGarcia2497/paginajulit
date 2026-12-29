@@ -1,22 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarClock, CircleSlash, ExternalLink, RotateCcw, Trash2, X } from 'lucide-react';
+import { CalendarClock, CircleSlash, ExternalLink, Dumbbell, Replace, RotateCcw, Trash2, Undo2, X } from 'lucide-react';
 import { SESSION_STATES, isReschedulable } from '../../utils/sessionStatus';
 import { formatShortDay } from '../today/todayUtils';
 import './SessionMenu.css';
 
 const WIDTH = 260;
 const MARGIN = 8;
+const PERSON_ICONS = { swap: Replace, edit: Dumbbell, restore: Undo2 };
 
 /* Menú pequeño de una sesión, junto al chip pulsado:
    Abrir · Reprogramar (elige fecha aquí mismo) · Cancelar sesión, o
+   Cambiar por otra sesión y Editar sus ejercicios (`personActions`) ·
    Reactivar si ya está cancelada · Borrar sesión (menos las completadas).
    Se cierra con Escape o al pulsar fuera.
    - holidayOf(dateKey): festivo de ese día (o null), para avisar sin
      bloquear al reprogramar. */
 export default function SessionMenu({
   event, anchorRect, onClose, onOpen, onReschedule, onCancel, onReactivate, onDelete, holidayOf,
-  startInReschedule = false,
+  startInReschedule = false, personActions = [],
 }) {
   const ref = useRef(null);
   const [mode, setMode] = useState(startInReschedule ? 'reschedule' : 'menu');
@@ -106,7 +108,7 @@ export default function SessionMenu({
           <span className="smenu__title">{event.title}</span>
           <span className="smenu__meta">
             {state && <span className="smenu__dot" style={{ background: state.color }} aria-hidden="true" />}
-            {state ? state.label : ''} · {formatShortDay(event.date)}
+            {state ? state.label : ''} · {formatShortDay(event.date)}{event.teamAssignmentId ? (event.teamChanged ? ' · Cambiada' : ' · De su equipo') : ''}
           </span>
           {cancelled && event.cancelReason && <span className="smenu__reason">Motivo: {event.cancelReason}</span>}
         </div>
@@ -125,6 +127,14 @@ export default function SessionMenu({
               <CalendarClock size={16} strokeWidth={2} aria-hidden="true" /> Reprogramar
             </button>
           )}
+          {personActions.filter(x => x.key !== 'remove').map(({ key, label, run }) => {
+            const Icon = PERSON_ICONS[key];
+            return (
+              <button key={key} type="button" role="menuitem" className="smenu__item" onClick={() => { onClose(); run(); }}>
+                <Icon size={16} strokeWidth={2} aria-hidden="true" /> {label}
+              </button>
+            );
+          })}
           {canCancel && (
             <button type="button" role="menuitem" className="smenu__item smenu__item--danger" onClick={() => { onClose(); onCancel(event); }}>
               <CircleSlash size={16} strokeWidth={2} aria-hidden="true" /> Cancelar sesión
@@ -139,7 +149,7 @@ export default function SessionMenu({
             <>
               <div className="smenu__sep" role="separator" />
               <button type="button" role="menuitem" className="smenu__item smenu__item--danger" onClick={() => { onClose(); onDelete(event); }}>
-                <Trash2 size={16} strokeWidth={2} aria-hidden="true" /> Borrar sesión
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" /> {event.teamAssignmentId ? 'Quitársela' : 'Borrar sesión'}
               </button>
             </>
           )}

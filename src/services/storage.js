@@ -1143,6 +1143,8 @@ export const storage = {
     return storage.saveProgram(cloned);
   },
 
+  getWorkoutAssignmentById: async (id) => firestoreService.getDocument('workout_assignments', String(id)),
+
   // ASIGNACIONES DE EQUIPO (fase 16-17): las escribe services/teamSync.js.
   getTeamAssignments: async () => getCollection('team_assignments'),
   getTeamAssignment: async (id) => firestoreService.getDocument('team_assignments', String(id)),

@@ -11,12 +11,14 @@ import { toast } from '../utils/toast';
 import { useAuth } from '../contexts/AuthProvider';
 import { FileDown } from 'lucide-react';
 import SessionBlocks from './ui/SessionBlocks';
+import './AssignmentDetail.css';
 
 export default function AssignmentDetailModal({
   event,
   onClose,
   onRescheduleClick,
-  readOnly = false
+  readOnly = false,
+  personActions = [] // cambios solo a esta persona (usePersonSession)
 }) {
   const modalRef = useRef(null);
   const { userProfile } = useAuth();
@@ -140,6 +142,18 @@ export default function AssignmentDetailModal({
               <div style={{ marginTop: '4px' }}>
                 {event.clientName}
               </div>
+            </div>
+          )}
+
+          {event.teamAssignmentId && (
+            <p style={{ fontSize: '0.8125rem', color: 'var(--gray-600)' }}>{event.teamChanged ? 'De su equipo · cambiada solo para esta persona' : 'De su equipo'}</p>
+          )}
+
+          {personActions.length > 0 && (
+            <div className="adm__person">
+              {personActions.map(a => (
+                <button key={a.key} type="button" className={`adm__link ${a.danger ? 'adm__link--danger' : ''}`} onClick={() => { onClose(); a.run(); }}>{a.label}</button>
+              ))}
             </div>
           )}
 
