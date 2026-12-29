@@ -24,7 +24,7 @@ import './TeamCalendar.css';
 const normalize = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /* Calendario compartido de Hoy y Agenda: todos los clientes del entrenador,
-   con dos vistas (Planificador: una fila por cliente; Tarjetas: una columna
+   con dos vistas (Clientes: una fila por cliente; Calendario: una columna
    por día) y tres rangos (3 días, 7 días, Mes). Lleva dentro los controles,
    los filtros, el menú de cada sesión (abrir, reprogramar, cancelar), el
    arrastrar para reprogramar y "Asignar sesión" desde una celda vacía.
@@ -204,7 +204,9 @@ export default function TeamCalendar({
           <button type="button" className="tm__icon" aria-label={nextLabel} onClick={() => setAnchor(shiftAnchor(anchor, view, range, 1))}><ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></button>
           <h2 className="tm__title" aria-live="polite">{title}</h2>
           <button type="button" className="tm__today" onClick={() => setAnchor(todayKey)} disabled={range === '3d' ? anchor === todayKey : inRange}>Hoy</button>
-          {status === 'refreshing' && <span className="tm__refreshing" role="status">Actualizando…</span>}
+          <span className={`tm__refreshing ${status === 'refreshing' ? 'tm__refreshing--on' : ''}`} role="status">
+            {status === 'refreshing' && <span className="sr-only">Actualizando…</span>}
+          </span>
         </div>
         <div className="tm__filters">
           {groupOptions.length > 0 && (
@@ -221,6 +223,15 @@ export default function TeamCalendar({
             </label>
           )}
         </div>
+        {/* En la misma línea si cabe; si no, una línea de 16 px debajo (CSS) */}
+        <ul className="tm__legend" aria-label="Leyenda">
+          {SESSION_STATE_ORDER.map(k => (
+            <li key={k}><span className="tm__dot" style={{ background: SESSION_STATES[k].color }} aria-hidden="true" />{SESSION_STATES[k].label}</li>
+          ))}
+          <li><span className="tm__box tm__box--holiday" aria-hidden="true" />Festivo</li>
+          <li><span className="tm__box tm__box--weekend" aria-hidden="true" />Fin de semana</li>
+          <li><span className="tm__box tm__box--today" aria-hidden="true" />Hoy</li>
+        </ul>
       </div>
 
       {planner ? (
@@ -232,15 +243,6 @@ export default function TeamCalendar({
           draggable={!isMobile} drag={drag} onOpen={actions.openMenu} onMore={(d, rect) => setDayOpen({ day: d, rect })}
           month={parseKey(anchor).getMonth()} status={status} error={error} onRetry={reload} />
       )}
-
-      <ul className="tm__legend" aria-label="Leyenda">
-        {SESSION_STATE_ORDER.map(k => (
-          <li key={k}><span className="tm__dot" style={{ background: SESSION_STATES[k].color }} aria-hidden="true" />{SESSION_STATES[k].label}</li>
-        ))}
-        <li><span className="tm__box tm__box--holiday" aria-hidden="true" />Festivo</li>
-        <li><span className="tm__box tm__box--weekend" aria-hidden="true" />Fin de semana</li>
-        <li><span className="tm__box tm__box--today" aria-hidden="true" />Hoy</li>
-      </ul>
 
       {dayOpen && (
         <DayPopover day={dayOpen.day} rect={dayOpen.rect} holiday={holidayOf?.(dayOpen.day) || null} onClose={() => setDayOpen(null)}>

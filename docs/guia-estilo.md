@@ -143,7 +143,7 @@ Igual en la web, el portal del deportista y el PDF:
 | Barrita de una estación del Mixto (Cardio/Fuerza) | `.station-bar` (`index.css`) + `stationKind()` |
 | Tipo de sesión en la lista / icono en calendarios | `ui/SessionKind.jsx` (`SessionKindTag` / `SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
-| Calendario de sesiones (Hoy y Agenda): Planificador / Tarjetas, 3 días / 7 días / Mes | `calendar/TeamCalendar.jsx` (un solo componente; vista y rango recordados por pantalla) |
+| Calendario de sesiones (Hoy y Agenda): Clientes / Calendario, 3 días / 7 días / Mes | `calendar/TeamCalendar.jsx` (un solo componente; vista y rango recordados por pantalla) |
 | Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
 | Festivos (fondo del día, aviso al asignar) | `hooks/useHolidays.js` (`holidayOf(día)`) |
 | Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |
@@ -216,8 +216,8 @@ Igual en la web, el portal del deportista y el PDF:
 
 ## Calendario (Hoy y Agenda)
 
-- Planificador: alto propio (≈ cabecera + 5 filas) con scroll interno y sombra
-  inferior; filas de 60 px mínimo. Tarjetas (3 y 7 días): columnas de 460 px
+- Vista Clientes: alto propio (≈ cabecera + 5 filas) con scroll interno y sombra
+  inferior; filas de 60 px mínimo. Vista Calendario (3 y 7 días): columnas de 460 px
   con un único scroll vertical compartido y cabecera de día fija; tarjetas de
   ≈ 44 px. "+N más" solo en Mes (4 sesiones visibles). En Agenda ambos ocupan
   todo el alto disponible.

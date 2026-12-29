@@ -3,94 +3,19 @@
   width: 100%;
   max-width: 1600px;
   margin: 0 auto;
-  padding: 28px 32px 48px;
-}
-
-.today__header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-
-.today__date {
-  color: var(--gray-500);
-  font-size: 0.9375rem;
-}
-
-.today__date::first-letter {
-  text-transform: uppercase;
-}
-
-/* ─── Contadores de arriba (una línea, 38 px) ────────────── */
-.today__counters {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.today__counter {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 12px 0 14px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  text-decoration: none;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.today__counter::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--bar, var(--accent));
-}
-
-.today__counter:hover { border-color: var(--gray-300); background: var(--gray-50); }
-.today__counter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.today__counter-value {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--gray-900);
-  font-variant-numeric: tabular-nums;
-  min-width: 1.5ch;
-}
-
-.today__counter-label {
-  font-size: 0.8125rem;
-  color: var(--gray-600);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 8px 10px 16px;
 }
 
 /* Tarjetas debajo del calendario */
 .today__cards {
-  margin-top: 16px;
+  margin-top: 8px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 8px;
   align-items: stretch; /* misma altura en cada fila */
 }
 @media (max-width: 1099px) { .today__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 699px) { .today__cards { grid-template-columns: minmax(0, 1fr); } }
-
-.today__card--flash {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
 
 /* ─── Tarjetas ───────────────────────────────────────────── */
 .today__card {
@@ -345,7 +270,7 @@
 /* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 640px) {
   .today {
-    padding: 20px 16px 32px;
+    padding: 8px 12px 24px;
   }
 }
 
@@ -398,10 +323,6 @@
   height: 36px;
   padding: 0 12px !important;
   font-size: 0.8125rem !important;
-}
-
-@media (max-width: 760px) {
-  .today__counters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 
 .today__card-chevron { margin-left: auto; }

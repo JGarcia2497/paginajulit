@@ -3,10 +3,10 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 10px 12px 12px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -16,11 +16,11 @@
 .tm__bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   flex-wrap: wrap;
 }
 
-.tm__bar .seg { height: 30px; }
+.tm__bar .seg { height: 28px; }
 .tm__bar .seg--sm .seg__btn { font-size: 0.8125rem; padding: 0 10px; }
 .tm__bar .seg + .seg { margin-left: -2px; }
 
@@ -29,8 +29,8 @@
 .tm__icon {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
   background: var(--white);
@@ -49,7 +49,7 @@
 }
 
 .tm__today {
-  height: 30px;
+  height: 28px;
   padding: 0 12px;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
@@ -63,18 +63,23 @@
 .tm__today:hover:not(:disabled) { background: var(--gray-50); }
 .tm__today:disabled { color: var(--gray-400); cursor: default; }
 
-.tm__refreshing { font-size: 0.75rem; color: var(--gray-500); }
+/* "Actualizando": un punto que late, con su hueco reservado para que la barra no salte */
+.tm__refreshing { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+.tm__refreshing--on { background: var(--accent-ink); animation: tm-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes tm-pulse { from { opacity: 0.25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tm__refreshing--on { animation: none; } }
 
 .tm__filters { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.tm__filters .fsel { min-width: 170px; }
-.tm__filters .fsel--sm .fsel__trigger { height: 30px; font-size: 0.8125rem; }
+.tm__filters .fsel { min-width: 150px; }
+.tm__filters .fsel--sm .fsel__trigger { height: 28px; font-size: 0.8125rem; }
 
 .tm__search {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  min-width: 190px;
+  height: 28px;
+  width: 170px;
+  min-width: 0;
   padding: 0 10px;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
@@ -97,22 +102,30 @@
 .tm__state--inline { padding: 4px 0; text-align: left; font-size: 0.8125rem; }
 .tm__state--error { color: var(--red); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
+/* Leyenda: una línea de 16 px debajo de los controles; en pantallas anchas,
+   dentro de la misma barra, antes de los filtros. */
 .tm__legend {
+  flex: 1 1 100%;
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 0.75rem;
+  gap: 0 12px;
+  font-size: 0.6875rem;
+  line-height: 16px;
   color: var(--gray-600);
 }
-.tm__legend li { display: inline-flex; align-items: center; gap: 5px; }
+.tm__legend li { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+@media (min-width: 1500px) {
+  .tm__legend { flex: 0 1 auto; order: 1; margin-left: auto; gap: 0 10px; }
+  .tm__filters { order: 2; margin-left: 4px; }
+}
 .tm__dot { width: 8px; height: 8px; border-radius: 50%; }
-.tm__box { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--gray-200); }
+.tm__box { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--gray-200); }
 .tm__box--holiday { background: var(--red-soft); border-color: var(--red); }
 .tm__box--weekend { background: var(--gray-50); }
 .tm__box--today { background: var(--accent-soft); border-color: var(--accent); }
 
-/* ─── Planificador ─── */
+/* ─── Vista Clientes (planner) ─── */
 .tm__scrollwrap { position: relative; min-height: 0; display: flex; flex-direction: column; }
 .tm--fill .tm__scrollwrap { flex: 1; }
 /* Alto propio: cabecera + unas 5 filas; más clientes = scroll dentro del calendario */
@@ -221,7 +234,7 @@
 .pv__dot.pv__s--cancelled { background: transparent; border: 2px solid var(--state-color); }
 .pv--compact .pv__add { min-height: 44px; }
 
-/* ─── Tarjetas ─── */
+/* ─── Vista Calendario (cards) ─── */
 /* Alto fijo (unas 8 tarjetas por día) y un solo scroll vertical para todas las columnas */
 .tcv__cols {
   display: grid;

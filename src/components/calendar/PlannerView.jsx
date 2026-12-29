@@ -9,7 +9,7 @@ const INITIALS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const dow = (key) => (parseKey(key).getDay() + 6) % 7; // 0 = lunes
 
-/* Vista Planificador: una fila por cliente. En 3 y 7 días cada celda lista
+/* Vista "Clientes" (planner): una fila por cliente. En 3 y 7 días cada celda lista
    las sesiones como chips con su nombre; en Mes (28 días) cada sesión es un
    punto del color de su estado. Pulsar una celda vacía abre "Asignar sesión"
    con ese cliente y ese día. Los clientes sin nada en el rango salen primero,

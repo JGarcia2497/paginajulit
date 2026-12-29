@@ -6,7 +6,7 @@ import { toDateKey } from '../../utils/dateUtils';
 import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutResult';
 import TeamCalendar from '../calendar/TeamCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard, TodayCounters } from './TodayCards';
+import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard } from './TodayCards';
 import { lowWellness } from '../../utils/wellness';
 import InviteClientDialog from './InviteClientDialog';
 import { useStoredState } from '../../hooks/useStoredState';
@@ -225,7 +225,6 @@ export default function TodayDashboard() {
   // Asignar una sesión desde la cabecera.
   const [assignTarget, setAssignTarget] = useState(null); // { clientId, date }
   const [inviteOpen, setInviteOpen] = useState(false);
-  const upcoming = useMemo(() => ({ today: todayRows.items }), [todayRows.items]);
 
   // Tarjetas plegadas (se recuerdan en el navegador).
   const [folded, setFolded] = useStoredState('julit.hoy.tarjetasPlegadas', []);
@@ -233,19 +232,6 @@ export default function TodayDashboard() {
     collapsed: folded.includes(id),
     onToggle: () => setFolded(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])),
   });
-  const jumpTo = (id) => {
-    setFolded(prev => prev.filter(x => x !== id));
-    requestAnimationFrame(() => {
-      const el = document.getElementById(id);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      el?.querySelector('.today__card-toggle')?.focus({ preventScroll: true });
-      if (el) {
-        el.classList.add('today__card--flash');
-        setTimeout(() => el.classList.remove('today__card--flash'), 2200);
-      }
-    });
-  };
-
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
   const reloadAll = useCallback(() => { loadRecent(); loadToday(); }, [loadRecent, loadToday]);
   const { holidayOf } = useHolidays();
@@ -277,16 +263,6 @@ export default function TodayDashboard() {
             </button>
           </>
         }
-      />
-
-      <TodayCounters
-        onJump={jumpTo}
-        items={[
-          { id: 'hoy', label: 'Hoy entrenan', target: 'today-training', color: 'var(--accent-ink)', value: upcoming ? upcoming.today.filter(s => s.state !== 'cancelled').length : null },
-          { id: 'rev', label: 'Por revisar', target: 'today-review', color: 'var(--gold)', value: reviewState === 'ready' ? reviewAll.length : null },
-          { id: 'mol', label: 'Molestias 7 días', target: 'today-discomfort', color: 'var(--orange)', value: derived && derived.discomfort.state === 'ready' ? derived.discomfort.items.length : null },
-          { id: 'per', label: 'Perdidas 7 días', target: 'today-missed', color: 'var(--red)', value: derived && derived.missed.state === 'ready' ? derived.missed.items.length : null },
-        ]}
       />
 
       <TeamCalendar

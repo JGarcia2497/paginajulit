@@ -5,7 +5,7 @@
     height: calc(100dvh - var(--nav-h));
     display: flex;
     flex-direction: column;
-    padding-bottom: 8px;
+    padding: 8px 10px;
   }
 
   .agenda .agenda__header { flex-shrink: 0; }

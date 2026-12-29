@@ -4,7 +4,7 @@ import { WEEKDAYS_SHORT, formatLongDay, parseKey, STATE_LABELS } from '../today/
 const MONTH_MAX = 4;
 const dow = (key) => (parseKey(key).getDay() + 6) % 7;
 
-/* Vista Tarjetas: una columna por día (3 y 7 días) con las sesiones de todos
+/* Vista "Calendario" (cards): una columna por día (3 y 7 días) con las sesiones de todos
    los clientes como tarjetas; en Mes, la rejilla del mes natural con hasta 2
    sesiones por día ("+N más" abre el día); en el móvil, una lista por días.
    En 3 y 7 días las columnas tienen alto fijo y comparten un solo scroll

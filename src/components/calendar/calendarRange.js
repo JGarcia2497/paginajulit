@@ -5,8 +5,10 @@ import { toDateKey } from '../../utils/dateUtils';
    range: '3d' (ayer, hoy y mañana respecto al día de referencia),
           '7d' (semana de lunes a domingo) o 'month'.
    view:  'planner' (una fila por cliente) o 'cards' (una columna por día).
-   En Mes, el Planificador enseña 28 días desde el lunes de la semana de
-   referencia (la línea de días de la fase 7b) y Tarjetas, el mes natural. */
+   En la web se llaman "Clientes" y "Calendario" (fase 13); los valores
+   internos no cambian para no perder la vista recordada.
+   En Mes, Clientes enseña 28 días desde el lunes de la semana de
+   referencia (la línea de días de la fase 7b) y Calendario, el mes natural. */
 
 export const RANGES = [
   { value: '3d', label: '3 días' },
@@ -14,8 +16,8 @@ export const RANGES = [
   { value: 'month', label: 'Mes' },
 ];
 export const VIEWS = [
-  { value: 'planner', label: 'Planificador' },
-  { value: 'cards', label: 'Tarjetas' },
+  { value: 'planner', label: 'Clientes' },
+  { value: 'cards', label: 'Calendario' },
 ];
 
 export const PLANNER_MONTH_DAYS = 28;
