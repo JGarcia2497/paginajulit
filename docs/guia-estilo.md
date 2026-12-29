@@ -16,12 +16,16 @@ acaso".
 | Texto secundario (fechas, detalles, ayudas) | 13 px (`0.8125rem`) |
 | Etiquetas mínimas (leyendas, contadores) | 11-12 px, nunca menos |
 | Título de tarjeta | 15 px (`0.9375rem`), peso 600. **Nunca 700** |
-| Título de pantalla | El de `PageHeader` (20 px), no se cambia |
-| Filas de lista | 44-56 px de alto |
-| Controles (botones, campos, filtros) | 36-44 px de alto (32 px solo en barras muy densas) |
-| Relleno de tarjeta | 12-16 px |
-| Hueco entre tarjetas | 12-16 px |
+| Barra superior | 48 px (`--nav-h`; úsala siempre, nunca el número a mano) |
+| Cabecera de pantalla (`PageHeader`) | 40 px en una línea, título de 16 px, botones de 28 px (ficha del cliente: dos líneas, 56 px como mucho) |
+| Filas de lista | 44-56 px de alto; en tarjetas compactas, 26 px (una línea) o 40 px (dos) |
+| Controles (botones, campos, filtros) | 36-44 px de alto; 28 px en cabeceras y barras de controles de escritorio (36 en el móvil) |
+| Relleno de tarjeta | 12-16 px (Hoy y Agenda: 6-10 px) |
+| Hueco entre tarjetas | 12-16 px (Hoy y Agenda: 8 px) |
 
+- **Para compactar se cambian tamaños reales**, nunca con `zoom` ni
+  `transform: scale`.
+- El resto de pantallas irá pasando a estas medidas (fase 13).
 - Las cifras van con `font-variant-numeric: tabular-nums`.
 - Un contador o indicador no pasa de 64 px de alto.
 
@@ -47,7 +51,7 @@ acaso".
     hechas se rellenan de verde (`--green`) al marcarlas.
 - **El vacío no se pinta casilla a casilla.** Si a un cliente le falta
   algo (nada programado), el aviso va una sola vez en su fila, pequeño y
-  con la acción ("Nada programado · Asignar").
+  con la acción ("Sin sesiones · Asignar").
 - Estados de una sesión: siempre de `src/utils/sessionStatus.js`.
 
   | Estado | Color | Cuándo |
@@ -93,6 +97,11 @@ acaso".
 - Desplegar algo (una tarjeta, un grupo, un detalle) **no descoloca** lo
   demás: se despliega en su columna o encima (ventana, menú), nunca empujando
   las tarjetas de al lado.
+- **Tarjetas de alto fijo** (Hoy): una tarjeta no crece con lo que lleva
+  dentro ni mueve a las demás. Lo que no cabe, con scroll dentro
+  (`ui/ScrollShadow`, cabecera fija y sombra abajo si queda más), y un icono
+  de ampliar que abre una ventana con todos los elementos. Nada de "Ver todas
+  (N)" ni de plegar.
 - Tablas grandes (seguimiento de semanas): primera columna y cabecera fijas
   al hacer scroll; casillas del mismo ancho.
 
@@ -145,7 +154,9 @@ Igual en la web, el portal del deportista y el PDF:
 | Tipo de sesión en la lista / icono en calendarios | `ui/SessionKind.jsx` (`SessionKindTag` / `SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
 | Calendario de sesiones (Hoy y Agenda): Clientes / Calendario, 3 días / 7 días / Mes | `calendar/TeamCalendar.jsx` (un solo componente; vista y rango recordados por pantalla) |
-| Abrir / reprogramar / cancelar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
+| Abrir / reprogramar / cancelar / borrar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
+| Scroll propio con sombra abajo | `ui/ScrollShadow.jsx` |
+| Tarjeta de alto fijo con ventana ampliada (Hoy) | `today/TodayCards.jsx` (`TodayCard`, `TodayCardWindow`) con las filas de `today/TodayRows.jsx`, las mismas en las dos |
 | Festivos (fondo del día, aviso al asignar) | `hooks/useHolidays.js` (`holidayOf(día)`) |
 | Avisos | `toast.success()` / `toast.error()` / `toast.info()`; nunca `alert()` |
 | Preferencias de vista que se recuerdan | `hooks/useStoredState.js` |
@@ -163,14 +174,19 @@ Igual en la web, el portal del deportista y el PDF:
 
 - Anchas (hasta 1160 px, pantalla completa en el móvil): `modal--wide`.
 - Confirmar acciones destructivas: `window.confirm()`, salvo que haga falta
-  pedir algo más (p. ej. el motivo al cancelar una sesión), que va en una
-  ventana pequeña propia.
+  pedir o comprobar algo más (el motivo al cancelar una sesión, si tiene datos
+  al borrarla), que va en una ventana pequeña propia.
+- Ampliada de una tarjeta: cabecera azul (`--accent-soft`) con título, número y
+  buscador, hasta 1000 px de ancho y el 85 % del alto, dos columnas en
+  escritorio. Lo que se resuelve sale de la lista y la ventana sigue abierta.
 
 ## 9. Comprobación antes de cada commit
 
 1. `npm run build` sin errores (y `npm run lint`).
-2. Probar en local con emuladores a **1366×768**, **1440×900** y en **móvil
-   (390 px)**.
+2. Probar en local con emuladores a **1280×550** (la zona útil real de la
+   pantalla del entrenador: 1920×1080 con la escala de Windows ampliada),
+   **1366×768**, **1536×730** y en **móvil (390 px)**, en claro y en oscuro.
+   Texto de 11 px como mínimo y contraste 4,5:1.
 3. Consola del navegador **sin errores**.
 4. Lo ya guardado (sesiones, programas, asignaciones antiguas) **sigue
    abriéndose bien**.
@@ -217,11 +233,27 @@ Igual en la web, el portal del deportista y el PDF:
 
 ## Calendario (Hoy y Agenda)
 
-- Vista Clientes: alto propio (≈ cabecera + 5 filas) con scroll interno y sombra
-  inferior; filas de 60 px mínimo. Vista Calendario (3 y 7 días): columnas de 460 px
-  con un único scroll vertical compartido y cabecera de día fija; tarjetas de
-  ≈ 44 px. "+N más" solo en Mes (4 sesiones visibles). En Agenda ambos ocupan
-  todo el alto disponible.
+- **Mes: el mes entero, sin scroll** a 1280×550, también con 6 semanas. Las
+  semanas se reparten el alto que queda de ventana (hasta 130 px cada una).
+  Casilla: número de 11 px y sesiones de una línea de 14 px (barrita de 3 px y
+  cliente), tantas como quepan enteras; si hay más, la última línea es "+N más".
+- 3 y 7 días: 320 px en Hoy y todo el alto en Agenda, con un solo scroll y la
+  cabecera de día (28 px) fija. Tarjeta de sesión de dos líneas (≈ 37 px):
+  cliente, con el RPE a la derecha, y sesión. El estado, en la barrita y en el
+  `title`.
+- Vista Clientes: mismo alto; filas de 38 px, sesiones en una línea de 22 px,
+  columna del cliente de 172 px. Primera columna y cabecera fijas.
+- Móvil: lista por días, con tarjetas de tres líneas.
+
+## Hoy: mosaico de tarjetas
+
+- Tres columnas (1,25 · 1 · 1) y dos filas: Por revisar ocupa las dos filas de la
+  primera; arriba Hoy entrenan y Molestias, abajo Perdidas y Adherencia. Menos de
+  1000 px: dos columnas, con Por revisar a todo el ancho; móvil: una.
+- Alto fijo: 170 px las pequeñas y 348 px Por revisar. Cabecera de 28 px: título
+  (abre la ventana), número, periodo en gris y ampliar (`Maximize2`).
+- Fila de 26 px: barrita, cliente, detalle en gris recortado y dato a la derecha.
+  En Por revisar, dos líneas (40 px); el cuadro de responder se abre dentro.
 
 ## Mensajes y estado del cliente (fase 11)
 

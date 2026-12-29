@@ -6,16 +6,16 @@ import { toDateKey } from '../../utils/dateUtils';
 import { coachFeedbackOf, hasDiscomfort, isReviewed } from '../../utils/workoutResult';
 import TeamCalendar from '../calendar/TeamCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
-import { ReviewCard, DiscomfortCard, MissedCard, AdherenceCard, TrainingTodayCard } from './TodayCards';
+import { TodayCard, TodayCardWindow } from './TodayCards';
+import { AdherenceRow, DiscomfortRow, MissedRow, ReviewRow, TrainingRow } from './TodayRows';
 import { lowWellness } from '../../utils/wellness';
 import InviteClientDialog from './InviteClientDialog';
-import { useStoredState } from '../../hooks/useStoredState';
 import { addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
 import { assignmentToEvent, isActiveClient } from './planning';
 import { isTrackedClient } from '../../utils/clientState';
 import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
 import { useNavigate } from 'react-router-dom';
-import { CalendarPlus, Plus, UserPlus } from 'lucide-react';
+import { CalendarPlus, CalendarX, ChartColumn, Dumbbell, MessageSquare, Plus, TriangleAlert, UserPlus } from 'lucide-react';
 import PageHeader from '../ui/PageHeader';
 import './Today.css';
 import { useHolidays } from '../../hooks/useHolidays';
@@ -23,8 +23,9 @@ import { useHolidays } from '../../hooks/useHolidays';
 const capitalize = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
 /* Pantalla "Hoy" (/coach/today), la de entrada del entrenador.
-   Izquierda: calendario de todos sus deportistas. Derecha: lo que pide
-   atención (por revisar, molestias, perdidas, adherencia).
+   Arriba, el calendario de todos sus deportistas; debajo, un mosaico de
+   tarjetas de alto fijo con lo que pide atención (por revisar, hoy entrenan,
+   molestias, perdidas, adherencia), cada una con su ventana ampliada.
    Datos: fichas + asignaciones y resultados de los últimos 30 días (para las
    tarjetas) y el tramo visible del calendario, todo con consultas acotadas
    por fecha en Firestore y lanzadas en paralelo. */
@@ -139,7 +140,7 @@ export default function TodayDashboard() {
     const missed = assignments
       .filter(a => a.scheduledAt && a.scheduledAt >= weekAgo && a.scheduledAt < todayKey)
       .filter(a => a.status === 'missed' || a.status === 'pending' || a.status === 'in_progress')
-      .map(a => ({ id: a.id, clientId: a.clientId, clientName: nameOf(a.clientId), title: a.plannedSnapshot?.name || 'Sesión', dayKey: a.scheduledAt }))
+      .map(a => ({ ...assignmentToEvent(a, nameOf(a.clientId), todayKey), dayKey: a.scheduledAt }))
       .sort(byDateDesc);
 
     return {
@@ -172,8 +173,10 @@ export default function TodayDashboard() {
       await storage.saveWorkoutFeedback(item.result.id, text, reviewerName);
       markHandled(item.result.id);
       toast.success(`Feedback enviado a ${item.clientName}`);
+      return true;
     } catch (err) {
       toast.error('No se pudo enviar el feedback: ' + err.message);
+      return false;
     }
   };
 
@@ -183,8 +186,10 @@ export default function TodayDashboard() {
       await storage.reviewCheckin(item.checkin.id, text, reviewerName);
       setCheckinHandled(prev => new Set(prev).add(item.checkin.id));
       toast.success(text ? `Respuesta enviada a ${item.clientName}` : 'Check-in marcado como visto');
+      return true;
     } catch (err) {
       toast.error('No se pudo guardar: ' + err.message);
+      return false;
     }
   };
 
@@ -231,12 +236,6 @@ export default function TodayDashboard() {
   const [assignTarget, setAssignTarget] = useState(null); // { clientId, date }
   const [inviteOpen, setInviteOpen] = useState(false);
 
-  // Tarjetas plegadas (se recuerdan en el navegador).
-  const [folded, setFolded] = useStoredState('julit.hoy.tarjetasPlegadas', []);
-  const fold = (id) => ({
-    collapsed: folded.includes(id),
-    onToggle: () => setFolded(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])),
-  });
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
   const reloadAll = useCallback((info) => {
     if (info?.deletedId) setDeletedIds(prev => new Set(prev).add(info.deletedId));
@@ -251,8 +250,60 @@ export default function TodayDashboard() {
   const trainingItems = todayRows.items.filter(i => !deletedIds.has(String(i.assignmentId)));
 
   const clientsById = useMemo(() => new Map((recent.state === 'ready' && recent.clients.ok ? recent.clients.v : []).map(c => [String(c.id), c])), [recent]);
-  const loadingBlock = { state: 'loading', items: [] };
-  const block = (key) => derived ? derived[key] : loadingBlock;
+
+  // ── Tarjetas ── (la misma definición pinta la tarjeta y su ventana)
+  const block = (key) => (derived ? derived[key] : { state: 'loading', items: [] });
+  const resultKey = (i) => i.result.id;
+  const adherenceTotal = metrics?.aggregate?.adherencePercentage;
+  const adherenceItems = metrics?.clients || [];
+  const cards = [
+    {
+      id: 'review', title: 'Por revisar', icon: MessageSquare, subtitle: '30 días',
+      help: 'Sesiones completadas y check-ins semanales de los últimos 30 días sin feedback ni marca de vista. Los de bienestar bajo van primero.',
+      state: reviewState, error: reviewError, items: reviewAll, count: reviewAll.length, empty: 'Todo revisado.',
+      onRetry: () => { loadRecent(); loadWellness(); },
+      keyOf: (i) => (i.kind === 'checkin' ? `c-${i.checkin.id}` : `s-${i.result.id}`),
+      row: (i) => (
+        <ReviewRow item={i} todayKey={todayKey}
+          onSeen={i.kind === 'checkin' ? (it) => handleCheckinReview(it, '') : handleMarkSeen}
+          onReply={i.kind === 'checkin' ? handleCheckinReview : handleReply} />
+      ),
+    },
+    {
+      id: 'training', title: 'Hoy entrenan', icon: Dumbbell,
+      help: 'Clientes con sesión hoy (las canceladas no cuentan). Pulsa una para abrirla, reprogramarla, cancelarla o borrarla.',
+      state: todayRows.state, error: todayRows.error, items: trainingItems,
+      count: trainingItems.filter(i => i.state !== 'cancelled').length, empty: 'Nadie tiene sesión hoy.',
+      onRetry: loadToday, keyOf: (i) => i.id,
+      row: (i) => <TrainingRow item={i} onOpen={sessionActions.openMenu} />,
+    },
+    {
+      id: 'discomfort', title: 'Molestias', icon: TriangleAlert, subtitle: '7 días',
+      help: 'Molestias marcadas por los clientes en los últimos 7 días.',
+      ...block('discomfort'), count: block('discomfort').items.length, empty: 'Nadie ha marcado molestias.',
+      onRetry: () => loadRecent(), keyOf: resultKey,
+      row: (i) => <DiscomfortRow item={i} todayKey={todayKey} />,
+    },
+    {
+      id: 'missed', title: 'Perdidas', icon: CalendarX, subtitle: '7 días',
+      help: 'Sesiones sin hacer de los últimos 7 días (las canceladas no cuentan).',
+      ...block('missed'), count: block('missed').items.length, empty: 'Ninguna sesión perdida.',
+      onRetry: () => loadRecent(), keyOf: (i) => i.id,
+      row: (i) => <MissedRow item={i} todayKey={todayKey} client={clientsById.get(String(i.clientId))} onOpen={sessionActions.openMenu} />,
+    },
+    {
+      id: 'adherence', title: 'Adherencia', icon: ChartColumn,
+      subtitle: adherenceTotal !== null && adherenceTotal !== undefined ? `30 días · ${Math.round(adherenceTotal)}% de media` : '30 días',
+      help: 'Sesiones completadas sobre programadas en los últimos 30 días (sin contar las canceladas).',
+      state: !derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading'),
+      error: derived?.adherence.error, items: adherenceItems, count: adherenceItems.length, empty: 'Sin sesiones en los últimos 30 días.',
+      onRetry: () => loadRecent(), keyOf: (i) => i.clientId,
+      row: (i) => <AdherenceRow item={i} />,
+    },
+  ];
+  const [expandedId, setExpandedId] = useState(null);
+  const closeExpanded = useCallback(() => setExpandedId(null), []);
+  const expanded = cards.find(c => c.id === expandedId);
 
   return (
     <section className="today" aria-labelledby="today-title">
@@ -287,22 +338,12 @@ export default function TodayDashboard() {
         deletedIds={deletedIds}
       />
 
-      <div className="today__cards" aria-label="Pendiente de atención">
-        <TrainingTodayCard state={todayRows.state} error={todayRows.error}
-          items={trainingItems} onOpen={sessionActions.openMenu} onRetry={loadToday} {...fold('today-training')} />
-        <ReviewCard state={reviewState} error={reviewError} items={reviewAll} todayKey={todayKey}
-          onReply={handleReply} onMarkSeen={handleMarkSeen} onReviewCheckin={handleCheckinReview}
-          onRetry={() => { loadRecent(); loadWellness(); }} {...fold('today-review')} />
-        <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={() => loadRecent()} {...fold('today-discomfort')} />
-        <MissedCard {...block('missed')} todayKey={todayKey} clientsById={clientsById} onRetry={() => loadRecent()} {...fold('today-missed')} />
-        <AdherenceCard
-          {...fold('today-adherence')}
-          state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}
-          error={derived?.adherence.error}
-          metrics={metrics}
-          onRetry={() => loadRecent()}
-        />
+      <div className="today__cards" role="group" aria-label="Pendiente de atención">
+        {cards.map(card => <TodayCard key={card.id} card={card} onExpand={() => setExpandedId(card.id)} />)}
       </div>
+
+      {/* Antes de `layer`: el menú y las ventanas de sesión se abren encima */}
+      {expanded && <TodayCardWindow key={expanded.id} card={expanded} blocked={sessionActions.busy} onClose={closeExpanded} />}
 
       {sessionActions.layer}
 

@@ -14,3 +14,5 @@
   z-index: 5;
 }
 .sshadow--more::after { opacity: 1; }
+/* En oscuro, la misma sombra no se vería sobre el fondo casi negro */
+[data-theme="dark"] .sshadow::after { background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.6)); }
