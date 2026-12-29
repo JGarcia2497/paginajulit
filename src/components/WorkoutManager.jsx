@@ -6,8 +6,9 @@ import WorkoutBuilderView from './WorkoutBuilderView';
 import WorkoutAssignmentModal from './WorkoutAssignmentModal';
 import WorkoutPreviewModal from './WorkoutPreviewModal';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Tags, Plus, Search, LayoutGrid, Rows3, PanelLeftOpen, Send, Pencil, Copy, FileDown, Trash2, User } from 'lucide-react';
-import WorkoutFolders from './WorkoutFolders';
+import { Tags, Plus, Search, LayoutGrid, Rows3, X, Send, Pencil, Copy, FileDown, Trash2, User } from 'lucide-react';
+import GroupChips from './ui/GroupChips';
+import SessionTable from './SessionTable';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
 import { formatDate } from '../utils/dateUtils';
@@ -16,7 +17,7 @@ import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
 import './WorkoutManager.css';
 import './WorkoutList.css';
-import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
+import { loadGroupCatalog, getTagIds, workoutTaggedWith } from '../utils/clientGroups';
 import FilterSelect from './ui/FilterSelect';
 import { buildFolderSections } from '../utils/folderSections';
 import { SessionKindTag } from './ui/SessionKind';
@@ -60,11 +61,9 @@ export default function WorkoutManager() {
   // constructor de verdad.
   const [previewWorkout, setPreviewWorkout] = useState(null);
 
-  // Vista (tarjetas o filas), grupos abiertos y panel plegado: se recuerdan
-  // en este navegador.
-  const [view, setView] = useStoredState('julit.sesiones.vista', 'grid');
-  const [openFolders, setOpenFolders] = useStoredState('julit.sesiones.gruposAbiertos', {});
-  const [foldersCollapsed, setFoldersCollapsed] = useStoredState('julit.sesiones.panelPlegado', false);
+  // Vista (lista o tarjetas): se recuerda en este navegador. Clave nueva: desde
+  // la fase 16-17 la vista de entrada es la lista.
+  const [view, setView] = useStoredState('julit.sesiones.vistaLista', 'rows');
 
   // Grupos, subgrupos y clientes: para las carpetas y las etiquetas
   const [groups, setGroups] = useState([]);
@@ -180,11 +179,6 @@ export default function WorkoutManager() {
   };
 
   // --- Carpetas y etiquetas ---
-  const clientFullName = (id) => {
-    const c = clients.find(cl => String(cl.id) === String(id));
-    return c ? `${c.firstName} ${c.lastName}` : null;
-  };
-
   const isUntagged = (w) => {
     const t = getTagIds(w);
     return t.groupIds.length === 0 && t.subgroupIds.length === 0 && t.clientIds.length === 0;
@@ -198,18 +192,11 @@ export default function WorkoutManager() {
     return true;
   };
 
-  // Secciones del panel de grupos (ver utils/folderSections.js)
+  // Chips de grupo (ver utils/folderSections.js)
   const folderSections = useMemo(
     () => buildFolderSections(workouts, groups, subgroups, clients),
     [workouts, groups, subgroups, clients]
   );
-
-  const folderLabel = (() => {
-    if (folder === 'all') return 'Todas las sesiones';
-    if (folder === 'none') return 'Sin etiquetar';
-    if (folder.startsWith('c:')) return clientFullName(folder.slice(2)) || 'Cliente';
-    return groupDisplayName(folder.slice(2), groups, subgroups) || 'Grupo';
-  })();
 
   // --- Filtrado ---
   const filteredWorkouts = useMemo(() => {
@@ -293,7 +280,7 @@ export default function WorkoutManager() {
             </div>
             {/* En tarjetas la línea de etiquetas siempre ocupa su sitio, para que
                 descripción, fecha y acciones queden a la misma altura en todas. */}
-            {chips.length === 0 && view === 'grid' && <div className="wl__chips" aria-hidden="true" />}
+            {chips.length === 0 && <div className="wl__chips" aria-hidden="true" />}
             {chips.length > 0 && (
               <div className="gp__chips wl__chips">
                 {chips.map(t => (
@@ -306,9 +293,7 @@ export default function WorkoutManager() {
             )}
           </div>
         </div>
-        <p className={`wl__cell wl__desc ${w.description ? '' : 'wl__desc--empty'}`}>
-          {w.description || 'Sin descripción'}
-        </p>
+        <p className="wl__cell wl__desc">{w.description}</p>
         <p className="wl__cell wl__date">
           <span className="wl__date-label">Creada el </span>
           <time dateTime={w.createdAt || undefined}>{w.createdAt ? formatDate(w.createdAt) : '—'}</time>
@@ -377,47 +362,26 @@ export default function WorkoutManager() {
           <button type="button" className="wl__btn" onClick={loadData}>Reintentar</button>
         </div>
       ) : (
-        <div className={`wl__layout ${foldersCollapsed ? 'wl__layout--collapsed' : ''}`}>
-          {!foldersCollapsed && (
-            <WorkoutFolders
-              sections={folderSections}
-              folder={folder}
-              onSelect={(key) => { setFolder(key); setShowAllWorkouts(false); }}
-              open={openFolders}
-              onToggle={(id) => setOpenFolders(prev => ({ ...prev, [id]: !prev[id] }))}
-              onCollapse={() => setFoldersCollapsed(true)}
-            />
-          )}
+        <div className="wl__main">
+            <div className="wl__chipbar">
+              <GroupChips sections={folderSections} value={folder} onChange={(key) => { setFolder(key); setShowAllWorkouts(false); }} />
+              <p className="sr-only" aria-live="polite">{filteredWorkouts.length} sesi{filteredWorkouts.length === 1 ? 'ón' : 'ones'}</p>
 
-          <div className="wl__main">
-            <div className="wl__toolbar">
-              {foldersCollapsed && (
-                <button type="button" className="wl__btn" onClick={() => setFoldersCollapsed(false)} aria-label="Mostrar el panel de grupos">
-                  <PanelLeftOpen size={15} strokeWidth={2} aria-hidden="true" />
-                  Grupos
-                </button>
-              )}
-              <p className="wl__count" aria-live="polite">
-                <strong>{folderLabel}</strong> · {filteredWorkouts.length} sesi{filteredWorkouts.length === 1 ? 'ón' : 'ones'}
-              </p>
-
-              {selectedIds.length > 0 && (
+              {selectedIds.length > 0 ? (
                 <div className="wl__bulk">
                   <span>{selectedIds.length} seleccionada{selectedIds.length === 1 ? '' : 's'}</span>
-                  <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignWorkoutIds(selectedIds)}>
-                    Asignar seleccionadas
-                  </button>
-                  <button type="button" className="wl__btn wl__btn--danger" onClick={handleBulkDeleteWorkouts}>
-                    Eliminar seleccionadas
-                  </button>
+                  <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignWorkoutIds(selectedIds)}>Asignar</button>
+                  <button type="button" className="wl__btn wl__btn--danger" onClick={handleBulkDeleteWorkouts}>Borrar</button>
+                  <button type="button" className="wl__btn wl__btn--icon" onClick={() => setSelectedIds([])} title="Quitar la selección" aria-label="Quitar la selección"><X size={15} strokeWidth={2} aria-hidden="true" /></button>
                 </div>
-              )}
-
+              ) : (
               <div className="wl__tools">
-                <label className="wl__select-all">
-                  <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
-                  Seleccionar todas
-                </label>
+                {view === 'grid' && (
+                  <label className="wl__select-all">
+                    <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+                    Todas
+                  </label>
+                )}
                 <FilterSelect
                   size="sm"
                   className="wl__kind-filter"
@@ -433,21 +397,17 @@ export default function WorkoutManager() {
                   onChange={e => setSortOrder(e.target.value)}
                   aria-label="Ordenar sesiones"
                 >
-                  <option value="recent">Más recientes</option>
-                  <option value="name">Alfabético (A-Z)</option>
-                  <option value="updated">Últimas modificadas</option>
+                  <option value="recent">Recientes</option>
+                  <option value="name">A-Z</option>
+                  <option value="updated">Modificadas</option>
                 </select>
-                <div className="wl__views" role="group" aria-label="Vista de la lista">
-                  <button type="button" className={`wl__view ${view === 'grid' ? 'wl__view--active' : ''}`} aria-pressed={view === 'grid'} onClick={() => setView('grid')} title="Vista en tarjetas">
-                    <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />
-                    <span className="sr-only">Tarjetas</span>
-                  </button>
-                  <button type="button" className={`wl__view ${view === 'rows' ? 'wl__view--active' : ''}`} aria-pressed={view === 'rows'} onClick={() => setView('rows')} title="Vista en filas">
-                    <Rows3 size={16} strokeWidth={2} aria-hidden="true" />
-                    <span className="sr-only">Filas</span>
-                  </button>
-                </div>
+                {/* Un solo botón: enseña la vista a la que se pasa. */}
+                <button type="button" className="wl__viewbtn" onClick={() => setView(view === 'grid' ? 'rows' : 'grid')}
+                  title={view === 'grid' ? 'Ver en lista' : 'Ver en tarjetas'} aria-label={view === 'grid' ? 'Ver en lista' : 'Ver en tarjetas'}>
+                  {view === 'grid' ? <Rows3 size={16} strokeWidth={2} aria-hidden="true" /> : <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />}
+                </button>
               </div>
+              )}
             </div>
 
             {filteredWorkouts.length === 0 ? (
@@ -457,17 +417,25 @@ export default function WorkoutManager() {
               </div>
             ) : (
               <>
-                {view === 'rows' && (
-                  <div className="wl__rows-head" aria-hidden="true">
-                    <span>Sesión</span>
-                    <span>Descripción</span>
-                    <span>Creada</span>
-                    <span>Acciones</span>
-                  </div>
+                {view === 'rows' ? (
+                  <SessionTable
+                    workouts={visibleWorkouts}
+                    chipsOf={w => workoutTagChips(w, groups, subgroups, clients)}
+                    selectedIds={selectedIds}
+                    onToggle={toggleSelected}
+                    onToggleAll={toggleSelectAllVisible}
+                    onOpen={setPreviewWorkout}
+                    onAssign={w => setAssignWorkoutIds([w.id])}
+                    onEdit={handleOpenEdit}
+                    onDuplicate={handleDuplicateWorkout}
+                    onPdf={handleDownloadTemplatePdf}
+                    onDelete={w => handleDeleteWorkout(w.id, w.name)}
+                  />
+                ) : (
+                  <ul className="wl__list wl__list--grid" aria-label="Sesiones">
+                    {visibleWorkouts.map(renderItem)}
+                  </ul>
                 )}
-                <ul className={`wl__list wl__list--${view}`} aria-label="Sesiones">
-                  {visibleWorkouts.map(renderItem)}
-                </ul>
 
                 {!showAllWorkouts && filteredWorkouts.length > WORKOUTS_PAGE_SIZE && (
                   <button type="button" className="wl__btn wl__more" onClick={() => setShowAllWorkouts(true)}>
@@ -476,7 +444,6 @@ export default function WorkoutManager() {
                 )}
               </>
             )}
-          </div>
         </div>
       )}
 

@@ -68,6 +68,7 @@ seguridad va en `firestore.rules`:
   Las rutas antiguas (`/coach/library`, `/coach/users`) redirigen. Dentro de
   rutas con `*` usa siempre rutas absolutas en `Navigate` y `NavLink`.
   Cada pantalla se carga con `React.lazy`, dentro de un `ErrorBoundary`.
+- Lista de sesiones (fase 16-17 · parte 3): `SessionTable` (una tabla, filas de 31 px; en el móvil dos líneas por sesión; a 1280×550 se ven 12) con la vista de tarjetas como opción (`julit.sesiones.vistaLista`). Los grupos se filtran con `ui/GroupChips` (una sola fila; los que no caben, en "Más"; menú con scroll propio), alimentado por `buildFolderSections`. El panel lateral `WorkoutFolders` queda solo en Ciclos y Programas.
 - Catálogos (categorías de ejercicios, tests, grupos/etiquetas): se
   gestionan en Ajustes → Catálogos; el resto de pantallas enlaza allí con
   `catalogPath()` de `src/utils/catalogLinks.js`. Excepción: las categorías

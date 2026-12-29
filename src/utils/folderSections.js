@@ -5,7 +5,7 @@ function stripAccents(str) {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-/* Secciones del panel de grupos (WorkoutFolders) de una lista de elementos
+/* Secciones de grupos (chips de Sesiones, panel de Ciclos y Programas) de una lista de elementos
    etiquetados (sesiones, ciclos): Todos · un desplegable por grupo (con sus
    subgrupos) · subgrupos sueltos · Clientes (desplegable) · Sin etiquetar.
    Los elementos llevan `tags` { groupIds, subgroupIds, clientIds }. */
@@ -54,10 +54,11 @@ export function buildFolderSections(items, groups, subgroups, clients) {
     const base = groupSection(clientesGroup);
     const children = [...(base.children || []), ...clientItems];
     secs.push(children.length > 0
-      ? { ...base, id: `g-${clientesGroup.id}`, children }
-      : base);
+      ? { ...base, id: `g-${clientesGroup.id}`, children, clients: true }
+      : { ...base, clients: true });
   } else if (clientItems.length > 0) {
-    secs.push({ id: 'clients', label: 'Clientes', children: clientItems });
+    secs.push({ id: 'clients', label: 'Clientes', children: clientItems, clients: true,
+      count: items.filter(w => getTagIds(w).clientIds.some(id => nameOf(id))).length });
   }
   secs.push({
     key: 'none',

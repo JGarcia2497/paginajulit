@@ -153,6 +153,8 @@ Igual en la web, el portal del deportista y el PDF:
 | Barrita de una estación del Mixto (Cardio/Fuerza) | `.station-bar` (`index.css`) + `stationKind()` |
 | Tipo de sesión en la lista / icono en calendarios | `ui/SessionKind.jsx` (`SessionKindTag` / `SessionKindIcon`) |
 | Estado de una sesión | `utils/sessionStatus.js` |
+| Filtrar una lista por grupo en una fila | `ui/GroupChips.jsx` (chips con contador, menú de subgrupos y "Más") |
+| Ejercicios de una sesión, en solo lectura | `ui/SessionBlocks.jsx` |
 | Calendario de sesiones (Hoy y Agenda): Clientes / Calendario, 3 días / 7 días / Mes | `calendar/TeamCalendar.jsx` (un solo componente; vista y rango recordados por pantalla) |
 | Abrir / reprogramar / cancelar / borrar una sesión | `calendar/useSessionActions.jsx` (menú `SessionMenu` y aviso con "Deshacer") |
 | Scroll propio con sombra abajo | `ui/ScrollShadow.jsx` |

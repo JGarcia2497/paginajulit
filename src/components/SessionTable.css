@@ -1,0 +1,76 @@
+/* Lista de sesiones en tabla (SessionTable.jsx): cabecera 26 px, filas 31 px */
+.st__box { background: var(--white); border: 1px solid var(--gray-200); border-radius: 8px; overflow: hidden; }
+.st { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.st th { height: 26px; padding: 0 8px 0 0; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; text-align: left; color: var(--gray-600); }
+.st td { height: 31px; padding: 0 8px 0 0; font-size: 12.5px; color: var(--gray-600); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st tbody tr { cursor: pointer; }
+.st tbody tr + tr td { border-top: 1px solid var(--gray-100); }
+.st tbody tr:hover td { background: var(--gray-50); }
+.st tbody tr.st__row--on td { background: var(--accent-soft); }
+.st__c-check { width: 40px; }
+.st .st__c-check { padding: 0 0 0 11px; line-height: 0; }
+.st__c-check input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
+.st__c-name { width: 24%; }
+.st__c-group { width: 150px; }
+.st__c-date { width: 72px; font-variant-numeric: tabular-nums; }
+.st__c-act { width: 206px; }
+.st__name-box { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.st__name { min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.st__name:hover { text-decoration: underline; }
+.st__tags { display: flex; align-items: center; gap: 4px; }
+.st__tag { min-width: 0; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-text); font-size: 11.5px; }
+.st__tag > span { overflow: hidden; text-overflow: ellipsis; }
+.st__row--on .st__tag { background: var(--white); }
+.st__more { flex: none; font-size: 11.5px; color: var(--gray-600); }
+.st__acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.st__assign { display: inline-flex; align-items: center; gap: 5px; height: 24px; margin-right: 4px; padding: 0 9px; border: 0; border-radius: 6px; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.st__row--on .st__assign { background: var(--white); }
+.st__assign:hover, .st__row--on .st__assign:hover { background: var(--accent); color: var(--on-accent); }
+.st__icon { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--gray-600); cursor: pointer; }
+.st__icon:hover { background: var(--gray-200); color: var(--gray-900); }
+.st__name:focus-visible, .st__assign:focus-visible, .st__icon:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Barra de encima: chips de grupo, tipo, orden y vista */
+.wl__chipbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.wl__chipbar .wl__tools { flex: none; flex-wrap: nowrap; gap: 6px; }
+.wl__chipbar .wl__sort, .wl__chipbar .fsel__trigger { height: 28px; }
+.wl__chipbar .wl__kind-filter { width: 92px; }
+.wl__chipbar .wl__sort { width: 118px; padding: 0 6px; }
+.wl__viewbtn { width: 34px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); color: var(--gray-700); cursor: pointer; }
+.wl__viewbtn:hover { background: var(--gray-50); }
+.wl__viewbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wl__chipbar .wl__bulk { flex: none; white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  .st__c-desc { display: none; }
+  .st__c-name { width: auto; }
+}
+@media (max-width: 768px) {
+  .wl__chipbar { flex-wrap: wrap; }
+  .wl__chipbar .wl__tools { width: 100%; }
+  .wl__chipbar .wl__kind-filter, .wl__chipbar .wl__sort { flex: 1; width: auto; }
+  .wl__chipbar .wl__sort, .wl__chipbar .fsel__trigger, .wl__viewbtn { height: 36px; }
+  .wl__viewbtn { width: 40px; }
+  .wl__chipbar .wl__bulk { width: 100%; }
+  .wl__chipbar .wl__bulk .wl__btn { height: 36px; }
+  /* Dos líneas por sesión: nombre y fecha; grupo, descripción y acciones */
+  .st, .st thead, .st tbody { display: block; }
+  .st thead tr { display: flex; align-items: center; height: 32px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
+  .st thead th { width: auto; height: auto; border: 0; }
+  .st thead .st__c-check { width: 38px; padding-left: 10px; }
+  .st thead th:nth-child(n + 3) { display: none; }
+  .st tbody tr { display: grid; grid-template-columns: 38px auto minmax(0, 1fr) auto auto; grid-template-areas: 'check name name name date' 'check group desc act act'; align-items: center; padding: 4px 8px 2px 0; }
+  .st tbody tr + tr { border-top: 1px solid var(--gray-200); }
+  .st tbody tr + tr td { border-top: 0; }
+  .st tbody td { width: auto; height: auto; min-width: 0; padding: 0; }
+  .st tbody .st__c-check { grid-area: check; align-self: stretch; display: grid; place-items: center; padding: 0; overflow: visible; }
+  .st__c-check input { width: 18px; height: 18px; }
+  .st tbody .st__c-name { grid-area: name; }
+  .st tbody .st__c-date { grid-area: date; padding-left: 8px; }
+  .st tbody .st__c-group { grid-area: group; max-width: 110px; }
+  .st tbody .st__c-desc { grid-area: desc; display: block; padding: 0 6px; font-size: 12px; }
+  .st tbody .st__c-act { grid-area: act; }
+  .st__name { font-size: 14px; line-height: 24px; }
+  .st__icon { width: 32px; height: 36px; }
+  .st__assign { height: 30px; }
+}
