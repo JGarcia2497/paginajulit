@@ -5,7 +5,7 @@ import FilterSelect from '../ui/FilterSelect';
 import { toast } from '../../utils/toast';
 import {
   SECTIONS, sectionById, sectionHasContent, newAssessmentFrom, clientPatch,
-  latestAssessment, draftAssessment, todayKey, parseQuantValue, emptyAssessment, fillFromClient,
+  latestAssessment, draftAssessment, todayKey, parseQuantValue, assessmentForEdit, quantForNew,
 } from '../../utils/assessments';
 import './assessment.css';
 
@@ -15,7 +15,7 @@ import './assessment.css';
 
 const AUTOSAVE_MS = 1200;
 
-function AutoTextarea({ id, value, onChange, placeholder }) {
+function AutoTextarea({ id, value, onChange }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -23,7 +23,7 @@ function AutoTextarea({ id, value, onChange, placeholder }) {
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [value]);
-  return <textarea ref={ref} id={id} className="af__input af__textarea" rows={2} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />;
+  return <textarea ref={ref} id={id} className="af__input af__textarea" rows={2} value={value} onChange={e => onChange(e.target.value)} />;
 }
 
 function FieldInput({ field, id, value, onChange }) {
@@ -40,8 +40,8 @@ function FieldInput({ field, id, value, onChange }) {
     );
   }
   if (field.kind === 'readonly') return <input id={id} type="text" className="af__input" value={v} readOnly />;
-  if (field.kind === 'text') return <input id={id} type="text" className="af__input" value={v} placeholder={field.placeholder} onChange={e => onChange(e.target.value)} />;
-  return <AutoTextarea id={id} value={v} placeholder={field.placeholder} onChange={onChange} />;
+  if (field.kind === 'text') return <input id={id} type="text" className="af__input" value={v} onChange={e => onChange(e.target.value)} />;
+  return <AutoTextarea id={id} value={v} onChange={onChange} />;
 }
 
 // Primera valoración sin nada anterior: se copia a texto lo que ya había en la
@@ -87,9 +87,9 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
       const draft = draftAssessment(list);
       let start;
       if (options?.section && last) {
-        start = { ...last, sections: fillFromClient({ ...emptyAssessment().sections, ...last.sections }, client), quant: (last.quant || []).map(q => ({ ...q })) };
+        start = assessmentForEdit(last, client);
       } else if (draft) {
-        start = { ...draft, sections: fillFromClient({ ...emptyAssessment().sections, ...draft.sections }, client) };
+        start = assessmentForEdit(draft, client);
       } else {
         const base = newAssessmentFrom(last, client);
         if (!last) {
@@ -99,7 +99,7 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
           });
         }
         // Los tests se copian sin valor: los resultados anteriores no se tocan.
-        base.quant = base.quant.map(q => ({ testDefinitionId: q.testDefinitionId, name: q.name, unit: q.unit, value: '', date: todayKey(), prev: q.value ?? '' }));
+        base.quant = quantForNew(base.quant, todayKey());
         start = { id: null, status: 'draft', date: null, ...base };
       }
       if (cancelled) return;
@@ -236,10 +236,10 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
               {doc.quant.length === 0 && <p className="af__hint">Elige los tests que has medido. Se guardan en el seguimiento del deportista.</p>}
               {doc.quant.map((q, i) => (
                 <div key={q.testDefinitionId} className="af__quant-row">
-                  <span className="af__quant-name">{q.name}</span>
+                  <span className="af__quant-name">{q.name}{q.prev !== undefined && q.prev !== '' && <span className="af__quant-prev"> antes {q.prev}</span>}</span>
                   <label className="af__quant-field">
                     <span className="af__label">Valor{q.unit ? ` (${q.unit})` : ''}</span>
-                    <input className="af__input" inputMode="decimal" value={q.value ?? ''} placeholder={q.prev !== undefined && q.prev !== '' ? `Anterior: ${q.prev}` : 'Ej.: 85'} onChange={e => setQuant(i, { value: e.target.value })} />
+                    <input className="af__input" inputMode="decimal" value={q.value ?? ''} onChange={e => setQuant(i, { value: e.target.value })} />
                   </label>
                   <label className="af__quant-field">
                     <span className="af__label">Fecha</span>

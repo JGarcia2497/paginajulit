@@ -14,50 +14,62 @@ import { toDateKey } from './dateUtils';
  *  'readonly' (se rellena desde la ficha y no se edita aquí).
  *  `client`: el campo de la ficha del cliente con el que se sincroniza.
  *  `derive`: cómo sacar el valor de la ficha cuando no es un campo suelto.
- *  `extra`: campo antiguo que solo se enseña si ya tiene contenido. */
+ *  `extra`: campo antiguo que solo se enseña si ya tiene contenido.
+ *  Los `id` y las `key` están guardados en todas las valoraciones: no se
+ *  cambian. En pantalla y en el PDF se agrupan en las 4 partes de PARTS. */
 export const SECTIONS = [
-  { id: 'personal', label: 'Info y datos personales', fields: [
+  { id: 'personal', label: 'Datos personales', fields: [
     { key: 'name', label: 'Nombre', kind: 'readonly', derive: (c) => [c?.firstName, c?.lastName].filter(Boolean).join(' ') },
-    { key: 'phone', label: 'Teléfono', kind: 'text', placeholder: '600 11 22 33', client: 'phone' },
-    { key: 'email', label: 'Email', kind: 'text', placeholder: 'nombre@correo.com', client: 'email' },
+    { key: 'phone', label: 'Teléfono', kind: 'text', client: 'phone' },
+    { key: 'email', label: 'Email', kind: 'text', client: 'email' },
     { key: 'birthDate', label: 'Fecha de nacimiento', kind: 'date', client: 'birthDate' },
     { key: 'gender', label: 'Sexo', kind: 'gender', client: 'gender' },
-    { key: 'height', label: 'Altura (cm)', kind: 'text', placeholder: 'Ej.: 172', client: 'height' },
-    { key: 'weight', label: 'Peso (kg)', kind: 'text', placeholder: 'Ej.: 68,5', client: 'weight' },
-    { key: 'occupation', label: 'Profesión o actividad diaria', placeholder: 'Ej.: trabaja sentado 8 horas; va al trabajo en bici', client: 'occupation' },
-  ] },
-  { id: 'availability', label: 'Disponibilidad', fields: [
-    { key: 'days', label: 'Días y horarios disponibles', placeholder: 'Ej.: lunes, miércoles y viernes por la mañana' },
-    { key: 'equipment', label: 'Material y sitio disponibles', placeholder: 'Ej.: gimnasio del club con barra, mancuernas y bicicleta' },
-    { key: 'sessionTime', label: 'Tiempo por sesión', kind: 'text', placeholder: 'Ej.: 60 minutos' },
+    { key: 'height', label: 'Altura (cm)', kind: 'text', client: 'height' },
+    { key: 'weight', label: 'Peso (kg)', kind: 'text', client: 'weight' },
+    { key: 'occupation', label: 'Profesión o actividad diaria', client: 'occupation' },
   ] },
   { id: 'sport', label: 'Deporte', fields: [
-    { key: 'sport', label: 'Deporte', kind: 'text', placeholder: 'Ej.: balonmano', client: 'sport' },
-    { key: 'strengthExperience', label: 'Experiencia', placeholder: 'Ej.: 2 años con barra, sentadilla y peso muerto', client: 'strengthExperience' },
-    { key: 'position', label: 'Posición', kind: 'text', placeholder: 'Ej.: central', client: 'position' },
-    { key: 'level', label: 'Nivel', kind: 'text', placeholder: 'Ej.: 1ª Nacional', client: 'level' },
-    { key: 'sessionsPerWeek', label: 'Sesiones a la semana', kind: 'text', placeholder: 'Ej.: 4 de equipo y 2 de fuerza', client: 'sessionsPerWeek' },
-  ] },
-  { id: 'goals', label: 'Objetivos', fields: [
-    { key: 'text', label: 'Objetivos', placeholder: 'Ej.: ganar fuerza en tren inferior y volver a competir en enero' },
+    { key: 'sport', label: 'Deporte', kind: 'text', client: 'sport' },
+    { key: 'position', label: 'Posición', kind: 'text', client: 'position' },
+    { key: 'level', label: 'Nivel', kind: 'text', client: 'level' },
+    { key: 'sessionsPerWeek', label: 'Sesiones a la semana', kind: 'text', client: 'sessionsPerWeek' },
+    { key: 'strengthExperience', label: 'Experiencia', client: 'strengthExperience' },
   ] },
   { id: 'injuries', label: 'Historial de lesiones', fields: [
-    { key: 'previous', label: 'Lesiones previas', placeholder: 'Ej.: esguince de tobillo izquierdo en 2023; rotura de ligamento cruzado en 2021' },
-    { key: 'current', label: 'Lesiones y molestias actuales', placeholder: 'Ej.: dolor en la rodilla derecha al bajar escaleras, desde octubre' },
+    { key: 'previous', label: 'Lesiones previas' },
+    { key: 'current', label: 'Lesiones y molestias actuales' },
+  ] },
+  { id: 'goals', label: 'Objetivos', fields: [
+    { key: 'text', label: 'A nivel general' },
+  ] },
+  { id: 'availability', label: 'Disponibilidad', fields: [
+    { key: 'days', label: 'Días y horarios' },
+    { key: 'equipment', label: 'Material y sitio' },
+    { key: 'sessionTime', label: 'Tiempo por sesión', kind: 'text' },
   ] },
   { id: 'functional', label: 'Valoración funcional', fields: [
-    { key: 'gait', label: 'Marcha', placeholder: 'Ej.: pie derecho en rotación externa al apoyar' },
-    { key: 'posture', label: 'Estática postural', placeholder: 'Ej.: hombro derecho elevado; ligera anteversión pélvica' },
-    { key: 'globalTests', label: 'Tests globales', placeholder: 'Ej.: sentadilla profunda con talones despegados; FMS 14/21' },
-    { key: 'analyticTests', label: 'Tests analíticos', placeholder: 'Ej.: dorsiflexión de tobillo 9 cm izquierdo, 11 cm derecho' },
+    { key: 'gait', label: 'Marcha' },
+    { key: 'posture', label: 'Estática postural' },
+    { key: 'globalTests', label: 'Tests globales' },
+    { key: 'otherTests', label: 'Otros tests' },
+    { key: 'analyticTests', label: 'Tests analíticos' },
   ] },
-  { id: 'quant', label: 'Valoración cuantitativa', fields: [] },
-  { id: 'start', label: 'Por dónde empezar', fields: [
-    { key: 'biomechanical', label: 'Limitantes biomecánicos', placeholder: 'Ej.: movilidad limitada de cadera; poca estabilidad de core' },
-    { key: 'shortTerm', label: 'Objetivos a corto plazo', placeholder: 'Ej.: 6 semanas de fuerza general antes de empezar con potencia' },
+  { id: 'quant', label: 'Tests cuantitativos', fields: [] },
+  { id: 'start', label: 'Notas', fields: [
+    { key: 'biomechanical', label: 'Limitantes (resumen)' },
+    { key: 'shortTerm', label: 'Objetivos a corto plazo' },
+    { key: 'correctives', label: 'Correctivos' },
     { key: 'other', label: 'Otros limitantes', extra: true },
     { key: 'origin', label: 'Desde dónde empezamos', extra: true },
   ] },
+];
+
+/** Las 4 partes (fase 15) en que se agrupan los apartados guardados. */
+export const PARTS = [
+  { id: 'info', label: 'Información personal y deporte', sections: ['personal', 'sport'] },
+  { id: 'history', label: 'Lesiones, objetivos y disponibilidad', sections: ['injuries', 'goals', 'availability'] },
+  { id: 'functional', label: 'Valoración funcional', sections: ['functional', 'quant'] },
+  { id: 'notes', label: 'Notas', sections: ['start'] },
 ];
 
 export const sectionById = (id) => SECTIONS.find(s => s.id === id);
@@ -72,6 +84,16 @@ export function sectionHasContent(assessment, sectionId) {
   return Object.values(values).some(filled);
 }
 
+/** Posición (0-3) de la parte en la que está un apartado. */
+export const partIndexOf = (sectionId) => Math.max(0, PARTS.findIndex(p => p.sections.includes(sectionId)));
+
+/** ¿Hay algo escrito en esa parte? El nombre no cuenta: siempre viene de la ficha. */
+export function partHasContent(assessment, part) {
+  return part.sections.some(id => (id === 'quant'
+    ? sectionHasContent(assessment, id)
+    : Object.entries(assessment?.sections?.[id] || {}).some(([k, v]) => !(id === 'personal' && k === 'name') && filled(v))));
+}
+
 /** Valoración vacía (solo apartados con sus campos en blanco). */
 export function emptyAssessment() {
   const sections = {};
@@ -79,8 +101,8 @@ export function emptyAssessment() {
   return { sections, quant: [] };
 }
 
-/** Valoraciones de la fase 9d: "Limitantes" (apartado aparte) pasa a "Por dónde
- *  empezar". No se borra nada: lo escrito allí se copia a los campos nuevos
+/** Valoraciones de la fase 9d: "Limitantes" (apartado aparte) pasa a "Notas"
+ *  (`start`). No se borra nada: lo escrito allí se copia a los campos nuevos
  *  solo si estos aún no existen, y no se toca el original. */
 export function normalizeAssessment(a) {
   if (!a || !a.sections) return a;
@@ -128,7 +150,7 @@ export function fieldValue(client, assessment, sectionId, f) {
   return own === undefined || own === null ? '' : String(own);
 }
 
-/** Campos de la ficha del cliente a actualizar con lo escrito en los apartados 1 y 2. */
+/** Campos de la ficha del cliente a actualizar con lo escrito en personal y deporte. */
 export function clientPatch(assessment) {
   const patch = {};
   ['personal', 'sport'].forEach(id => {
@@ -143,7 +165,7 @@ export function clientPatch(assessment) {
 }
 
 /** Valoración nueva: lo de la anterior copiado (sin tocar la original) y los
- *  apartados 1 y 2 con los datos actuales de la ficha. */
+ *  apartados personal y deporte con los datos actuales de la ficha. */
 export function newAssessmentFrom(previous, client) {
   const base = emptyAssessment();
   const sections = { ...base.sections };
@@ -158,6 +180,23 @@ export function newAssessmentFrom(previous, client) {
     sections[id] = merged;
   });
   return { sections, quant: (previous?.quant || []).map(q => ({ ...q })) };
+}
+
+/** Una valoración ya guardada (o un borrador) lista para editar: con todos los
+ *  campos de ahora y todo lo que ya tuviera, también lo que no se enseña. */
+export function assessmentForEdit(assessment, client) {
+  const a = normalizeAssessment(assessment);
+  return {
+    ...a,
+    sections: fillFromClient({ ...emptyAssessment().sections, ...a.sections }, client),
+    quant: (a.quant || []).map(q => ({ ...q })),
+  };
+}
+
+/** Tests de una valoración nueva: los de la anterior, sin valor. El que tenían
+ *  queda en `prev`, para enseñarlo al lado; los resultados no se tocan. */
+export function quantForNew(quant, date) {
+  return (quant || []).map(q => ({ testDefinitionId: q.testDefinitionId, name: q.name, unit: q.unit, value: '', date, prev: filled(q.value) ? q.value : (q.prev ?? '') }));
 }
 
 /** Valoraciones guardadas, de la más reciente a la más antigua. */

@@ -109,6 +109,7 @@
 .af__hint { margin: 0; font-size: 13px; color: var(--gray-500); }
 .af__quant-row { display: grid; grid-template-columns: 1fr 140px 150px 36px; gap: 10px; align-items: end; padding: 8px 10px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); }
 .af__quant-name { font-size: 14px; font-weight: 600; color: var(--gray-900); align-self: center; min-width: 0; overflow-wrap: anywhere; }
+.af__quant-prev { font-weight: 400; color: var(--gray-500); }
 .af__quant-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .af__icon-btn { width: 36px; height: 40px; border: 0; background: transparent; color: var(--gray-500); cursor: pointer; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; }
 .af__icon-btn:hover { background: var(--gray-100); color: var(--red); }
