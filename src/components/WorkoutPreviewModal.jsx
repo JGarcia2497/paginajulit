@@ -1,3 +1,4 @@
+import TestTag from './ui/TestTag';
 import { useState, useEffect } from 'react';
 import { storage } from '../services/storage';
 import { getYouTubeThumbnail } from '../utils/youtubeHelpers';
@@ -69,7 +70,7 @@ function PreviewExerciseRow({ ex, n, exercise, expanded, onToggle, layout }) {
         <span className="wpv__exercise-num">{n}.</span>
         {layout === 'mixed' && <span className="station-bar" style={{ '--station-color': stationKind(ex).color }} role="img" aria-label={stationKind(ex).label} />}
         <PreviewThumb exercise={exercise} />
-        <span className="wpv__exercise-name">{exercise?.name || 'Ejercicio'}</span>
+        <span className="wpv__exercise-name">{exercise?.name || 'Ejercicio'}{ex.isTest && <TestTag />}</span>
         <span className="wpv__exercise-stat wpv__exercise-stat--goal">{formatObjetivo(ex, layout)}</span>
         <span className="wpv__exercise-stat wpv__exercise-stat--rest">
           {!isCardioEntry(ex) && layout !== 'mixed' && <><Clock size={13} strokeWidth={2} aria-hidden="true" /> {formatDescanso(ex)}</>}

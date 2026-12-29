@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DndContext, DragOverlay, useSensor, useSensors, MeasuringStrategy } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { toast } from '../utils/toast';
-import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical, Eye, TrendingUp } from 'lucide-react';
+import { X, Save, ChevronUp, ChevronDown, Copy, Trash2, GripVertical, Eye, TrendingUp, ClipboardCheck } from 'lucide-react';
 import CycleBlockPanel from './builder/CycleBlockPanel';
 import PageHeader from './ui/PageHeader';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
@@ -71,7 +71,9 @@ function normalizarEjercicio(e, i) {
     instructions: migrarInstrucciones(e),
     // Seguimiento de cargas solo para esta sesión (true/false); sin campo,
     // sigue a la biblioteca.
-    ...(typeof e.trackLoads === 'boolean' ? { trackLoads: e.trackLoads } : {})
+    ...(typeof e.trackLoads === 'boolean' ? { trackLoads: e.trackLoads } : {}),
+    // Día de test (fase 14): su mejor serie será la marca de ese día.
+    ...(e.isTest === true && e.kind !== 'cardio' ? { isTest: true } : {})
   };
   // Ejercicio de cardio (fase 8): duración o distancia, intensidad (zona,
   // % FC máx, ritmo, vatios o RPE) y cadencia. Los de fuerza no llevan
@@ -1393,16 +1395,28 @@ export default function WorkoutBuilderView({
                                   return (
                                     <button
                                       type="button"
-                                      className={`bld__notes-btn ${tracked ? 'bld__notes-btn--on' : ''}`}
+                                      disabled={ex.isTest === true}
+                                      className={`bld__notes-btn bld__notes-btn--loads ${tracked ? 'bld__notes-btn--on' : ''}`}
+                                      aria-label="Cargas"
                                       aria-pressed={tracked}
-                                      title={tracked ? 'El deportista anota kg, reps y RIR por serie. Pulsa para quitarlo solo en esta sesión.' : 'Activar el seguimiento de cargas solo en esta sesión'}
+                                      title={ex.isTest ? 'Un test siempre pide kg, reps y RIR' : tracked ? 'El deportista anota kg, reps y RIR por serie. Pulsa para quitarlo solo en esta sesión.' : 'Activar el seguimiento de cargas solo en esta sesión'}
                                       onClick={() => handleUpdateExerciseField(block.id, ex.id, 'trackLoads', trackOverrideFor(!tracked, original))}
                                     >
                                       <TrendingUp size={13} strokeWidth={2.25} aria-hidden="true" />
-                                      Cargas
+                                      <span>Cargas</span>
                                     </button>
                                   );
                                 })()}
+                                <button
+                                  type="button"
+                                  className={`bld__notes-btn bld__notes-btn--test ${ex.isTest ? 'bld__notes-btn--test-on' : ''}`}
+                                  aria-pressed={!!ex.isTest}
+                                  title={ex.isTest ? 'Su mejor serie será la marca de ese día. Pulsa para quitarlo.' : 'Día de test: su mejor serie será la marca de ese día'}
+                                  onClick={() => handleUpdateExerciseField(block.id, ex.id, 'isTest', !ex.isTest)}
+                                >
+                                  <ClipboardCheck size={13} strokeWidth={2.25} aria-hidden="true" />
+                                  Test
+                                </button>
                                 <button
                                   type="button"
                                   className={`bld__notes-btn ${ex.instructions ? 'bld__notes-btn--on' : ''}`}

@@ -170,7 +170,7 @@ export default function TrackingFormModal({ client, type: initialType, item, def
             {type === 'fuerza' && (
               <>
                 <div className="cf__field"><span className="cf__label">Ejercicio</span>
-                  <FilterSelect field className="fsel--field" ariaLabel="Ejercicio" placeholder="Elige un ejercicio" searchPlaceholder="Buscar ejercicio…" clearable={false}
+                  <FilterSelect field className="fsel--field" ariaLabel="Ejercicio" placeholder="Elige un ejercicio" searchPlaceholder="Buscar ejercicio…" clearable={false} disabled={!!item?.resultId}
                     options={exerciseOptions} value={exerciseId} onChange={v => { if (v) { setExerciseId(v); setError(''); } }} />
                 </div>
                 <div className="tf__four">

@@ -79,10 +79,11 @@ export default function ClientSeguimiento({ client }) {
   const today = toDateKey(new Date());
 
   const load = useCallback(async () => {
+    const resultsP = storage.getWorkoutResults(client.id);
     const res = await Promise.all([
       ok(storage.getCalendarEvents({ startDate: shift(-200), endDate: shift(60), clientId: client.id, includeCoachInfo: false })),
-      ok(storage.getWorkoutResults(client.id)),
-      ok(storage.getClientMarkData(client.id)),
+      ok(resultsP),
+      ok(resultsP.then(results => storage.getClientMarkData(client.id, { results }))),
       ok(storage.getTestResults(client.id)),
       ok(storage.getTestDefinitions()),
       ok(storage.getAssessments(client.id)),

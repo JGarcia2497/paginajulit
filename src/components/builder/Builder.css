@@ -610,6 +610,17 @@
   cursor: pointer;
 }
 .bld__notes-btn--on { color: var(--accent-text); border-color: var(--accent-light); background: var(--accent-soft); }
+/* Encendido se ve como la etiqueta "Test" de la vista previa y el portal */
+.bld__notes-btn--test { width: 64px; }
+.bld__notes-btn--test-on { color: var(--orange-text); border-color: var(--orange); background: var(--orange-soft); }
+.bld__notes-btn:disabled { cursor: default; }
+/* En pantallas medianas, sitio para el nombre del ejercicio */
+@media (max-width: 1500px) {
+  .bld__notes-btn { width: 84px; }
+  .bld__notes-btn--test { width: 60px; }
+  .bld__notes-btn--loads { width: 30px; }
+  .bld__notes-btn--loads span { display: none; }
+}
 .bld__rot { transform: rotate(180deg); }
 .bld__ex-notes { margin-top: 8px; font-size: 0.85rem; resize: vertical; }
 .bld__orphan-hint { margin: 6px 0 0; font-size: 0.78rem; color: var(--red-text); }

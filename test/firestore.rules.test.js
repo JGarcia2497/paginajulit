@@ -688,6 +688,22 @@ describe('Firestore Security Rules', () => {
       }
     });
 
+    it('Las de un entrenamiento van ligadas a su resultado y no se repiten', async () => {
+      const db = getDb('coachA');
+      const de = (extra) => marca('clientDocA', { resultId: 'res1', source: 'record', dismissed: false, load: 110, reps: 1, rir: 0, ...extra });
+      await assertSucceeds(db.collection('client_marks').doc('res1_ex1').set(de()));
+      await assertSucceeds(db.collection('client_marks').doc('res1_ex1').update({ dismissed: true }));
+      await assertSucceeds(db.collection('client_marks').doc('res1_ex1').set(de({ source: 'test_day' })));
+      await assertFails(db.collection('client_marks').doc('otro').set(de()));
+      await assertFails(db.collection('client_marks').doc('res1_ex2').set(de()));
+      await assertFails(db.collection('client_marks').doc('res1_ex1').set(de({ dismissed: 'si' })));
+      await assertFails(db.collection('client_marks').doc('res1_ex1').set(de({ source: 'coach' })));
+      const { resultId: _r, ...sinResultado } = de();
+      await assertFails(db.collection('client_marks').doc('res1_ex1').set(sinResultado));
+      await assertFails(getDb('clientA').collection('client_marks').doc('res1_ex1').set(de()));
+      await assertFails(getDb('clientA').collection('client_marks').doc('res1_ex1').update({ dismissed: true }));
+    });
+
     it('Una marca no se cambia de deportista', async () => {
       await assertFails(getDb('coachA').collection('client_marks').doc('marks_A').update({ clientId: 'clientDocA2' }));
       await assertSucceeds(getDb('coachA').collection('client_marks').doc('marks_A').update({ value: 105 }));

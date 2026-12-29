@@ -16,6 +16,7 @@ import { ClientCalendarTab } from './ClientCalendarTab';
 import ClientMarks from './ClientMarks';
 import PortalGoals from './goals/PortalGoals';
 import CheckinModal from './CheckinModal';
+import TestTag from './ui/TestTag';
 import WellbeingQuestion, { forgetWellbeing, recallWellbeing, rememberWellbeing } from './WellbeingQuestion';
 import { addDaysKey } from './today/todayUtils';
 import { checkinWeekKey, normalizeTemplate } from '../utils/checkins';
@@ -480,6 +481,7 @@ function WorkoutLoggerModal({
             id: e.id || `${b.id}-${eIdx}`,
             exerciseId: String(e.exerciseId),
             exerciseName: e.exerciseName || 'Ejercicio',
+            ...(e.isTest === true ? { isTest: true } : {}),
             // Las series son del bloque. Las rutinas antiguas las guardaban en
             // cada ejercicio (plannedSets), así que se respetan como respaldo.
             sets: Array.from({ length: Number(b.rounds) || Number(e.plannedSets) || 1 }, (_, setIdx) => ({
@@ -582,6 +584,8 @@ function WorkoutLoggerModal({
 
     // Sin contestar ni saltar no se guarda nada: se volverá a preguntar.
     if (wellbeing !== undefined) payload.wellbeing = wellbeing;
+    // Para encontrar los días de test sin leer todos los resultados.
+    if (loggedBlocks.some(b => (b.exercises || []).some(e => e.isTest))) payload.hasTest = true;
 
     if (resultId) {
       payload.id = resultId;
@@ -682,7 +686,7 @@ function WorkoutLoggerModal({
                     return (
                       <div key={exUid} className="cp__logger-exercise-box">
                         <div className="cp__exercise-box-header">
-                          <h4 className="cp__logger-exercise-name">{ex.exerciseName}</h4>
+                          <h4 className="cp__logger-exercise-name">{ex.exerciseName}{ex.isTest && <TestTag />}</h4>
                           {!readOnly && (
                             <button type="button" className="cp__set-more-toggle" onClick={() => toggleExpanded(exUid)}>
                               {expandedExercises[exUid] ? '▴ Menos datos' : '▾ Tiempo / RPE / RIR / notas'}
@@ -698,11 +702,11 @@ function WorkoutLoggerModal({
                             </span>
                           </p>
                         )}
-                        {snapEx?.trackLoads === true && (
+                        {(snapEx?.trackLoads === true || ex.isTest) && (
                           <p className="cp__track-note">
                             <TrendingUp size={14} strokeWidth={2.25} aria-hidden="true" />
                             Anota en cada serie los kg, las repeticiones y el RIR.
-                            {snapEx.intensityType === 'rpe' && targetRirOf(snapEx) !== null && ` Tu objetivo RPE ${String(snapEx.intensityValue).replace('.', ',')} equivale a RIR ${targetRirOf(snapEx)} (RPE = 10 − RIR).`}
+                            {snapEx?.intensityType === 'rpe' && targetRirOf(snapEx) !== null && ` Tu objetivo RPE ${String(snapEx.intensityValue).replace('.', ',')} equivale a RIR ${targetRirOf(snapEx)} (RPE = 10 − RIR).`}
                           </p>
                         )}
                         {snapEx?.instructions && (
@@ -714,7 +718,7 @@ function WorkoutLoggerModal({
                             <SetCard
                               key={s.setId}
                               set={s}
-                              tracked={snapEx?.trackLoads === true}
+                              tracked={snapEx?.trackLoads === true || ex.isTest === true}
                               rirTarget={targetRirOf(snapEx)}
                               readOnly={readOnly}
                               expanded={!!expandedExercises[exUid]}

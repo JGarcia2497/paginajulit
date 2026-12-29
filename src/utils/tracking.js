@@ -75,8 +75,9 @@ function finish(row) {
 
 /** Filas de la tarjeta, de lo más reciente a lo más antiguo:
  *  { key, kind: 'fuerza'|'test'|'peso', refId, name, unit, direction, points, last, change, tone, format }.
+ *  `proposal` = posible récord de ese ejercicio (recordProposals), si lo hay.
  *  Cada punto: { id, date, value, text, detail, source, editable, edit: { type, item } }. */
-export function buildTrackingRows({ marks = [], testResults = [], definitions = [], assessments = [], checkins = [], bodyWeights = [], profileWeight = null }) {
+export function buildTrackingRows({ marks = [], testResults = [], definitions = [], assessments = [], checkins = [], bodyWeights = [], profileWeight = null, proposals = new Map() }) {
   const rows = new Map();
   const resultById = new Map(testResults.map(r => [String(r.id), r]));
   // Tests escritos en una valoración: se ven, pero se editan allí.
@@ -98,6 +99,12 @@ export function buildTrackingRows({ marks = [], testResults = [], definitions = 
       point.edit = { type: 'test', item: resultById.get(rid) };
     }
     row.points.push(point);
+  });
+
+  proposals.forEach((p, exerciseId) => {
+    const key = `f:${exerciseId}`;
+    if (!rows.has(key)) rows.set(key, { key, kind: 'fuerza', refId: exerciseId, name: p.exerciseName || 'Ejercicio', unit: 'kg', direction: 'higher', points: [] });
+    rows.get(key).proposal = p;
   });
 
   const defById = new Map(definitions.map(d => [String(d.id), d]));
@@ -125,8 +132,9 @@ export function buildTrackingRows({ marks = [], testResults = [], definitions = 
       points: weights.map(w => ({ id: w.id, date: w.date, at: w.ref?.createdAt, value: w.value, detail: '', source: w.source, editable: w.source === 'manual', edit: { type: 'peso', item: w.ref } })) });
   }
 
+  const dateOf = (r) => r.last?.date || r.proposal?.date || '';
   return [...rows.values()].map(finish)
-    .sort((a, b) => (b.last?.date || '').localeCompare(a.last?.date || '') || a.name.localeCompare(b.name, 'es'));
+    .sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || a.name.localeCompare(b.name, 'es'));
 }
 
 /** Valor de un punto con su unidad: "131 kg", "1:05,3 min", "Pasa". */

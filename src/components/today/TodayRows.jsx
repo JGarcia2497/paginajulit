@@ -154,6 +154,7 @@ export function ReviewRow({ item, todayKey, onSeen, onReply }) {
           </span>
           <span className="trow__detail" title={info.tooltip}>
             {item.low && <span className="trow2__kind trow2__kind--low">Bienestar bajo</span>}
+            {item.record && <span className="trow2__kind trow2__kind--record">Posible récord</span>}
             {info.pain && <TriangleAlert size={12} strokeWidth={2} className="trow2__pain" aria-label={`Molestia: ${info.pain}`} />}
             {info.detail}
           </span>

@@ -163,6 +163,17 @@ export default function TodayDashboard() {
     return () => { cancelled = true; };
   }, [derived]);
 
+  // Sesiones por revisar con un posible récord de fuerza (se aceptan en la ficha).
+  const [recordIds, setRecordIds] = useState(() => new Set());
+  useEffect(() => {
+    if (!derived || derived.review.state !== 'ready') return undefined;
+    let cancelled = false;
+    storage.getRecordResultIds(derived.review.items.map(i => i.result))
+      .then(ids => { if (!cancelled) setRecordIds(ids); })
+      .catch(err => console.error('Posibles récords', err));
+    return () => { cancelled = true; };
+  }, [derived]);
+
   // Quitar de "Por revisar" al momento lo que se acaba de revisar.
   const [handled, setHandled] = useState(() => new Set());
   const reviewItems = (derived?.review.items || []).filter(i => !handled.has(i.result.id));
@@ -196,9 +207,9 @@ export default function TodayDashboard() {
   // "Por revisar" junta sesiones y check-ins; las sesiones con bienestar bajo van primero.
   const reviewAll = useMemo(() => {
     const ci = checkinItems.map(i => ({ ...i, kind: 'checkin' }));
-    const se = reviewItems.map(i => ({ ...i, kind: 'session' }));
+    const se = reviewItems.map(i => ({ ...i, kind: 'session', record: recordIds.has(String(i.result.id)) }));
     return [...ci, ...se].sort((a, b) => (b.low ? 1 : 0) - (a.low ? 1 : 0) || (b.dayKey || '').localeCompare(a.dayKey || ''));
-  }, [checkinItems, reviewItems]);
+  }, [checkinItems, reviewItems, recordIds]);
   const reviewState = !derived ? 'loading' : (derived.review.state === 'error' ? 'error' : checkinReview.state === 'loading' ? 'loading' : 'ready');
   const reviewError = derived?.review.error || '';
 

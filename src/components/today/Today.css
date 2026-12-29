@@ -173,6 +173,7 @@
 .trow2__top { display: flex; align-items: center; gap: 6px; min-width: 0; height: 18px; }
 .trow2__kind { flex-shrink: 0; padding: 0 5px; border-radius: 4px; background: var(--gray-100); color: var(--gray-700); font-size: 0.6875rem; font-weight: 600; line-height: 15px; }
 .trow2__kind--low { background: var(--orange-soft); color: var(--orange-text); display: inline-block; margin-right: 6px; }
+.trow2__kind--record { background: var(--accent-soft); color: var(--accent-text); display: inline-block; margin-right: 6px; }
 .trow2__pain { color: var(--orange); vertical-align: -2px; margin-right: 4px; }
 .trow2__actions { flex-shrink: 0; display: flex; gap: 4px; }
 .trow2__btn {

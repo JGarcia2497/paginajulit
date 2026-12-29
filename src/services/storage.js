@@ -3,7 +3,7 @@ import { firestoreService } from './firestoreService.js';
 import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivateAssignmentTx, deleteAssignmentTx, sessionHasResultsError, saveResultTx, reviewResult } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 import { sessionKind } from '../utils/blockTypes.js';
-import { buildMarkMap, marksFromTests } from '../utils/marks.js';
+import { buildMarkMap, effectiveMarks, linkedMarkId, marksFromTests, recordProposals } from '../utils/marks.js';
 import { JUMP_TESTS } from '../utils/periodicTests.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
 import { resolveTrackLoads } from '../utils/loadTracking';
@@ -524,12 +524,14 @@ export const storage = {
   // nuevas no sustituyen a las anteriores (historial). Ver utils/marks.js.
   getClientMarks: async (clientId) => getClientCollection('client_marks', clientId),
   // value = 1RM. load/reps/rir = la serie de la que sale (null en las antiguas).
-  // Con `id` se corrige la que ya existe.
-  saveClientMark: async ({ id, clientId, exerciseId, exerciseName, value, date, load, reps, rir, source, createdBy, createdAt }) => {
+  // Con `id` se corrige la que ya existe. Las que salen de un entrenamiento
+  // (día de test o récord) van ligadas a su resultado: `resultId` y
+  // `dismissed` si se ha descartado (ver utils/marks.js).
+  saveClientMark: async ({ id, clientId, exerciseId, exerciseName, value, date, load, reps, rir, source, resultId, dismissed, createdBy, createdAt }) => {
     const orgId = sessionService.getOrgId();
     const now = new Date().toISOString();
     const saved = {
-      id: id || generateUUID(),
+      id: resultId ? linkedMarkId(resultId, exerciseId) : (id || generateUUID()),
       orgId,
       clientId: String(clientId),
       exerciseId: String(exerciseId),
@@ -540,6 +542,7 @@ export const storage = {
       rir: rir ?? null,
       date: String(date),
       source: source || 'coach',
+      ...(resultId ? { resultId: String(resultId), dismissed: dismissed === true } : {}),
       createdBy: createdBy || sessionService.getUserId() || '',
       createdAt: createdAt || now,
       updatedAt: now
@@ -653,17 +656,44 @@ export const storage = {
   },
   deleteClientLimitation: async (id) => firestoreService.deleteDocument('client_limitations', String(id)),
 
-  // Todas las marcas vigentes: las anotadas a mano y las de los tests de 1RM.
-  // Devuelve { marks, map }: marks = lista plana, map = Map por ejercicio.
-  getClientMarkData: async (clientId) => {
-    const [manual, results, definitions, exercises] = await Promise.all([
+  // Todas las marcas vigentes: las guardadas, las de los días de test (se
+  // calculan con sus entrenamientos) y las de los tests de 1RM.
+  // Devuelve { marks, map, saved }: marks = lista plana, map = Map por
+  // ejercicio, saved = los registros tal cual (también los descartados).
+  // `results`, `definitions` y `exercises`: si ya se tienen, no se vuelven a pedir.
+  getClientMarkData: async (clientId, { results, definitions, exercises } = {}) => {
+    const orgId = sessionService.getOrgId();
+    const [saved, tests, defs, exs, sessions] = await Promise.all([
       storage.getClientMarks(clientId),
       storage.getTestResults(clientId),
-      storage.getTestDefinitions(),
-      storage.getExercises()
+      definitions || storage.getTestDefinitions(),
+      exercises || storage.getExercises(),
+      results || firestoreService.getDocumentsByQuery('workout_results', [
+        { field: 'orgId', op: '==', value: orgId },
+        { field: 'clientId', op: '==', value: String(clientId) },
+        { field: 'hasTest', op: '==', value: true }
+      ])
     ]);
-    const marks = [...manual, ...marksFromTests(results, definitions, exercises)];
-    return { marks, map: buildMarkMap(marks) };
+    const marks = [...effectiveMarks(saved, sessions), ...marksFromTests(tests, defs, exs)];
+    return { marks, map: buildMarkMap(marks), saved };
+  },
+  // Resultados (ids) con un posible récord entre los recientes de varios
+  // clientes (Hoy). Solo si hay candidato se leen todos los de ese cliente,
+  // para no proponer algo que ya superó antes.
+  getRecordResultIds: async (recentResults) => {
+    const byClient = new Map();
+    recentResults.forEach(r => { const k = String(r.clientId); byClient.set(k, [...(byClient.get(k) || []), r]); });
+    if (!byClient.size) return new Set();
+    const [definitions, exercises] = await Promise.all([storage.getTestDefinitions(), storage.getExercises()]);
+    const ids = await Promise.all([...byClient].map(async ([clientId, recent]) => {
+      try {
+        const data = await storage.getClientMarkData(clientId, { definitions, exercises });
+        if (!recordProposals({ results: recent, ...data }).size) return [];
+        const all = await storage.getWorkoutResults(clientId);
+        return [...recordProposals({ results: all, ...data }).values()].map(p => p.resultId);
+      } catch (err) { console.error('Posibles récords', err); return []; }
+    }));
+    return new Set(ids.flat());
   },
 
   // CHECK-IN SEMANAL (fase 10): uno por deportista y semana, id "{clientId}_{weekKey}".
@@ -1408,6 +1438,9 @@ export const storage = {
   reopenWorkoutResult: async (assignmentId) => {
     const res = await storage.getWorkoutResultByAssignmentId(assignmentId);
     if (res) {
+      // Lo aceptado o corregido de esa sesión deja de contar (no se borra).
+      const linked = (await storage.getClientMarks(res.clientId)).filter(m => m.resultId === String(res.id) && !m.dismissed);
+      for (const m of linked) await storage.saveClientMark({ ...m, dismissed: true });
       await storage.deleteWorkoutResult(res.id);
     }
     const assign = await firestoreService.getDocument('workout_assignments', String(assignmentId));

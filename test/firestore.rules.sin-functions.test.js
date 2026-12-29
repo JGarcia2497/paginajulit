@@ -448,6 +448,19 @@ describe('Bienestar de la sesión (fase 14)', () => {
   });
 });
 
+describe('Sesiones con test (fase 14)', () => {
+  const base = { orgId: 'orgA', clientId: 'clientDocA', assignmentId: 'asgA', workoutAssignmentId: 'asgA', status: 'submitted', version: 1 };
+  it('hasTest solo admite sí o no, y el deportista encuentra las suyas', async () => {
+    const db = dbAs('clientA');
+    await assertSucceeds(db.collection('workout_results').doc('t1').set({ ...base, hasTest: true }));
+    await assertFails(db.collection('workout_results').doc('t2').set({ ...base, hasTest: 'si' }));
+    await assertFails(db.collection('workout_results').doc('resA').update({ hasTest: 1 }));
+    const tests = (clientId) => db.collection('workout_results').where('orgId', '==', 'orgA').where('clientId', '==', clientId).where('hasTest', '==', true).get();
+    await assertSucceeds(tests('clientDocA'));
+    await assertFails(tests('clientDocA2'));
+  });
+});
+
 describe('Registro de auditoría', () => {
   it('Cada uno solo añade entradas suyas y de su organización', async () => {
     await assertSucceeds(dbAs('coachA').collection('audit_logs').doc('l1').set({ orgId: 'orgA', actorId: 'coachA', action: 'x' }));

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { toast } from '../../utils/toast';
-import { MARK_SOURCES } from '../../utils/marks';
-import { WEIGHT_SOURCES, buildTrackingRows, changeText, pointText, rowKeyFor, shortDay } from '../../utils/tracking';
+import { MARK_SOURCES, recordProposals } from '../../utils/marks';
+import { WEIGHT_SOURCES, buildTrackingRows, changeText, fmtNum, pointText, rowKeyFor, setText, shortDay } from '../../utils/tracking';
 import SegmentedControl from '../ui/SegmentedControl';
 import ScrollShadow from '../ui/ScrollShadow';
 import { MiniLine, OriginMark, PointsChart } from '../charts/TrackCharts';
@@ -28,6 +28,7 @@ export default function TrackingCard({ client, data, onChanged, focus }) {
   const rows = useMemo(() => buildTrackingRows({
     marks: data.markData?.marks || [], testResults: data.testResults, definitions: data.definitions,
     assessments: data.assessments, checkins: data.checkins, bodyWeights: data.bodyWeights, profileWeight: client.weight,
+    proposals: data.markData ? recordProposals({ results: data.results, saved: data.markData.saved, marks: data.markData.marks }) : undefined,
   }), [data, client.weight]);
 
   const kinds = KINDS.filter(([k]) => rows.some(r => r.kind === k));
@@ -56,7 +57,9 @@ export default function TrackingCard({ client, data, onChanged, focus }) {
   const remove = async (row, p) => {
     if (!window.confirm(`¿Borrar ${pointText(row, p)} de ${row.name}${p.date ? ` (${shortDay(p.date)})` : ''}? No se puede deshacer.`)) return;
     try {
-      if (p.edit.type === 'fuerza') await storage.deleteClientMark(p.edit.item.id);
+      // La de un entrenamiento no se borra: se descarta, para que no vuelva a salir.
+      if (p.edit.type === 'fuerza' && p.edit.item.resultId) await storage.saveClientMark({ ...p.edit.item, clientId: client.id, dismissed: true });
+      else if (p.edit.type === 'fuerza') await storage.deleteClientMark(p.edit.item.id);
       else if (p.edit.type === 'test') await storage.deleteTestResult(p.edit.item.id);
       else await storage.deleteBodyWeight(p.edit.item.id);
       toast.success('Dato borrado');
@@ -67,6 +70,23 @@ export default function TrackingCard({ client, data, onChanged, focus }) {
     }
   };
 
+  // Posible récord: aceptar o descartar guarda un registro ligado a esa sesión.
+  const [deciding, setDeciding] = useState(false);
+  const decide = async (row, dismissed) => {
+    const p = row.proposal;
+    setDeciding(true);
+    try {
+      const saved = await storage.saveClientMark({ clientId: client.id, exerciseId: p.exerciseId, exerciseName: row.name, value: p.value, load: p.load, reps: p.reps, rir: p.rir, date: p.date, source: 'record', resultId: p.resultId, dismissed });
+      await onChanged();
+      toast.success(dismissed ? 'Récord descartado' : 'Marca guardada', {
+        action: { label: 'Deshacer', onClick: async () => { try { await storage.deleteClientMark(saved.id); await onChanged(); } catch (err) { toast.error('No se pudo deshacer: ' + err.message); } } },
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error('No se pudo guardar: ' + (err.message || 'error'));
+    } finally { setDeciding(false); }
+  };
+
   const list = (
     <ul className="st__list">
       {shown.map(row => {
@@ -74,17 +94,26 @@ export default function TrackingCard({ client, data, onChanged, focus }) {
         const nums = row.points.filter(p => p.value !== null);
         return (
           <li key={row.key} className={`st__item ${isOpen ? 'st__item--open' : ''}`}>
-            <div className="st__row">
-              <button type="button" className="st__name" aria-expanded={isOpen} title={row.name} onClick={e => toggle(row.key, e.currentTarget.closest('li'))}>{row.name}</button>
+            <div className={`st__row ${row.proposal ? 'st__row--prop' : ''}`}>
+              <button type="button" className="st__name" aria-expanded={row.points.length ? isOpen : undefined} disabled={!row.points.length} title={row.name} onClick={e => toggle(row.key, e.currentTarget.closest('li'))}>{row.name}</button>
               <strong className="st__value">{pointText(row, row.last)}</strong>
-              {row.change !== null
+              {!row.last ? <span className="st__change" /> : row.change !== null
                 ? <span className={`st__change st__change--${row.tone}`} title="Cambio desde el primer dato">{changeText(row.change)}</span>
                 : <span className="st__change st__change--flat">{row.points.length > 1 ? '' : row.kind === 'fuerza' ? '1ª marca' : '1er dato'}</span>}
-              <span className="st__detail">{[row.last?.detail, row.last?.date ? shortDay(row.last.date) : sourceLabel(row, row.last)].filter(Boolean).join(' · ')}</span>
+              <span className="st__detail">
+                {row.last && <span className="st__detail-text">{[row.last.detail, row.last.date ? shortDay(row.last.date) : sourceLabel(row, row.last)].filter(Boolean).join(' · ')}</span>}
+                {row.proposal && (
+                  <span className="st__prop">
+                    <span title={`${setText(row.proposal, { withRir: true })} · ${shortDay(row.proposal.date)}`}>{row.proposal.first ? 'Primera marca' : 'Posible récord'}: <strong>{fmtNum(row.proposal.value)} kg</strong></span>
+                    <button type="button" className="st__pbtn st__pbtn--yes" disabled={deciding} onClick={() => decide(row, false)} aria-label={`Aceptar ${fmtNum(row.proposal.value)} kg en ${row.name}`}>Aceptar</button>
+                    <button type="button" className="st__pbtn" disabled={deciding} onClick={() => decide(row, true)} aria-label={`Descartar ${fmtNum(row.proposal.value)} kg en ${row.name}`}>Descartar</button>
+                  </span>
+                )}
+              </span>
               <span className="st__mini"><MiniLine values={nums.slice(-12).map(p => p.value)} /></span>
-              <span className="st__arrow">{isOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</span>
+              <span className="st__arrow">{!row.points.length ? null : isOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</span>
             </div>
-            {isOpen && (
+            {isOpen && row.points.length > 0 && (
               <div className="st__panel">
                 {nums.length > 1 && (
                   <PointsChart ariaLabel={`Evolución de ${row.name}`}
