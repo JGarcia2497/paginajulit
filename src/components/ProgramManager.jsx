@@ -8,7 +8,7 @@ import ProgramPreviewModal from './ProgramPreviewModal';
 import ProgramCancelModal from './ProgramCancelModal';
 import WorkoutFolders from './WorkoutFolders';
 import { useNavigate } from 'react-router-dom';
-import { Tags, Plus, Search, LayoutGrid, Rows3, PanelLeftOpen, Pencil, Copy, Trash2, Send, User, Ban } from 'lucide-react';
+import { Tags, Plus, Search, LayoutGrid, Rows3, PanelLeftOpen, Pencil, Copy, Trash2, Send, User, Users, Ban } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
@@ -46,6 +46,7 @@ export default function ProgramManager() {
   const navigate = useNavigate();
   const [programs, setPrograms] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [teams, setTeams] = useState([]); // programas asignados a un equipo
   const [clients, setClients] = useState([]);
   const [groups, setGroups] = useState([]);
   const [subgroups, setSubgroups] = useState([]);
@@ -71,12 +72,14 @@ export default function ProgramManager() {
   async function loadData() {
     try {
       setErrorMsg(null);
-      const [dbPrograms, dbAssigns, dbClients, groupCatalog] = await Promise.all([
+      const [dbPrograms, dbAssigns, dbClients, groupCatalog, dbTeams] = await Promise.all([
         storage.getPrograms(),
         storage.getProgramAssignments(),
         storage.getClients(),
-        loadGroupCatalog()
+        loadGroupCatalog(),
+        storage.getTeamAssignments().catch(err => { console.error(err); return []; })
       ]);
+      setTeams(dbTeams.filter(t => t.kind === 'program' && t.status === 'active'));
       setPrograms(dbPrograms);
       setAssignments(dbAssigns);
       setClients(dbClients);
@@ -93,6 +96,11 @@ export default function ProgramManager() {
   useEffect(() => { loadData(); }, []);
 
   const activeOf = (programId) => assignments.filter(a => String(a.programId) === String(programId) && a.status === 'active');
+
+  const teamsOf = (programId) => teams.filter(t => String(t.programId) === String(programId));
+  const teamName = (t) => groupDisplayName(t.groupId, groups, subgroups) || 'Equipo';
+  // Los que lo tienen por su equipo cuentan con el equipo, no uno a uno.
+  const looseOf = (programId) => activeOf(programId).filter(a => !teams.some(t => t.id === a.teamAssignmentId));
 
   const handleOpenCreate = () => { setEditingProgram(null); setShowBuilder(true); };
   const handleOpenEdit = async (p) => {
@@ -138,11 +146,12 @@ export default function ProgramManager() {
 
   const toggleSelected = (id) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
-  const askCancel = (programId, list = null) => {
+  const askCancel = (programId, list = null, teamList = null) => {
     const prog = programs.find(p => String(p.id) === String(programId));
-    const target = list || activeOf(programId);
-    if (target.length === 0) { toast.info('Este programa no tiene clientes activos.'); return; }
-    setCancelling({ programName: prog?.name || 'Programa', assignments: target });
+    const target = list || looseOf(programId);
+    const targetTeams = teamList || (list ? [] : teamsOf(programId));
+    if (target.length + targetTeams.length === 0) { toast.info('Este programa no tiene clientes activos.'); return; }
+    setCancelling({ programName: prog?.name || 'Programa', assignments: target, teams: targetTeams.map(t => ({ id: t.id, name: teamName(t) })) });
   };
 
   const clientName = (id) => fullName(clients.find(c => String(c.id) === String(id))) || `Cliente #${id}`;
@@ -190,8 +199,8 @@ export default function ProgramManager() {
   const allVisibleSelected = visible.length > 0 && visible.every(p => selectedIds.includes(p.id));
 
   const trackRows = useMemo(() => assignments
-    .filter(a => a.status === 'active' || a.status === 'completed')
-    .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), [assignments]);
+    .filter(a => (a.status === 'active' || a.status === 'completed') && !teams.some(t => t.id === a.teamAssignmentId))
+    .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), [assignments, teams]);
 
   if (showBuilder) {
     return (
@@ -206,7 +215,8 @@ export default function ProgramManager() {
   const renderItem = (p) => {
     const chips = workoutTagChips(p, groups, subgroups, clients);
     const selected = selectedIds.includes(p.id);
-    const active = activeOf(p.id).length;
+    const active = looseOf(p.id).length;
+    const itsTeams = teamsOf(p.id);
     const sessions = sessionsOf(p);
     return (
       <li key={p.id} className={`wl__item ${selected ? 'wl__item--selected' : ''}`} onClick={() => setPreviewProgram(p)}>
@@ -242,6 +252,9 @@ export default function ProgramManager() {
         <p className="wl__cell wl__date">
           {p.durationWeeks} sem. · {sessions} sesion{sessions === 1 ? '' : 'es'}
           {active > 0 && ` · ${active} activo${active === 1 ? '' : 's'}`}
+          {itsTeams.map(t => (
+            <span key={t.id} className="pm__team" title={`Lo tiene el equipo ${teamName(t)}`}> · <Users size={12} strokeWidth={2} aria-hidden="true" /> {teamName(t).split(' › ').pop()}</span>
+          ))}
         </p>
         <div className="wl__cell wl__actions" onClick={e => e.stopPropagation()}>
           <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignProgramIds([p.id])}>
@@ -256,8 +269,8 @@ export default function ProgramManager() {
             <button type="button" className="wl__btn wl__btn--icon" onClick={() => handleDuplicate(p)} title="Crear una copia de este programa" aria-label={`Duplicar ${p.name}`}>
               <Copy size={15} strokeWidth={2} aria-hidden="true" />
             </button>
-            {active > 0 && (
-              <button type="button" className="wl__btn wl__btn--icon" onClick={() => askCancel(p.id)} title="Cancelar el programa a sus clientes" aria-label={`Cancelar ${p.name}`}>
+            {active + itsTeams.length > 0 && (
+              <button type="button" className="wl__btn wl__btn--icon" onClick={() => askCancel(p.id)} title="Cancelar el programa a quienes lo tienen" aria-label={`Cancelar ${p.name}`}>
                 <Ban size={15} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
@@ -391,11 +404,29 @@ export default function ProgramManager() {
 
             {/* Clientes con un programa asignado y su progreso */}
             <section className="pm__track" aria-label="Seguimiento de planificación">
-              <h3 className="pm__track-title">Clientes con programa</h3>
-              {trackRows.length === 0 ? (
+              <h3 className="pm__track-title">Clientes y equipos con programa</h3>
+              {trackRows.length + teams.length === 0 ? (
                 <p className="pm__track-empty">Ningún cliente tiene un programa asignado.</p>
               ) : (
                 <ul className="pm__track-list">
+                  {teams.map(t => {
+                    const prog = programs.find(p => String(p.id) === String(t.programId));
+                    const members = assignments.filter(a => a.teamAssignmentId === t.id && a.status !== 'cancelled');
+                    const pct = members.length ? Math.round(members.reduce((n, a) => n + (Number(a.progressPercentage) || 0), 0) / members.length) : 0;
+                    const end = endKey(t.startDate, prog?.durationWeeks);
+                    return (
+                      <li key={t.id} className="pm__track-row">
+                        <span className="pm__track-who"><Users size={14} strokeWidth={2} className="pm__team-icon" aria-hidden="true" /> {teamName(t)} <span className="pm__team-n">({members.length})</span></span>
+                        <span className="pm__track-prog">{prog?.name || t.name || 'Programa eliminado'}</span>
+                        <span className="pm__track-dates">{formatDayKey(t.startDate)} → {end ? formatDayKey(end) : '—'}</span>
+                        <span className="pm__track-bar" title={`${pct} % de media`}>
+                          <span className="pm__progress-bar-wrap"><span className="pm__progress-bar-fill" style={{ width: `${pct}%` }} /></span>
+                          <span className="pm__track-pct">{pct} %</span>
+                        </span>
+                        <button type="button" className="wl__btn" onClick={() => askCancel(t.programId, [], [t])} aria-label={`Cancelar el programa a ${teamName(t)}`}>Cancelar</button>
+                      </li>
+                    );
+                  })}
                   {trackRows.map(a => {
                     const prog = programs.find(p => String(p.id) === String(a.programId));
                     const pct = Number(a.progressPercentage) || 0;
@@ -425,7 +456,8 @@ export default function ProgramManager() {
       {previewProgram && (
         <ProgramPreviewModal
           program={previewProgram}
-          activeAssignments={activeOf(previewProgram.id).length}
+          activeAssignments={looseOf(previewProgram.id).length}
+          teams={teamsOf(previewProgram.id).map(teamName)}
           onClose={() => setPreviewProgram(null)}
           onEdit={() => handleOpenEdit(previewProgram)}
           onDuplicate={() => { handleDuplicate(previewProgram); setPreviewProgram(null); }}
@@ -446,6 +478,7 @@ export default function ProgramManager() {
         <ProgramCancelModal
           programName={cancelling.programName}
           assignments={cancelling.assignments}
+          teams={cancelling.teams}
           clients={clients}
           onClose={() => setCancelling(null)}
           onDone={loadData}

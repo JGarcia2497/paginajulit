@@ -228,8 +228,15 @@ export async function deleteTeamSession(teamId, sid) {
   return syncTeams({ teamIds: [teamId] });
 }
 
-/** Cancelar lo asignado a un equipo (un programa): quita lo pendiente a todos. */
-export async function cancelTeam(teamId) {
+/** Cancelar lo asignado a un equipo (un programa): quita lo pendiente a todos.
+ *  Con `keepSessions`, el programa se da por cancelado y las sesiones se quedan. */
+export async function cancelTeam(teamId, { keepSessions = false } = {}) {
+  if (keepSessions) {
+    await updateTeamTx(teamId, 'TEAM_CANCELLED', () => ({ status: 'cancelled', keptSessions: true }));
+    const list = (await storage.getProgramAssignments()).filter(pa => pa.teamAssignmentId === teamId && pa.status === 'active');
+    await storage.cancelProgramAssignments(list, { removePending: false });
+    return { created: [], updated: 0, removed: 0 };
+  }
   await updateTeamTx(teamId, 'TEAM_CANCELLING', team => (team.status === 'cancelled' ? null : { status: 'cancelling' }));
   return syncTeams({ teamIds: [teamId] });
 }

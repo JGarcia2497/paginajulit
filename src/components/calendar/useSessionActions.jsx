@@ -7,6 +7,8 @@ import AssignmentDetailModal from '../AssignmentDetailModal';
 import SessionMenu from './SessionMenu';
 import CancelSessionDialog from './CancelSessionDialog';
 import DeleteSessionDialog from './DeleteSessionDialog';
+import TeamSessionWindow from './TeamSessionWindow';
+import { moveTeamSession } from '../../services/teamSync';
 
 /* Lo que se puede hacer con una sesión desde cualquier calendario (Hoy,
    Agenda, seguimiento de semanas): abrirla, reprogramarla (también
@@ -14,6 +16,8 @@ import DeleteSessionDialog from './DeleteSessionDialog';
    reactivarla y borrarla. Devuelve:
      openMenu(ev, rect, { reschedule })  abre el menú junto al chip
      moveSession(ev, nuevaFecha)         reprograma (arrastrar y soltar)
+   Con una entrada de equipo (type 'team'), abre la ventana del equipo o la
+   mueve para todos los que la tienen pendiente.
      layer                               JSX con el menú y las ventanas
      busy                                hay un menú o una ventana abiertos
    onChanged(info) se llama tras cada cambio para recargar los datos; al
@@ -24,11 +28,14 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
   const [detail, setDetail] = useState(null);   // evento abierto
   const [cancelling, setCancelling] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [team, setTeam] = useState(null);       // { event, rect }
 
+  const closeTeam = useCallback(() => setTeam(null), []);
   const withState = (ev) => (ev.state ? ev : { ...ev, state: sessionState(ev) });
 
   const openMenu = useCallback((ev, rect = null, { reschedule = false } = {}) => {
-    setMenu({ event: withState(ev), rect, reschedule });
+    if (ev.type === 'team') setTeam({ event: ev, rect });
+    else setMenu({ event: withState(ev), rect, reschedule });
   }, []);
 
   const warnHoliday = (date) => {
@@ -38,6 +45,15 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
 
   const moveSession = useCallback(async (ev, newDate) => {
     try {
+      if (ev.type === 'team') {
+        const move = async (date) => { await moveTeamSession(ev.teamAssignmentId, ev.teamSessionId, date); onChanged?.(); };
+        await move(newDate);
+        toast.success(`${ev.teamName}: sesión movida al ${formatShortDay(newDate)}`, {
+          action: { label: 'Deshacer', onClick: () => move(ev.date).then(() => toast.info('Cambio deshecho'), err => toast.error('No se pudo deshacer: ' + err.message)) }
+        });
+        warnHoliday(newDate);
+        return;
+      }
       const prev = await storage.rescheduleWorkoutAssignment(ev.assignmentId, newDate);
       onChanged?.();
       toast.success(`${ev.clientName}: sesión movida al ${formatShortDay(newDate)}`, {
@@ -100,6 +116,7 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
 
   const layer = (
     <>
+      {team && <TeamSessionWindow key={team.event.id} event={team.event} rect={team.rect} holidayOf={holidayOf} onClose={closeTeam} onChanged={onChanged} />}
       {menu && (
         <SessionMenu
           key={menu.event.id}
@@ -141,5 +158,5 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
     </>
   );
 
-  return { openMenu, moveSession, layer, busy: Boolean(menu || detail || cancelling || deleting) };
+  return { openMenu, moveSession, layer, busy: Boolean(menu || team || detail || cancelling || deleting) };
 }

@@ -1,0 +1,29 @@
+/* Ventana de una sesión de equipo (TeamSessionWindow.jsx) */
+.tsw {
+  position: fixed; z-index: 1100; display: flex; flex-direction: column; max-height: min(460px, calc(100dvh - 16px));
+  background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); outline: none;
+}
+.tsw__head { display: flex; align-items: flex-start; gap: 8px; padding: 10px 8px 8px 14px; border-bottom: 1px solid var(--gray-100); }
+.tsw__who { flex: 1; min-width: 0; }
+.tsw__title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--gray-900); overflow-wrap: anywhere; line-height: 1.35; }
+.tsw__title svg { vertical-align: -2px; color: var(--accent-ink); }
+.tsw__sub { margin: 1px 0 0; font-size: 0.75rem; color: var(--gray-600); }
+.tsw__sub::first-letter { text-transform: uppercase; }
+.tsw__state { margin: 0; padding: 16px 14px; font-size: 0.8125rem; color: var(--gray-600); }
+.tsw__state--error { color: var(--red-text); }
+.tsw__list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0 14px; list-style: none; }
+.tsw__row { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 0.8125rem; }
+.tsw__row + .tsw__row { border-top: 1px solid var(--gray-100); }
+.tsw__name { flex: 1; min-width: 0; color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsw__st { max-width: 60%; flex: none; font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsw__st--scheduled { color: var(--accent-text); }
+.tsw__st--done { color: var(--green-text); }
+.tsw__st--missed, .tsw__st--changed { color: var(--orange-text); }
+.tsw__st--removed { color: var(--gray-600); text-decoration: line-through; }
+.tsw__actions { display: flex; gap: 6px; padding: 8px 14px 10px; border-top: 1px solid var(--gray-100); }
+.tsw__btn { height: 30px; padding: 0 12px; border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--gray-800); cursor: pointer; }
+.tsw__btn:hover { background: var(--gray-50); }
+.tsw__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tsw__btn--danger { color: var(--red-text); border-color: var(--red-line); }
+.tsw__move { margin: 0; padding: 10px 14px 12px; border-top: none; }
+@media (max-width: 640px) { .tsw__row { min-height: 40px; } .tsw__btn { height: 40px; } }

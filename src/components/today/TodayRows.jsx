@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, MessageSquare, Send, TriangleAlert } from 'lucide-react';
+import { Eye, MessageSquare, Send, TriangleAlert, Users } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { discomfortSummary, hasDiscomfort, cardioTotalsText } from '../../utils/workoutResult';
 import { fmtScore, wellnessScore } from '../../utils/wellness';
@@ -26,6 +26,20 @@ const Bar = ({ color }) => <span className="trow__bar" style={{ background: colo
 /* Hoy entrenan: toda la fila abre el menú de la sesión. */
 export function TrainingRow({ item, onOpen }) {
   const st = SESSION_STATES[item.state];
+  if (item.type === 'team') {
+    return (
+      <button type="button" className={`trow trow--btn trow--${item.state}`} aria-haspopup="dialog"
+        onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
+        title={`${item.teamName} · ${item.title} · ${item.done}/${item.total} hechas`}
+        aria-label={`Equipo ${item.teamName}: ${item.title}, ${item.done} de ${item.total} hechas. Ver el equipo`}>
+        <Bar color={st?.color} />
+        <Users size={13} strokeWidth={2.25} className="trow__team" aria-hidden="true" />
+        <span className="trow__name">{item.teamName}</span>
+        <span className="trow__detail">{item.title}</span>
+        <span className="trow__data">{item.done}/{item.total} hechas</span>
+      </button>
+    );
+  }
   return (
     <button type="button" className={`trow trow--btn trow--${item.state}`} aria-haspopup="menu"
       onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}

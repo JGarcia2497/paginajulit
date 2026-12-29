@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { WEEKDAYS_SHORT, formatLongDay, parseKey, STATE_LABELS } from '../today/todayUtils';
 import ScrollShadow from '../ui/ScrollShadow';
+import TeamCard from './TeamCard';
 
 // Medidas de la casilla del mes (px). Deben coincidir con TeamCalendar.css
 // (.tcv__month y .tcv__card--small).
@@ -68,6 +69,10 @@ export default function CardsView({
 
   // size: 'full' (lista del móvil, tres líneas), 'two' (columnas) o 'small' (mes, una línea).
   const card = (ev, size = 'full') => {
+    if (ev.type === 'team') {
+      const move = draggable && drag.canDrag(ev);
+      return <li key={ev.id}><TeamCard ev={ev} size={size} onOpen={onOpen} dragProps={move ? { draggable: true, ...drag.itemProps(ev) } : null} /></li>;
+    }
     const rpe = ev.state === 'completed' && ev.rpe ? `RPE ${ev.rpe}` : '';
     const st = SESSION_STATES[ev.state];
     const can = draggable && drag.canDrag(ev);

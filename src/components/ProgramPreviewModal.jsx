@@ -34,7 +34,7 @@ function stateText(session, state, rpe, todayKey) {
      la copia de cada sesión con sus cargas y su estado.
    - Sin él (Entrenamientos › Programas): la plantilla.
    Solo salen los botones cuyo manejador se pasa. */
-export default function ProgramPreviewModal({ program, assignment = null, client = null, activeAssignments = 0, onClose, onEdit, onDuplicate, onAssign, onCancel }) {
+export default function ProgramPreviewModal({ program, assignment = null, client = null, activeAssignments = 0, teams = [], onClose, onEdit, onDuplicate, onAssign, onCancel }) {
   const [data, setData] = useState(null);
   const [chosen, setChosen] = useState(null);
   const [open, setOpen] = useState(null); // { workout } | { event }
@@ -102,9 +102,10 @@ export default function ProgramPreviewModal({ program, assignment = null, client
             <span className="ppv__sub">
               {plural(weeks.length, 'semana', 'semanas')}{perWeek > 0 && ` · ${plural(perWeek, 'día', 'días')} por semana`}
               {!assignment && activeAssignments > 0 && ` · ${plural(activeAssignments, 'cliente activo', 'clientes activos')}`}
+              {!assignment && teams.length > 0 && ` · ${teams.length === 1 ? 'Equipo' : 'Equipos'}: ${teams.join(', ')}`}
             </span>
             <div className="ppv__btns">
-              {onCancel && (assignment || activeAssignments > 0) && (
+              {onCancel && (assignment || activeAssignments + teams.length > 0) && (
                 <button type="button" className="ppv__btn" onClick={onCancel}><Ban size={14} aria-hidden="true" /> {assignment ? 'Desasignar' : 'Cancelar programa'}</button>
               )}
               {onDuplicate && <button type="button" className="ppv__btn" onClick={onDuplicate}><Copy size={14} aria-hidden="true" /> Duplicar</button>}

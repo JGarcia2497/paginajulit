@@ -24,6 +24,11 @@ export function assignmentToEvent(a, clientName, todayKey) {
     assignmentId: a.id,
     cancelReason: a.cancelReason || '',
     programAssignmentId: a.programAssignmentId || null,
+    teamAssignmentId: a.teamAssignmentId || null,
+    teamSessionId: a.teamSessionId || null,
+    teamGroupId: a.teamGroupId || null,
+    teamChanged: a.teamChanged || null,
+    teamDate: a.teamDate || null,
     state: assignmentState(a, todayKey),
   };
 }

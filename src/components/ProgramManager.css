@@ -58,3 +58,8 @@
 .wb__col--left { display: flex; flex-direction: column; gap: 0.75rem; }
 .wb__col--left > * { flex-shrink: 0; }
 .pb__lib-tools { display: flex; flex-direction: column; gap: 8px; }
+
+/* Equipos que tienen el programa */
+.pm__team svg, .pm__team-icon { vertical-align: -2px; color: var(--accent-ink); }
+.pm__team-n { font-weight: 400; color: var(--gray-600); }
+.wl__date:has(.pm__team) { overflow: hidden; text-overflow: ellipsis; }

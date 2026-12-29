@@ -248,3 +248,4 @@
   .tcwin__close { margin-left: auto; }
   .tcwin__search { order: 1; flex: 1 1 100%; margin: 0 6px 2px 0; height: 36px; }
 }
+.trow__team { flex: none; color: var(--accent-ink); }

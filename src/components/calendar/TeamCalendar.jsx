@@ -14,11 +14,14 @@ import WorkoutAssignmentModal from '../WorkoutAssignmentModal';
 import DayPopover from './DayPopover';
 import PlannerView from './PlannerView';
 import CardsView from './CardsView';
+import TeamCard from './TeamCard';
 import { useSessionActions } from './useSessionActions';
 import { RANGES, VIEWS, rangeDays, shiftAnchor, rangeTitle } from './calendarRange';
 import { eventState, clientFullName, parseKey, formatLongDay, STATE_LABELS } from '../today/todayUtils';
 import { isActiveClient, currentProgram } from '../today/planning';
 import { isTrackedClient } from '../../utils/clientState';
+import { groupTeamEvents, teamInGroupFilter } from '../../utils/teamEvents';
+import { subscribeTeams } from '../../services/teamSync';
 import './TeamCalendar.css';
 
 const normalize = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -102,6 +105,8 @@ export default function TeamCalendar({
   }, [days, view, isOwner, syncMissed]);
 
   useEffect(() => { load(); }, [load, reloadToken]);
+  // Si la puesta al día de los equipos ha cambiado algo, se ve sin recargar.
+  useEffect(() => subscribeTeams(() => load()), [load]);
   useEffect(() => {
     let alive = true;
     loadGroupCatalog().then(c => { if (alive) setCatalog({ groups: c.groups || [], subgroups: c.subgroups || [] }); }).catch(console.error);
@@ -141,15 +146,27 @@ export default function TeamCalendar({
       .map(ev => ({ ...ev, state: eventState(ev, todayKey) })).filter(ev => ev.state);
   }, [events, visibleClients, todayKey, deletedIds]);
 
+  // Vista Calendario: cada asignación de equipo, una entrada (contando a todo
+  // el equipo). Al buscar o elegir un cliente salen sus sesiones, sueltas.
+  const cardItems = useMemo(() => {
+    if (!items || clientId || query.trim()) return items;
+    const tracked = new Set((clients || []).filter(c => isActiveClient(c) && isTrackedClient(c)).map(c => String(c.id)));
+    const all = events.filter(ev => tracked.has(String(ev.clientId)) && !deletedIds?.has(String(ev.assignmentId)))
+      .map(ev => ({ ...ev, state: eventState(ev, todayKey) })).filter(ev => ev.state);
+    const nameOf = (id) => [...catalog.groups, ...catalog.subgroups].find(g => String(g.id) === String(id))?.name;
+    const { teams } = groupTeamEvents(all, nameOf);
+    return [...teams.filter(t => !groupId || teamInGroupFilter(t.teamGroupId, groupId, catalog.subgroups)), ...groupTeamEvents(items).loose];
+  }, [items, events, clients, clientId, groupId, query, catalog, todayKey, deletedIds]);
+
   const byDay = useMemo(() => {
-    if (!items) return null;
+    if (!cardItems) return null;
     const map = new Map();
-    for (const ev of items) { if (!map.has(ev.date)) map.set(ev.date, []); map.get(ev.date).push(ev); }
+    for (const ev of cardItems) { if (!map.has(ev.date)) map.set(ev.date, []); map.get(ev.date).push(ev); }
     for (const list of map.values()) {
-      list.sort((a, b) => (a.state === 'cancelled') - (b.state === 'cancelled') || (a.clientName || '').localeCompare(b.clientName || '', 'es') || (a.title || '').localeCompare(b.title || '', 'es'));
+      list.sort((a, b) => (a.state === 'cancelled') - (b.state === 'cancelled') || (b.type === 'team') - (a.type === 'team') || (a.clientName || '').localeCompare(b.clientName || '', 'es') || (a.title || '').localeCompare(b.title || '', 'es'));
     }
     return map;
-  }, [items]);
+  }, [cardItems]);
 
   const rows = useMemo(() => {
     if (!items || view !== 'planner') return null;
@@ -185,7 +202,7 @@ export default function TeamCalendar({
     });
     return {
       overKey,
-      canDrag: (ev) => ev.type === 'workout' && isReschedulable(ev.status),
+      canDrag: (ev) => (ev.type === 'team' ? ev.open > 0 : ev.type === 'workout' && isReschedulable(ev.status)),
       itemProps: (ev) => ({
         onDragStart: (e) => { e.dataTransfer.setData('text/plain', ev.id); e.dataTransfer.effectAllowed = 'move'; setDragEv(ev); },
         onDragEnd: () => { setDragEv(null); setOverKey(null); },
@@ -271,7 +288,11 @@ export default function TeamCalendar({
       {dayOpen && (
         <DayPopover day={dayOpen.day} rect={dayOpen.rect} holiday={holidayOf?.(dayOpen.day) || null} onClose={() => setDayOpen(null)}>
           <ul className="tcv__cards">
-            {(byDay?.get(dayOpen.day) || []).map(ev => (
+            {(byDay?.get(dayOpen.day) || []).map(ev => (ev.type === 'team' ? (
+              <li key={ev.id}>
+                <TeamCard ev={ev} onOpen={(e2, r) => { setDayOpen(null); actions.openMenu(e2, r); }} />
+              </li>
+            ) : (
               <li key={ev.id}>
                 <button type="button" className={`tcv__card tcv__card--${ev.state}`} style={{ '--state-color': SESSION_STATES[ev.state]?.color }}
                   onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setDayOpen(null); actions.openMenu(ev, r); }}
@@ -281,7 +302,7 @@ export default function TeamCalendar({
                   <span className="tcv__card-state">{STATE_LABELS[ev.state]}</span>
                 </button>
               </li>
-            ))}
+            )))}
           </ul>
         </DayPopover>
       )}

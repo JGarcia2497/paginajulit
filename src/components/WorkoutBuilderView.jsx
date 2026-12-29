@@ -359,8 +359,12 @@ function MixedEditor({ block, onChange }) {
   );
 }
 
+// Con `onSaveCopy` edita la copia de un equipo o de una persona: mismo
+// constructor, sin etiquetas y sin tocar la plantilla (ver SessionCopyEditor).
 export default function WorkoutBuilderView({
   editingWorkout = null,
+  copyTitle = '',
+  onSaveCopy = null,
   onClose,
   onSave
 }) {
@@ -418,6 +422,7 @@ export default function WorkoutBuilderView({
     useSensor(FieldSafeTouchSensor, TOUCH_OPTIONS)
   );
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [expandedInstructions, setExpandedInstructions] = useState({});
   const blockRefs = useRef(new Map());
   const pendingFocus = useRef(null);
@@ -947,6 +952,19 @@ export default function WorkoutBuilderView({
       ['objective', 'goal', 'objectives'].forEach(k => { if (k in editingWorkout) payload[k] = null; });
     }
 
+    if (onSaveCopy) {
+      if (saving) return;
+      setSaving(true);
+      try {
+        await onSaveCopy(payload);
+      } catch (err) {
+        console.error(err);
+        setFormError(err.message || 'No se pudo guardar la sesión.');
+        setSaving(false);
+      }
+      return;
+    }
+
     try {
       const saved = await storage.saveWorkout(payload);
       toast.success('Sesión guardada');
@@ -984,7 +1002,7 @@ export default function WorkoutBuilderView({
     <div className="wb__container bld">
       <PageHeader
         className="ph--bar"
-        title={editingWorkout ? 'Editar sesión' : 'Nueva sesión'}
+        title={copyTitle || (editingWorkout ? 'Editar sesión' : 'Nueva sesión')}
         subtitle={`${workoutForm.blocks.length} bloque${workoutForm.blocks.length === 1 ? '' : 's'} · ${totalEjercicios} ejercicio${totalEjercicios === 1 ? '' : 's'}`}
         actions={
           <>
@@ -992,9 +1010,9 @@ export default function WorkoutBuilderView({
               <X size={16} strokeWidth={2} aria-hidden="true" />
               <span className="ph__btn-label">Salir del constructor</span>
             </button>
-            <button type="button" className="ph__btn" onClick={handleSaveWorkout}>
+            <button type="button" className="ph__btn" onClick={handleSaveWorkout} disabled={saving}>
               <Save size={16} strokeWidth={2} aria-hidden="true" />
-              Guardar sesión
+              {saving ? 'Guardando…' : 'Guardar sesión'}
             </button>
           </>
         }
@@ -1067,13 +1085,13 @@ export default function WorkoutBuilderView({
                 onChange={e => setWorkoutForm(w => ({ ...w, description: e.target.value }))}
               />
             </div>
-            <TagSelector
+            {!onSaveCopy && <TagSelector
               groups={groupCatalog.groups}
               subgroups={groupCatalog.subgroups}
               clients={tagClients}
               value={workoutForm.tags}
               onChange={tags => setWorkoutForm(w => ({ ...w, tags }))}
-            />
+            />}
             <div className="bld__kind">
               <span className="bld__label" id="wb-kind-label">Tipo de sesión</span>
               <SegmentedControl

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import MessageButtons from '../ui/MessageButtons';
 import ScrollShadow from '../ui/ScrollShadow';
@@ -91,17 +91,18 @@ export default function PlannerView({
                           {list.map(s => {
                             const st = SESSION_STATES[s.state];
                             const can = draggable && drag.canDrag(s);
-                            const label = `${r.name}, ${formatShortDay(d)}: ${s.title}, ${STATE_LABELS[s.state]}`;
+                            const label = `${r.name}, ${formatShortDay(d)}: ${s.title}, ${STATE_LABELS[s.state]}${s.teamAssignmentId ? ', de su equipo' : ''}${s.teamChanged ? ', cambiada' : ''}`;
                             return (
                               <li key={s.id}>
                                 <button type="button"
                                   className={`${compact ? 'pv__dot' : 'pv__chip'} pv__s--${s.state}`}
                                   style={{ '--state-color': st?.color }}
                                   onClick={(e) => onOpen(s, e.currentTarget.getBoundingClientRect())}
-                                  title={`${s.title} · ${st?.label || ''}${can ? ' · Arrastra a otro día para reprogramar' : ''}`}
+                                  title={`${s.title} · ${st?.label || ''}${s.teamAssignmentId ? ' · De su equipo' : ''}${s.teamChanged ? ' · Cambiada' : ''}${can ? ' · Arrastra a otro día para reprogramar' : ''}`}
                                   aria-label={`${label}. Abrir menú de la sesión`} aria-haspopup="menu"
                                   draggable={can || undefined}
                                   {...(can ? drag.itemProps(s) : {})}>
+                                  {!compact && s.teamAssignmentId && <Users size={11} strokeWidth={2.25} className="pv__team" aria-hidden="true" />}
                                   {!compact && <span className="pv__chip-title">{s.title}</span>}
                                 </button>
                               </li>

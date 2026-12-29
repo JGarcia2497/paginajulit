@@ -19,6 +19,9 @@ import { CalendarPlus, CalendarX, ChartColumn, Dumbbell, MessageSquare, Plus, Tr
 import PageHeader from '../ui/PageHeader';
 import './Today.css';
 import { useHolidays } from '../../hooks/useHolidays';
+import { groupTeamEvents } from '../../utils/teamEvents';
+import { loadGroupCatalog } from '../../utils/clientGroups';
+import { subscribeTeams } from '../../services/teamSync';
 
 const capitalize = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
@@ -258,7 +261,17 @@ export default function TodayDashboard() {
   const changedFromCards = useCallback((info) => { reloadAll(info); setCalendarReload(n => n + 1); }, [reloadAll]);
   const { holidayOf } = useHolidays();
   const sessionActions = useSessionActions({ onChanged: changedFromCards, holidayOf });
-  const trainingItems = todayRows.items.filter(i => !deletedIds.has(String(i.assignmentId)));
+  useEffect(() => subscribeTeams(() => { loadRecent({ silent: true }); loadToday(); }), [loadRecent, loadToday]);
+  const [groupNames, setGroupNames] = useState(() => new Map());
+  useEffect(() => {
+    let alive = true;
+    loadGroupCatalog().then(c => { if (alive) setGroupNames(new Map([...c.groups, ...c.subgroups].map(g => [String(g.id), g.name]))); }).catch(console.error);
+    return () => { alive = false; };
+  }, []);
+  const trainingToday = todayRows.items.filter(i => !deletedIds.has(String(i.assignmentId)));
+  // Los equipos, una fila cada uno; el número de la tarjeta cuenta personas.
+  const trainingGroups = groupTeamEvents(trainingToday, id => groupNames.get(String(id)));
+  const trainingItems = [...trainingGroups.teams, ...trainingGroups.loose];
 
   const clientsById = useMemo(() => new Map((recent.state === 'ready' && recent.clients.ok ? recent.clients.v : []).map(c => [String(c.id), c])), [recent]);
 
@@ -284,7 +297,7 @@ export default function TodayDashboard() {
       id: 'training', title: 'Hoy entrenan', icon: Dumbbell,
       help: 'Clientes con sesión hoy (las canceladas no cuentan). Pulsa una para abrirla, reprogramarla, cancelarla o borrarla.',
       state: todayRows.state, error: todayRows.error, items: trainingItems,
-      count: trainingItems.filter(i => i.state !== 'cancelled').length, empty: 'Nadie tiene sesión hoy.',
+      count: trainingToday.filter(i => i.state !== 'cancelled').length, empty: 'Nadie tiene sesión hoy.',
       onRetry: loadToday, keyOf: (i) => i.id,
       row: (i) => <TrainingRow item={i} onOpen={sessionActions.openMenu} />,
     },

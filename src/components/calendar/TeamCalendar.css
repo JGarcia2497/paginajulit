@@ -308,6 +308,17 @@
 .tcv__card--small .tcv__card-name { font-size: 0.6875rem; line-height: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tcv__card--small:focus-visible, .tcv__month .tcv__more:focus-visible { outline-offset: -2px; }
 
+/* Asignación de equipo: fondo suave y barrita; en Mes, en la misma línea de 14 px */
+.tcv__card--team { background: var(--accent-soft); border-color: transparent; }
+.tcv__card--team:hover { background: var(--accent-soft); border-color: var(--accent); }
+.tcv__card--team .tcv__card-top { align-items: center; gap: 4px; min-width: 0; }
+.tcv__card--team .tcv__card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcv__card--team .tcv__card-rpe { color: var(--gray-700); }
+.tcv__team-icon { flex: none; color: var(--accent-ink); }
+.tcv__card--team.tcv__card--small { background: var(--accent-soft); }
+.tcv__day--today .tcv__card--team { background: var(--bg-surface); }
+.pv__team { flex: none; margin-right: 3px; color: var(--accent-ink); }
+
 .tcv__more { align-self: flex-start; padding: 2px 2px; border: none; background: none; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
 .tcv__more:hover { text-decoration: underline; }
 .tcv__more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
