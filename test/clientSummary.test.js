@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { adherence30, nextSession, meanRpe, tonnageWeeks, activityWeeks, currentProgram, lastTests } from '../src/utils/clientSummary.js';
+import { clientSessionEvents, adherence30, nextSession, meanRpe, tonnageWeeks, activityWeeks, currentProgram, lastTests } from '../src/utils/clientSummary.js';
 
 const HOY = '2026-12-16'; // miércoles
 const ev = (date, state, extra = {}) => ({ type: 'workout', date, state, title: 'S', ...extra });
@@ -9,6 +9,16 @@ describe('Resumen del cliente', () => {
     const events = [ev('2026-12-10', 'completed'), ev('2026-12-08', 'completed'), ev('2026-12-05', 'missed'), ev('2026-12-04', 'cancelled'), ev('2026-10-01', 'completed'), ev('2026-12-20', 'scheduled')];
     expect(adherence30(events, HOY)).toEqual({ done: 2, total: 3, pct: 67 });
     expect(adherence30([], HOY)).toBeNull();
+  });
+
+  it('sesiones de la ficha: asignadas y libres, con su estado', () => {
+    const events = clientSessionEvents(
+      [{ scheduledAt: '2026-12-10', status: 'completed' }, { scheduledAt: '2026-12-12', status: 'pending' }, { scheduledAt: '2026-12-18', status: 'pending', plannedSnapshot: { name: 'Fuerza' } }, { status: 'pending' }],
+      [{ status: 'submitted', performedAt: '2026-12-11T10:00:00', freeSessionTitle: 'Bici' }, { status: 'draft', createdAt: '2026-12-11T10:00:00' }, { status: 'submitted', assignmentId: 'a', performedAt: '2026-12-10T10:00:00' }],
+      HOY);
+    expect(events.map(e => e.state)).toEqual(['completed', 'missed', 'scheduled', 'completed']);
+    expect(adherence30(events, HOY)).toEqual({ done: 2, total: 3, pct: 67 });
+    expect(nextSession(events, HOY)).toMatchObject({ date: '2026-12-18', title: 'Fuerza' });
   });
 
   it('próxima sesión y RPE medio de las últimas 5', () => {

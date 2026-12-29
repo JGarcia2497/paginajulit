@@ -30,7 +30,7 @@ const keyOf = (a) => (a?.scheduledAt || '').split('T')[0];
 /* Historial y programas de la ficha (9e · parte 5): calendario mensual a la
    izquierda y, a la derecha, el programa actual, las próximas sesiones y los
    programas anteriores. */
-export default function ClientHistory({ client, listView = null }) {
+export default function ClientHistory({ client, listView = null, onChanged }) {
   const todayKey = toDateKey(new Date());
   const [view, setView] = useState('calendario');
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
@@ -50,7 +50,7 @@ export default function ClientHistory({ client, listView = null }) {
   const [assignProgId, setAssignProgId] = useState(null);     // programa elegido
   const [cancelling, setCancelling] = useState(null);
   const [popup, setPopup] = useState(null);       // 'proximas' | 'anteriores'
-  const refresh = useCallback(() => setReload(n => n + 1), []);
+  const refresh = () => { setReload(n => n + 1); onChanged?.(); };
   const anyPopup = popup || assignProgram;
   useEffect(() => {
     if (!anyPopup) return undefined;

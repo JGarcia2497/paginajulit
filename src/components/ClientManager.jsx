@@ -4,7 +4,7 @@ import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate } from '../utils/dateUtils';
 import { useSearchParams } from 'react-router-dom';
-import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react';
+import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import ClientHistory from './history/ClientHistory';
 import ClientSeguimiento from './tracking/ClientSeguimiento';
@@ -21,6 +21,8 @@ import { ClientCards, ClientTable, fullName } from './ClientListViews';
 import { buildClientsOverview } from '../utils/clientsOverview';
 import { CLIENT_STATES, clientStateOf } from '../utils/clientState';
 import { appendStateLog } from '../utils/timeline';
+import { adherence30, clientSessionEvents, nextSession } from '../utils/clientSummary';
+import { formatShortDay } from './today/todayUtils';
 import ClientStateChip from './ui/ClientStateChip';
 import ClientStateDialog from './ClientStateDialog';
 import MessageButtons from './ui/MessageButtons';
@@ -40,7 +42,6 @@ const TABS = [
   { id: 'seguimiento', label: 'Seguimiento' },
   { id: 'valoracion', label: 'Valoración' },
   { id: 'historial', label: 'Historial y programas' },
-  { id: 'chat', label: 'Chat' },
 ];
 
 /* ─── Helpers ─────────────────────────────────────────────── */
@@ -133,26 +134,32 @@ function ClientDetail({
   // Workouts data
   const [workouts, setWorkouts] = useState([]);
   const [results, setResults] = useState([]);
+  const [sessionsReload, setSessionsReload] = useState(0);
   const [editingFeedbackId, setEditingFeedbackId] = useState(null);
   const [feedbackText, setFeedbackText] = useState('');
 
+  // Al pasar a otro cliente no se quedan a la vista las sesiones del anterior.
+  useEffect(() => { setWorkouts([]); setResults([]); }, [clientId]);
+
   // Cargar cliente y su historial
   useEffect(() => {
+    let alive = true;
     async function loadClientData() {
-      const c = await storage.getClientById(clientId);
-      if (c) {
-        setClient(c);
-        // Cargar assignments y resultados para el tab workouts
-        const assigns = await storage.getWorkoutAssignments(clientId);
-        const res = await storage.getWorkoutResults(clientId);
-        setWorkouts(assigns);
-        setResults(res);
-      }
+      const [c, assigns, res] = await Promise.all([
+        storage.getClientById(clientId),
+        storage.getWorkoutAssignments(clientId),
+        storage.getWorkoutResults(clientId),
+      ]);
+      if (!alive || !c) return;
+      setClient(c);
+      setWorkouts(assigns);
+      setResults(res);
     }
-    loadClientData();
+    loadClientData().catch(err => { console.error('Error cargando la ficha', err); });
     // reloadKey cambia al guardar la ficha desde "Editar perfil": así la vista
     // de detalle se actualiza en vez de seguir enseñando los datos de antes.
-  }, [clientId, reloadKey]);
+    return () => { alive = false; };
+  }, [clientId, reloadKey, sessionsReload]);
 
   // Cuenta de acceso vinculada a esta ficha. Se lee el documento concreto
   // (no un listado): las reglas permiten "get" de /users a cualquier coach,
@@ -245,6 +252,16 @@ function ClientDetail({
   const coachLabel = client.coachId && (userProfile?.uid === client.coachId || userProfile?.id === client.coachId)
     ? (userProfile?.fullName || userProfile?.email || 'Tú')
     : 'Sin asignar';
+
+  // Adherencia y próxima sesión: texto pequeño a la derecha de las pestañas.
+  const todayKey = toDateKey(new Date());
+  const sessionEvents = clientSessionEvents(workouts, results, todayKey);
+  const adherence = adherence30(sessionEvents, todayKey);
+  const upcoming = nextSession(sessionEvents, todayKey);
+  const sessionFacts = [
+    adherence && `Adherencia 30 días: ${adherence.pct} %`,
+    upcoming && `Próxima sesión: ${upcoming.date === todayKey ? 'hoy' : formatShortDay(upcoming.date)}`,
+  ].filter(Boolean);
 
   // Formulario de valoración a pantalla completa: sustituye a la cabecera y las pestañas.
   if (assessmentForm) {
@@ -378,6 +395,7 @@ function ClientDetail({
             {t.label}
           </button>
         ))}
+        {sessionFacts.length > 0 && <p className="cm__facts">{sessionFacts.map(f => <span key={f}>{f}</span>)}</p>}
       </div>
 
       {/* Contenido de la pestaña */}
@@ -386,10 +404,10 @@ function ClientDetail({
           <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} onPdf={openAssessmentPdf} reloadKey={assessmentReload} />
         )}
 
-        {activeTab === 'seguimiento' && <ClientSeguimiento client={client} />}
+        {activeTab === 'seguimiento' && <ClientSeguimiento key={client.id} client={client} />}
 
         {activeTab === 'historial' && (
-          <ClientHistory client={client} listView={(
+          <ClientHistory client={client} onChanged={() => setSessionsReload(n => n + 1)} listView={(
           <div className="cm__workouts-list" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {results.filter(r => r.status === 'completed' || r.status === 'submitted').sort((a, b) => new Date(b.performedAt || b.createdAt) - new Date(a.performedAt || a.createdAt)).map(res => {
               const assign = workouts.find(w => w.id === res.workoutAssignmentId);
@@ -464,13 +482,6 @@ function ClientDetail({
             )}
           </div>
           )} />
-        )}
-
-        {activeTab === 'chat' && (
-          <div className="cm__placeholder">
-            <MessageSquare size={28} strokeWidth={1.5} aria-hidden="true" />
-            <p>El chat con este cliente llegará pronto.</p>
-          </div>
         )}
       </div>
       </div>

@@ -91,7 +91,7 @@ export function ClientCards({ clients, overview, groupNames, onOpen, onEdit, onD
           <li key={c.id}>
             <button type="button" className={`cv__card cv__card--${clientStateOf(c)}`} onClick={() => onOpen(c.id)} aria-label={`Abrir la ficha de ${fullName(c)}`}>
               <span className="cv__bar" style={{ background: barColor(c) }} aria-hidden="true" />
-              <ClientAvatar client={c} size={40} dim={clientStateOf(c) !== 'active'} />
+              <ClientAvatar client={c} size={46} dim={clientStateOf(c) !== 'active'} />
               <span className="cv__card-text">
                 <span className="cv__card-name">{fullName(c)}</span>
                 {(chip || next || clientStateOf(c) !== 'active') && (

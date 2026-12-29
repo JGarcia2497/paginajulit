@@ -1,56 +1,48 @@
-/* Pestaña Seguimiento de la ficha (9e · parte 4). Mismo estilo que Valoración. */
-.sg { display: flex; flex-direction: column; gap: 12px; }
-.sg__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
-.sg__grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-.sg__card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 10px 14px 12px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.sg__card--wide { grid-column: 1 / -1; }
-.sg__head { flex-wrap: wrap; display: flex; align-items: center; gap: 7px; min-height: 22px; }
+/* Pestaña Seguimiento de la ficha (fase 14): 8 px entre bloques, cuatro
+   tarjetas de 102 px en una fila y tarjetas a todo el ancho debajo. */
+.sg { display: flex; flex-direction: column; gap: 8px; }
+.sg__four, .sg__skeleton { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sg__card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 7px 12px 8px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sg__card--fixed { height: 102px; gap: 3px; padding-bottom: 6px; }
+.sg__head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-height: 22px; }
+.sg__card--fixed .sg__head { flex: none; flex-wrap: nowrap; height: 22px; }
 .sg__bar { width: 3px; height: 14px; border-radius: 2px; flex-shrink: 0; }
-.sg__title { margin: 0; flex: 1; font-size: 15px; font-weight: 600; color: var(--gray-900); }
-.sg__empty { margin: 0; font-size: 13px; color: var(--gray-500); }
-.sg__muted { font-size: 12.5px; color: var(--gray-500); }
-.sg__label { display: block; font-size: 11px; color: var(--gray-500); }
-.sg__field + .sg__field { margin-top: 4px; }
-.sg__list { list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--gray-800); display: flex; flex-direction: column; gap: 2px; }
-.sg__up { color: var(--green-text, var(--green)); font-weight: 600; }
-.sg__down { color: var(--red); font-weight: 600; }
-.sg__skeleton { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.sg__skeleton span { height: 120px; border-radius: var(--radius-md); background: var(--gray-100); }
-.sg__figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.sg__fig { position: relative; min-height: 64px; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px 8px 16px; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); min-width: 0; }
-.sg__fig-bar { position: absolute; left: 6px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; }
-.sg__fig-label { font-size: 12px; color: var(--gray-500); }
-.sg__fig-value { font-size: 20px; font-weight: 600; color: var(--gray-900); font-variant-numeric: tabular-nums; line-height: 1.2; }
-.sg__fig-aux { font-size: 12px; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sg__two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.sg__table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.sg__table th, .sg__table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--gray-100); }
-.sg__table thead th { font-size: 11px; font-weight: 600; color: var(--gray-500); }
-.sg__table th:first-child, .sg__table td:first-child { text-align: left; }
-.sg__table tbody th { font-weight: 500; color: var(--gray-900); }
-.sg__table tr.is-on { background: var(--accent-soft); }
-.sg__rowbtn { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.sg__rowbtn:hover { text-decoration: underline; }
-.sg__mini { min-width: 0; }
-.sg__records { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.sg__records li { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 10px; align-items: center; min-height: 32px; border-bottom: 1px solid var(--gray-100); font-size: 13px; }
-.sg__records li:last-child { border-bottom: 0; }
-.sg__rec-name { overflow-wrap: anywhere; }
+.sg__title { margin: 0; flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--gray-900); }
+.sg__card--fixed .sg__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg__body { flex: 1; min-height: 0; overflow: hidden; }
+.sg__more { flex: none; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent-text); cursor: pointer; }
+.sg__more:hover { text-decoration: underline; }
+.sg__plus { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--white); color: var(--gray-700); cursor: pointer; }
+.sg__plus:hover { background: var(--gray-50); color: var(--gray-900); }
+.sg__more:focus-visible, .sg__plus:focus-visible, .sg__fold:focus-visible, .sg__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.sg__text { margin: 0; font-size: 12.5px; line-height: 19px; color: var(--gray-800); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sg__text .sg__muted { font-size: inherit; }
+.sg__body:has(> .sg__text:first-child) { max-height: 57px; } /* tres líneas enteras */
+.gmini__list + .sg__text { margin-top: 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.sg__full { margin: 2px 0 0; font-size: 13px; color: var(--gray-800); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sg__empty { margin: 0; font-size: 12.5px; line-height: 19px; color: var(--gray-500); }
+.sg__muted { font-size: 12.5px; font-weight: 400; color: var(--gray-500); }
+.sg__label { margin: 0; font-size: 12px; font-weight: 600; color: var(--gray-500); }
+.sg__list { list-style: none; margin: 2px 0 0; padding: 0; font-size: 13px; color: var(--gray-800); display: flex; flex-direction: column; gap: 4px; }
+.sg__skeleton span { height: 102px; border-radius: var(--radius-md); background: var(--gray-100); }
+.sg__card--fold { padding: 0 12px; gap: 0; }
+.sg__fold { display: flex; align-items: center; gap: 7px; width: 100%; height: 34px; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--gray-600); cursor: pointer; }
+.sg__fold + .tl__list { padding-bottom: 8px; }
+.sg__card--fold > .gl__link { margin-bottom: 8px; }
 .sg__swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
 .sg__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sg__chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid var(--gray-200); border-radius: 15px; font-size: 13px; background: var(--white); }
+.sg__chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--gray-200); border-radius: 14px; font-size: 13px; background: var(--white); }
 .sg__chip-x { width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--gray-500); font-size: 16px; line-height: 1; cursor: pointer; }
 .sg__chip-x:hover { background: var(--gray-100); color: var(--gray-900); }
 .sg__add { width: 190px; }
 .sg__link { align-self: flex-start; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent-text); cursor: pointer; }
 .sg__link:hover { text-decoration: underline; }
-.sg__big { margin: 0; font-size: 22px; font-weight: 600; color: var(--gray-900); font-variant-numeric: tabular-nums; }
-.sg__loads { padding-top: 4px; }
 /* ClientMarks dentro de una tarjeta: sin su propio marco */
 .sg__card .mk { border: 0; padding: 0; box-shadow: none; background: none; }
+@media (max-width: 1100px) {
+  .sg__four, .sg__skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
-  .sg__grid, .sg__skeleton { grid-template-columns: minmax(0, 1fr); }
-  .sg__two { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .sg__figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sg__four, .sg__skeleton { grid-template-columns: minmax(0, 1fr); }
   .sg__add { width: 100%; }
 }

@@ -2,6 +2,7 @@ import { toDateKey } from './dateUtils';
 import { weekStartKey } from './trainingLoad';
 import { mondayOf } from './programSessions';
 import { testSeries } from './periodicTests';
+import { sessionState } from './sessionStatus';
 
 /* Cifras de la pestaña Resumen de la ficha (9c · parte 4). Funciones puras,
    sin acceso a datos: reciben los eventos del calendario del cliente
@@ -12,6 +13,18 @@ const parse = (key) => { const [y, m, d] = key.split('-').map(Number); return ne
 const addDays = (key, n) => { const d = parse(key); d.setDate(d.getDate() + n); return toDateKey(d); };
 
 const isWorkout = (e) => e.type === 'workout' || e.type === 'free_session';
+
+/** Sesiones de un cliente (asignadas y libres) como eventos { type, date, title,
+ *  state }, con los mismos estados que el calendario. */
+export function clientSessionEvents(assignments, results, todayKey) {
+  const planned = (assignments || []).filter(a => a.scheduledAt).map(a => {
+    const date = String(a.scheduledAt).slice(0, 10);
+    return { type: 'workout', date, title: a.plannedSnapshot?.name || 'Sesión', state: sessionState({ status: a.status, date, type: 'workout' }, todayKey) };
+  });
+  const free = (results || []).filter(r => !r.assignmentId && !r.workoutAssignmentId && (r.performedAt || r.createdAt))
+    .map(r => ({ type: 'free_session', title: r.freeSessionTitle || 'Sesión libre', date: toDateKey(new Date(r.performedAt || r.createdAt)), state: sessionState({ status: r.status, type: 'free_session' }) }));
+  return [...planned, ...free].filter(e => e.state);
+}
 
 /** Adherencia de los últimos 30 días: hechas / (hechas + perdidas). Las
  *  canceladas no cuentan. null si no hay ninguna sesión exigible. */

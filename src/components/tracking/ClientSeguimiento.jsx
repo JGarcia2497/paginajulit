@@ -1,41 +1,38 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { storage } from '../../services/storage';
-import { toDateKey, formatDayKey } from '../../utils/dateUtils';
+import { toDateKey } from '../../utils/dateUtils';
 import { sessionState } from '../../utils/sessionStatus';
-import { formatShortDay, addDaysKey, parseKey } from '../today/todayUtils';
-import { adherence30, nextSession, meanRpe, adherenceStreak, lastTests, weeklyE1rm } from '../../utils/clientSummary';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { parseKey } from '../today/todayUtils';
+import { weeklyE1rm } from '../../utils/clientSummary';
 import { exercisesWithData, buildSessions } from '../../utils/loadAnalytics';
 import { oneRmOf } from '../../utils/marks';
-import { testSeries } from '../../utils/periodicTests';
 import { latestAssessment, savedAssessments, parseQuantValue } from '../../utils/assessments';
-import { WELLNESS_ITEMS, wellnessSeries, fmtScore } from '../../utils/wellness';
-import { weeklyLoad, loadRatio } from '../../utils/trainingLoad';
+import { wellnessSeries } from '../../utils/wellness';
 import { discomfortSummary, hasDiscomfort } from '../../utils/workoutResult';
 import { useStoredState } from '../../hooks/useStoredState';
-import ClampText from '../ui/ClampText';
 import FilterSelect from '../ui/FilterSelect';
 import SegmentedControl from '../ui/SegmentedControl';
 import Chart from '../ui/Chart';
-import LineChart from '../charts/LineChart';
+import SessionBars from '../charts/SessionBars';
 import ClientMarks from '../ClientMarks';
 import ClientLoads from '../ClientLoads';
-import GoalRow from '../goals/GoalRow';
 import GoalFormModal from '../goals/GoalFormModal';
 import GoalsListModal from '../goals/GoalsListModal';
-import { activeGoalsSorted } from '../../utils/goals';
+import { activeGoalsSorted, goalMeasurable } from '../../utils/goals';
 import { toast } from '../../utils/toast';
 import { buildTimeline, latestPerType } from '../../utils/timeline';
 import { TimelineList, TimelineModal } from './Timeline';
+import { GoalMini, InfoCard, InfoWindow } from './InfoCards';
 import { useAuth } from '../../contexts/AuthProvider';
 import ProgramPreviewModal from '../ProgramPreviewModal';
 import AssessmentPdfViewer from '../assessment/AssessmentPdfViewer';
 import AssignmentDetailModal from '../AssignmentDetailModal';
-import { RatioMeter } from '../ClientTracking';
-import '../ClientTracking.css';
 import './tracking.css';
 
-/* Pestaña Seguimiento de la ficha (9e · parte 4): tarjetas bajas en dos
-   columnas, del mismo alto por fila. Los datos se piden de una vez en
+/* Pestaña Seguimiento de la ficha (fase 14): una fila de cuatro tarjetas de
+   102 px (Objetivos, Lesiones y molestias, Bienestar, Dureza), Seguimiento,
+   Progresión de cargas y Línea de tiempo (recogida). Los datos se piden de una vez en
    paralelo; cada tarjeta sin datos se queda en una línea gris o se oculta
    (nunca "N/A"). */
 
@@ -60,17 +57,20 @@ function Card({ title, color = 'var(--accent)', aside, wide = false, id, childre
     </section>
   );
 }
+const wellnessColor = (v) => (v >= 3.5 ? 'var(--green)' : v >= 2.5 ? 'var(--yellow)' : 'var(--red)');
+const rpeColor = (v) => (v >= 9 ? 'var(--orange)' : 'var(--accent)');
 const Empty = ({ children }) => <p className="sg__empty">{children}</p>;
 
 export default function ClientSeguimiento({ client }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
-  const [testId, setTestId] = useState(null);
   const [picked, setPicked] = useStoredState(`julit.progresion.${client.id}`, null);
   const [weeks, setWeeks] = useStoredState('julit.progresion.semanas', 12);
   const [showLoads, setShowLoads] = useState(false);
   const [goalForm, setGoalForm] = useState(null); // null | { goal? }
   const [goalsList, setGoalsList] = useState(false);
+  const [injuriesOpen, setInjuriesOpen] = useState(false);
+  const [tlExpanded, setTlExpanded] = useState(false); // siempre recogida al entrar
   const [tlAll, setTlAll] = useState(false);
   const [tlOpen, setTlOpen] = useState(null); // { kind: 'program' | 'pdf' | 'session', ... }
   const { userProfile } = useAuth();
@@ -103,14 +103,16 @@ export default function ClientSeguimiento({ client }) {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const { events, results, markData } = data;
+    const { results, markData } = data;
     const last = latestAssessment(data.assessments);
     const discomforts = results.filter(hasDiscomfort)
       .map(r => ({ date: dayOf(r.performedAt || r.createdAt), text: discomfortSummary(r) }))
-      .filter(d => d.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+      .filter(d => d.date).sort((a, b) => b.date.localeCompare(a.date));
     const exercises = exercisesWithData(results).sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name, 'es'));
-    const wellness = wellnessSeries(data.checkins).slice(-8);
-    const load12 = weeklyLoad(results, today, 12);
+    const wellness = wellnessSeries(data.checkins).slice(-10).map(w => ({ key: w.weekKey, date: w.weekKey, value: w.score }));
+    const rpe = results.filter(x => (!x.status || x.status === 'submitted') && Number(x.feedbackRpe) > 0)
+      .map(x => ({ key: x.id, date: dayOf(x.performedAt || x.createdAt), value: Number(x.feedbackRpe) }))
+      .filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(-10);
     const weight = [
       ...savedAssessments(data.assessments).map(a => ({ date: a.date, value: parseQuantValue(a.sections?.personal?.weight) })),
       ...data.checkins.map(c => ({ date: String(c.weekKey || '').slice(0, 10), value: Number(c.weight) > 0 ? Number(c.weight) : null })),
@@ -119,10 +121,8 @@ export default function ClientSeguimiento({ client }) {
       goals: (last?.sections?.goals?.text || '').trim(),
       injuries: [['Actuales', last?.sections?.injuries?.current], ['Previas', last?.sections?.injuries?.previous]].filter(([, t]) => (t || '').trim()),
       discomforts,
-      adh: adherence30(events, today), next: nextSession(events, today), rpe: meanRpe(events), streak: adherenceStreak(events, today),
-      tests: lastTests(data.definitions, data.testResults, 12),
-      exercises, wellness, load12, anyLoad: load12.some(w => w.load > 0), ratio: loadRatio(results, today),
-      markMap: markData?.map || new Map(), weight,
+      exercises, wellness, rpe,
+      markMap: markData?.map || new Map(),
       timeline: buildTimeline({ client, programAssignments: data.programAssignments, programs: data.programs, assessments: data.assessments, testResults: data.testResults, definitions: data.definitions, marks: markData?.marks || [], results, goals: data.goals, todayKey: today }),
       goalCtx: { testResults: data.testResults, definitions: data.definitions, markMap: markData?.map || new Map(), weightPoints: weight },
     };
@@ -158,7 +158,7 @@ export default function ClientSeguimiento({ client }) {
     setTlAll(false);
     if (it.type === 'programa') { if (it.ref.program) setTlOpen({ kind: 'program', program: it.ref.program, assignment: it.ref.assignment }); else toast.info('Este programa ya no existe.'); }
     else if (it.type === 'valoracion') setTlOpen({ kind: 'pdf', assessment: it.ref.assessment });
-    else if (it.type === 'test') { setTestId(it.ref.definitionId); scrollTo('sg-tests'); }
+    else if (it.type === 'test') scrollTo('sg-marks');
     else if (it.type === 'marca') scrollTo('sg-marks');
     else if (it.type === 'objetivo') setGoalForm({ goal: it.ref.goal });
     else if (it.type === 'molestia') {
@@ -173,113 +173,44 @@ export default function ClientSeguimiento({ client }) {
   if (error) return <p className="sg__empty" role="alert">No se pudo cargar el seguimiento.</p>;
   if (!data || !view) return <div className="sg__skeleton" role="status" aria-label="Cargando el seguimiento"><span /><span /><span /><span /></div>;
 
-  const figures = [
-    view.adh && { key: 'adh', label: 'Adherencia 30 días', value: `${view.adh.pct} %`, aux: `${view.adh.done} de ${view.adh.total}`, color: view.adh.pct >= 80 ? 'var(--green)' : 'var(--orange)' },
-    view.next && { key: 'next', label: 'Próxima sesión', value: formatShortDay(view.next.date), aux: view.next.title, color: 'var(--accent-ink)' },
-    { key: 'streak', label: 'Racha ≥ 80 %', value: `${view.streak} ${view.streak === 1 ? 'semana' : 'semanas'}`, aux: 'seguidas', color: 'var(--green)' },
-    view.rpe && { key: 'rpe', label: 'RPE medio', value: fmt(view.rpe.value), aux: `últimas ${view.rpe.count} sesiones`, color: 'var(--gray-400)' },
-  ].filter(Boolean);
-
-  const currentTest = view.tests.find(t => t.id === testId) || view.tests[0];
-  const testPoints = currentTest ? testSeries(data.definitions.find(d => d.id === currentTest.id), data.testResults).points : [];
   const exOptions = view.exercises.filter(e => !chosen.some(c => c.id === e.exerciseId)).map(e => ({ value: e.exerciseId, label: e.name || 'Ejercicio' }));
   const setChosen = (ids) => setPicked(ids);
+  // Primero los medibles, con su barra; después los de texto.
+  const shownGoals = activeGoalsSorted(data.goals).sort((a, b) => goalMeasurable(b) - goalMeasurable(a));
+  const closedGoals = data.goals.length > shownGoals.length;
   const hasInjuryData = view.injuries.length > 0 || view.discomforts.length > 0;
-  const w = view.weight;
-  const shownGoals = activeGoalsSorted(data.goals).slice(0, 3);
 
   return (
     <div className="sg">
-      <div className="sg__grid">
-        <Card title="Objetivos" color="var(--green)" aside={
-          <button type="button" className="gl__add" onClick={() => setGoalForm({})}>Añadir objetivo</button>
+      <div className="sg__four">
+        <InfoCard title="Objetivos" color="var(--green)" onMore={() => setGoalsList(true)} forceMore={closedGoals} action={
+          <button type="button" className="sg__plus" onClick={() => setGoalForm({})} aria-label="Añadir objetivo" title="Añadir objetivo"><Plus size={16} strokeWidth={2} aria-hidden="true" /></button>
         }>
-          {view.goals && <ClampText text={view.goals} lines={3} />}
-          {data.goals.length > 0 && (
+          {shownGoals.length > 0 && (
+            <ul className="gmini__list">
+              {shownGoals.map(g => <GoalMini key={g.id} goal={g} ctx={view.goalCtx} onEdit={(x) => setGoalForm({ goal: x })} onReached={() => setGoalsList(true)} />)}
+            </ul>
+          )}
+          {view.goals && <p className="sg__text" data-clip>{view.goals}</p>}
+          {shownGoals.length === 0 && !view.goals && <Empty>Sin objetivos.</Empty>}
+        </InfoCard>
+        <InfoCard title="Lesiones y molestias" color="var(--orange)" onMore={() => setInjuriesOpen(true)}>
+          {!hasInjuryData ? <Empty>Sin lesiones ni molestias.</Empty> : (
             <>
-              {shownGoals.length > 0 && (
-                <ul className="gl__list">
-                  {shownGoals.map(g => <GoalRow key={g.id} goal={g} ctx={view.goalCtx} onEdit={(x) => setGoalForm({ goal: x })} onAchieve={achieveGoal} />)}
-                </ul>
-              )}
-              {(data.goals.length > shownGoals.length) && (
-                <button type="button" className="gl__link" onClick={() => setGoalsList(true)}>Ver todos</button>
-              )}
+              {view.injuries.map(([l, t]) => <p key={l} className="sg__text"><span className="sg__muted">{l}:</span> {t.trim()}</p>)}
+              {view.discomforts.map((d, i) => <p key={i} className="sg__text"><span className="sg__muted">{dayMonth(d.date)}:</span> {d.text}</p>)}
             </>
           )}
-        </Card>
-        {hasInjuryData && (
-          <Card title="Lesiones y molestias" color="var(--orange)">
-            {view.injuries.map(([l, t]) => (
-              <div key={l} className="sg__field"><span className="sg__label">{l}</span><ClampText text={t.trim()} lines={2} /></div>
-            ))}
-            {view.discomforts.length > 0 && (
-              <div className="sg__field">
-                <span className="sg__label">Marcadas por el deportista</span>
-                <ul className="sg__list">{view.discomforts.map((d, i) => <li key={i}><span className="sg__muted">{dayMonth(d.date)}</span> {d.text}</li>)}</ul>
-              </div>
-            )}
-          </Card>
-        )}
+        </InfoCard>
+        <InfoCard title="Bienestar" color="var(--green)">
+          {view.wellness.length === 0 ? <Empty>Sin respuestas todavía.</Empty>
+            : <SessionBars items={view.wellness} max={5} colorOf={wellnessColor} ariaLabel="Bienestar de las últimas sesiones, de 1 a 5" />}
+        </InfoCard>
+        <InfoCard title="Dureza del entrenamiento">
+          {view.rpe.length === 0 ? <Empty>Sin sesiones todavía.</Empty>
+            : <SessionBars items={view.rpe} max={10} colorOf={rpeColor} ariaLabel="Dureza (RPE) de las últimas sesiones, de 1 a 10" />}
+        </InfoCard>
       </div>
-
-      <div className="sg__figs">
-        {figures.map(f => (
-          <div key={f.key} className="sg__fig">
-            <span className="sg__fig-bar" style={{ background: f.color }} aria-hidden="true" />
-            <span className="sg__fig-label">{f.label}</span>
-            <span className="sg__fig-value">{f.value}</span>
-            <span className="sg__fig-aux">{f.aux}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="sg__grid">
-        <Card title="Bienestar" color="var(--green)" aside={view.wellness.length > 0 && <span className="sg__muted">Último: {fmtScore(view.wellness[view.wellness.length - 1].score)} / 5</span>}>
-          {view.wellness.length === 0 ? <Empty>Se completará con el primer check-in.</Empty> : (
-            <>
-              <Chart height={170} labels={view.wellness.map(s => dayMonth(s.weekKey))} leftDomain={[1, 5]} formatLeft={(v) => String(Math.round(v))}
-                lines={WELLNESS_ITEMS.map((it, i) => ({ id: it.key, label: it.label, color: PALETTE[i], dots: true, values: view.wellness.map(s => s.wellness?.[it.key] ?? null) }))}
-                tooltipTitle={(i) => `Semana del ${dayMonth(addDaysKey(view.wellness[i].weekKey, -6))}`} ariaLabel="Las cinco escalas de bienestar de las últimas semanas, de 1 a 5" />
-            </>
-          )}
-        </Card>
-        <Card title="Carga de entrenamiento" aside={<span className="sg__muted">RPE × minutos</span>}>
-          {!view.anyLoad ? <Empty>Se completará con las primeras sesiones con duración.</Empty> : (
-            <>
-              <Chart height={150} labels={view.load12.map(x => dayMonth(x.weekKey))} labelEvery={2} formatLeft={(v) => String(Math.round(v))}
-                bars={[{ id: 'load', label: 'Carga', color: 'var(--accent-ink)', values: view.load12.map(x => x.load) }]}
-                tooltipTitle={(i) => `Semana del ${dayMonth(view.load12[i].weekKey)}`} tooltipExtra={(i) => [`${view.load12[i].sessions} ${view.load12[i].sessions === 1 ? 'sesión' : 'sesiones'}`]}
-                ariaLabel="Carga semanal de las últimas 12 semanas" />
-              <RatioMeter ratio={view.ratio} />
-            </>
-          )}
-        </Card>
-      </div>
-
-      {view.tests.length > 0 && (
-        <Card title="Valoración cuantitativa" wide id="sg-tests">
-          <div className="sg__two">
-            <table className="sg__table">
-              <thead><tr><th scope="col">Test</th><th scope="col">Actual</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
-              <tbody>
-                {view.tests.map(t => (
-                  <tr key={t.id} className={t.id === currentTest.id ? 'is-on' : ''}>
-                    <th scope="row"><button type="button" className="sg__rowbtn" onClick={() => setTestId(t.id)} aria-pressed={t.id === currentTest.id}>{t.name}</button></th>
-                    <td>{fmt(t.current)}{t.unit ? ` ${t.unit}` : ''}</td>
-                    <td className="sg__muted">{t.previous !== null ? fmt(t.previous) : '—'}</td>
-                    <td className={t.better === 'mejora' ? 'sg__up' : t.better === 'empeora' ? 'sg__down' : 'sg__muted'}>{t.change === null ? '—' : `${t.change > 0 ? '+' : ''}${fmt(t.change)}`}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="sg__mini">
-              <span className="sg__label">Evolución · {currentTest.name}</span>
-              {testPoints.length > 0 && <LineChart points={testPoints} unit={currentTest.unit} formatValue={fmt} formatDate={formatDayKey} height={120} ariaLabel={`Evolución de ${currentTest.name}`} />}
-            </div>
-          </div>
-        </Card>
-      )}
 
       <Card title="Marcas (1RM)" wide id="sg-marks"><ClientMarks clientId={client.id} /></Card>
 
@@ -312,20 +243,21 @@ export default function ClientSeguimiento({ client }) {
       {showLoads && <div className="sg__loads"><ClientLoads clientId={client.id} /></div>}
 
       {view.timeline.length > 0 && (
-        <Card title="Línea de tiempo" wide color="var(--gray-400)" aside={view.timeline.length > 8 ? <button type="button" className="gl__link" onClick={() => setTlAll(true)}>Ver todo</button> : null}>
-          <TimelineList items={latestPerType(view.timeline, 8).slice(0, 8)} onOpen={openMilestone} />
-        </Card>
+        <section className="sg__card sg__card--fold" aria-label="Línea de tiempo">
+          <button type="button" className="sg__fold" onClick={() => setTlExpanded(o => !o)} aria-expanded={tlExpanded}>
+            <span className="sg__bar" style={{ background: 'var(--gray-400)' }} aria-hidden="true" />
+            <span className="sg__title">Línea de tiempo <span className="sg__muted">{view.timeline.length}</span></span>
+            {tlExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+          </button>
+          {tlExpanded && (
+            <>
+              <TimelineList items={latestPerType(view.timeline, 8).slice(0, 8)} onOpen={openMilestone} />
+              {view.timeline.length > 8 && <button type="button" className="gl__link" onClick={() => setTlAll(true)}>Ver todo</button>}
+            </>
+          )}
+        </section>
       )}
 
-      {(w.length >= 1 || client.weight) && (
-        <Card title="Peso corporal" wide color="var(--gray-400)">
-          {w.length >= 2 ? (
-            <LineChart points={w} unit="kg" formatValue={fmt} formatDate={formatDayKey} height={130} ariaLabel="Peso corporal registrado" />
-          ) : (
-            <p className="sg__big">{fmt(w.length ? w[0].value : Number(client.weight))} kg{w.length ? <span className="sg__muted"> · {formatDayKey(w[0].date)}</span> : null}</p>
-          )}
-        </Card>
-      )}
       {tlAll && <TimelineModal items={view.timeline} onClose={() => setTlAll(false)} onOpen={openMilestone} />}
       {tlOpen?.kind === 'program' && (
         <ProgramPreviewModal program={tlOpen.program} activeAssignments={tlOpen.assignment?.status === 'active' ? 1 : 0} onClose={() => setTlOpen(null)} />
@@ -340,8 +272,19 @@ export default function ClientSeguimiento({ client }) {
         <GoalFormModal client={client} goal={goalForm.goal} ctx={view.goalCtx} onClose={() => setGoalForm(null)}
           onSaved={(saved) => { upsertGoal(saved); setGoalForm(null); }} />
       )}
+      {injuriesOpen && (
+        <InfoWindow title="Lesiones y molestias" onClose={() => setInjuriesOpen(false)}>
+          {view.injuries.map(([l, t]) => <div key={l}><h3 className="sg__label">{l}</h3><p className="sg__full">{t.trim()}</p></div>)}
+          {view.discomforts.length > 0 && (
+            <div>
+              <h3 className="sg__label">Marcadas por el deportista</h3>
+              <ul className="sg__list">{view.discomforts.map((d, i) => <li key={i}><span className="sg__muted">{dayMonth(d.date)}</span> {d.text}</li>)}</ul>
+            </div>
+          )}
+        </InfoWindow>
+      )}
       {goalsList && (
-        <GoalsListModal goals={data.goals} ctx={view.goalCtx} onClose={() => setGoalsList(false)}
+        <GoalsListModal goals={data.goals} text={view.goals} ctx={view.goalCtx} onClose={() => setGoalsList(false)}
           onEdit={(g) => { setGoalsList(false); setGoalForm({ goal: g, back: true }); }} onAchieve={achieveGoal}
           onAdd={() => { setGoalsList(false); setGoalForm({}); }} />
       )}

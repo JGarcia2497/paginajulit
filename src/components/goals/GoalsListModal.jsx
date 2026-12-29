@@ -16,7 +16,7 @@ const FILTERS = [
 const ORDER = { active: 0, achieved: 1, discarded: 2 };
 
 /* Lista completa de objetivos (activos, conseguidos y descartados) con filtro de estado. */
-export default function GoalsListModal({ goals, ctx, onClose, onEdit, onAchieve, onAdd }) {
+export default function GoalsListModal({ goals, text = '', ctx, onClose, onEdit, onAchieve, onAdd }) {
   const [filter, setFilter] = useState('all');
   const ref = useRef(null);
   useEffect(() => {
@@ -41,14 +41,15 @@ export default function GoalsListModal({ goals, ctx, onClose, onEdit, onAchieve,
         </div>
         <div className="gm__list-body">
           <div className="gm__bar">
-            <FilterSelect size="sm" ariaLabel="Filtrar por estado" clearable={false} options={FILTERS} value={filter} onChange={v => setFilter(v || 'all')} />
+            {goals.length > 0 && <FilterSelect size="sm" ariaLabel="Filtrar por estado" clearable={false} options={FILTERS} value={filter} onChange={v => setFilter(v || 'all')} />}
             {onAdd && <button type="button" className="gl__add" onClick={onAdd}>Añadir objetivo</button>}
           </div>
-          {list.length === 0 ? <p className="gm__empty">No hay objetivos con este estado.</p> : (
+          {list.length === 0 ? (goals.length > 0 && <p className="gm__empty">No hay objetivos con este estado.</p>) : (
             <ul className="gl__list">
               {list.map(g => <GoalRow key={g.id} goal={g} ctx={ctx} showState onEdit={onEdit} onAchieve={onAchieve} />)}
             </ul>
           )}
+          {text && <div><h3 className="gm__sub">De la valoración</h3><p className="gm__text">{text}</p></div>}
         </div>
       </div>
     </div>
