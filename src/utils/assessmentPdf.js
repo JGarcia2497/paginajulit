@@ -1,11 +1,12 @@
 import { jsPDF } from 'jspdf';
-import { SECTIONS, sectionById, sectionHasContent, assessmentDateLabel, normalizeAssessment, ageFrom, GENDER_LABEL } from './assessments';
+import { PARTS, sectionById, assessmentDateLabel, normalizeAssessment, ageFrom, GENDER_LABEL } from './assessments';
 
 /* PDF de una valoración (fase 9d · parte 5). Se genera en el navegador a
    partir de lo guardado en Firestore, siempre igual para esa valoración.
    Mismo estilo que workoutPdf.js: A4 vertical, mm, colores de index.css.
-   Cada apartado lleva su barrita de color; los vacíos no salen; ningún
-   título queda solo al final de una página. */
+   Sigue las 4 partes del formulario (PARTS): título de la parte con su
+   barrita y, si junta varios apartados, el nombre de cada uno. Lo vacío no
+   sale y ningún título queda solo al final de una página. */
 const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const ACCENT = hex('#4F46E5');
 const ACCENT_SOFT = hex('#EEF2FF');
@@ -27,8 +28,9 @@ const LABEL_H = 3.6;
 const FIELD_GAP = 3;
 const SECTION_GAP = 5;
 const TITLE_H = 7;
+const SUBTITLE_H = 6;
 
-const BAR_COLOR = { injuries: ORANGE, goals: GREEN };
+const BAR_COLOR = { history: ORANGE, notes: GREEN };
 
 const pageW = (doc) => doc.internal.pageSize.getWidth();
 const pageH = (doc) => doc.internal.pageSize.getHeight();
@@ -88,7 +90,12 @@ export function buildAssessmentPdfDoc(rawAssessment, { client = {}, coachName = 
     get('sport', 'position') || client.position,
   ].filter(has).join(' · ');
   setFont(doc, 'normal', 9, GRAY_700);
-  if (basics) doc.text(basics, MX + 5, y + 18.5);
+  if (basics) {
+    // Sin pisar el nombre del entrenador, que va en la misma línea.
+    const room = W - 12 - (coachName ? doc.getTextWidth(`Entrenador: ${coachName}`) : 0);
+    const [first, ...rest] = doc.splitTextToSize(basics, room);
+    doc.text(rest.length ? `${first}...` : first, MX + 5, y + 18.5);
+  }
   setFont(doc, 'normal', 8.5, GRAY_700);
   doc.text(`Fecha: ${assessmentDateLabel(assessment.date) || '—'}`, MX + W - 4, y + 13, { align: 'right' });
   if (coachName) doc.text(`Entrenador: ${coachName}`, MX + W - 4, y + 18.5, { align: 'right' });
@@ -105,8 +112,16 @@ export function buildAssessmentPdfDoc(rawAssessment, { client = {}, coachName = 
     y += TITLE_H + 1;
   };
 
-  // Título + el principio del primer campo (etiqueta y dos líneas) juntos.
-  const needFirst = TITLE_H + 1 + LABEL_H + LINE * 2;
+  const drawSubtitle = (title) => {
+    setFont(doc, 'bold', 9.5, ACCENT_TEXT);
+    doc.text(title, MX + 3.2, y + 3.6);
+    y += SUBTITLE_H;
+  };
+
+  // El principio de un apartado que no se separa de su título: etiqueta y dos
+  // líneas del primer campo, o la cabecera y la primera fila de la tabla.
+  const NEED_FIELD = LABEL_H + LINE * 2;
+  const NEED_TABLE = 12;
 
   const fieldLines = (value, width) => {
     doc.setFont('helvetica', 'normal');
@@ -121,23 +136,18 @@ export function buildAssessmentPdfDoc(rawAssessment, { client = {}, coachName = 
     doc.text(label, MX + 3.2, y + 2.6);
     y += LABEL_H;
     setFont(doc, 'normal', BODY, GRAY_900);
-    lines.forEach((ln, i) => {
-      // Si quedan menos de dos líneas por escribir, no se parte el párrafo.
+    lines.forEach(ln => {
       if (y + LINE > bottom()) { doc.addPage(); y = TOP; }
       doc.text(ln, MX + 3.2, y + 3);
       y += LINE;
-      void i;
     });
     y += FIELD_GAP;
   };
 
-  /* ── Valoración cuantitativa (tabla) ── */
+  /* ── Tests cuantitativos (tabla) ── */
   const rows = (assessment.quant || []).filter(q => has(String(q.value ?? '')));
   const drawQuant = () => {
-    if (rows.length === 0 || !sectionHasContent(assessment, 'quant')) return;
     const rowH = 6.4;
-    ensure(TITLE_H + 1 + rowH * 2);
-    drawTitle(sectionById('quant').label, ACCENT);
     const colX = [MX + 3.2, MX + W * 0.62, MX + W * 0.84];
     const head = () => {
       doc.setFillColor(...ACCENT_SOFT);
@@ -162,19 +172,29 @@ export function buildAssessmentPdfDoc(rawAssessment, { client = {}, coachName = 
       doc.line(MX, y + rowH, MX + W, y + rowH);
       y += rowH;
     });
-    };
+    y += FIELD_GAP;
+  };
 
-  /* ── Apartados con texto ── */
-  SECTIONS.forEach(s => {
-    if (s.id === 'quant') { drawQuant(); return; }
-    const fields = s.fields
-      .map(f => [f, has(get(s.id, f.key)) ? displayValue(f, String(get(s.id, f.key))) : ''])
-      .filter(([, v]) => has(v));
-    if (fields.length === 0) return;
-    ensure(needFirst);
-    drawTitle(s.label, BAR_COLOR[s.id] || ACCENT);
-    fields.forEach(([f, v]) => drawField(f.label, v));
-    y += SECTION_GAP - FIELD_GAP;
+  /* ── Las 4 partes ── */
+  // El nombre no se repite: ya está en la cabecera.
+  const filledFields = (id) => sectionById(id).fields
+    .filter(f => !(id === 'personal' && f.key === 'name') && has(get(id, f.key)))
+    .map(f => [f.label, displayValue(f, String(get(id, f.key)))]);
+
+  PARTS.forEach(part => {
+    const blocks = part.sections
+      .map(id => ({ id, fields: filledFields(id) }))
+      .filter(b => (b.id === 'quant' ? rows.length > 0 : b.fields.length > 0));
+    blocks.forEach((b, i) => {
+      const label = sectionById(b.id).label;
+      const subtitle = part.sections.length > 1 && label !== part.label;
+      ensure((i === 0 ? TITLE_H + 1 : 0) + (subtitle ? SUBTITLE_H : 0) + (b.id === 'quant' ? NEED_TABLE : NEED_FIELD));
+      if (i === 0) drawTitle(part.label, BAR_COLOR[part.id] || ACCENT);
+      if (subtitle) drawSubtitle(label);
+      if (b.id === 'quant') drawQuant();
+      else b.fields.forEach(([l, v]) => drawField(l, v));
+    });
+    if (blocks.length) y += SECTION_GAP - FIELD_GAP;
   });
 
   /* ── Pie: entrenador · generado · 1/4 ── */

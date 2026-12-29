@@ -226,8 +226,17 @@ Igual en la web, el portal del deportista y el PDF:
 - Historial y programas: calendario a la izquierda (2/3) y tres tarjetas blancas a la derecha (1/3); en móvil, una sola columna. Los días del
   programa actual llevan el único relleno permitido, un índigo muy suave (`#EEF2FF`); los estados de sesión, solo como punto
   (`utils/sessionStatus.js`).
-- Valoración: las 8 tarjetas siempre visibles y del mismo tamaño (172 px). Texto recortado con "Ver todo" (ventana); vacías: "Sin datos" gris
-  y enlace "Rellenar". Sin textos de ayuda.
+- Valoración (fase 15): resumen de 4 tarjetas que cabe en la pantalla. Arriba,
+  datos personales y de deporte (4 columnas: etiqueta gris de 11,5 px y dato
+  debajo, solo los que existan); debajo, tres tarjetas iguales hasta el final de
+  la pantalla. Texto 13/19 px, título 13,5 px, relleno 10/14 px. Se corta por
+  líneas enteras y "Ver más" abre la ventana. Sin datos: solo título y lápiz.
+- Las acciones de una pestaña (fecha, PDF, crear) van en la línea de las
+  pestañas, a la derecha; no se añade otra cabecera dentro.
+- Formularios a pantalla completa: una sola barra de 44 px arriba con todas las
+  acciones, sin pie; las casillas de texto se reparten el alto y tienen scroll
+  dentro. Sin ejemplos dentro de las casillas; el valor anterior, en gris junto
+  al nombre ("antes 33"). En móvil, una columna y scroll de página.
 
 ## Tema claro y oscuro
 
