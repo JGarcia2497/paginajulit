@@ -798,6 +798,7 @@
 .cm:has(> .cm__detail) { padding: 8px 20px 40px; }
 /* Valoración llega justo al final de la pantalla: sin hueco debajo que cree scroll */
 @media (min-width: 1000px) { .cm:has(> .cm__detail .vt) { padding-bottom: 0; } }
+@media (min-width: 761px) { .cm:has(> .cm__detail > .af) { padding-bottom: 0; } }
 @media (max-width: 640px) { .cm:has(> .cm__detail) { padding: 8px 12px 32px; } }
 .cm > .cm__detail.cm__detail.cm__detail.cm__detail:has(> .ph) { padding-top: 0 !important; }
 .cm__ficha-title { display: flex; align-items: center; gap: 4px; min-width: 0; }

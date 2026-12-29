@@ -4,44 +4,78 @@ import { storage } from '../../services/storage';
 import FilterSelect from '../ui/FilterSelect';
 import { toast } from '../../utils/toast';
 import {
-  SECTIONS, sectionById, sectionHasContent, newAssessmentFrom, clientPatch,
+  PARTS, GENDER_LABEL, sectionById, partIndexOf, partHasContent, newAssessmentFrom, clientPatch,
   latestAssessment, draftAssessment, todayKey, parseQuantValue, assessmentForEdit, quantForNew,
 } from '../../utils/assessments';
 import './assessment.css';
 
-/* Formulario "Crear valoración" (fase 9d · parte 4): pantalla completa dentro
-   de la ficha. Todo es texto libre. Se guarda solo como borrador mientras se
-   escribe; "Guardar y generar PDF" la marca como guardada. */
+/* Formulario "Crear valoración" (fase 15): 4 partes que caben en la pantalla.
+   Las casillas de texto se reparten el alto que queda y tienen scroll dentro.
+   Se guarda solo como borrador mientras se escribe; "Guardar y generar PDF" la
+   marca como guardada. */
 
 const AUTOSAVE_MS = 1200;
+const GENDERS = Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label }));
+const fieldId = (sectionId, key) => `af-${sectionId}-${key}`;
+const written = (v) => String(v ?? '').trim() !== '';
 
-function AutoTextarea({ id, value, onChange }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
-  }, [value]);
-  return <textarea ref={ref} id={id} className="af__input af__textarea" rows={2} value={value} onChange={e => onChange(e.target.value)} />;
+/* Colocación de cada parte. En `columns`, cada columna es un apartado y cada
+   fila, un campo o una pareja; el orden es también el del tabulador. */
+const COLUMNS = {
+  info: [
+    { section: 'personal', rows: [['name'], ['phone', 'email'], ['birthDate', 'gender'], ['height', 'weight'], ['occupation']] },
+    { section: 'sport', rows: [['sport'], ['position', 'level'], ['sessionsPerWeek'], ['strengthExperience']] },
+  ],
+  history: [
+    { section: 'injuries', rows: [['previous'], ['current']] },
+    { section: 'goals', rows: [['text']] },
+    { section: 'availability', rows: [['days'], ['equipment'], ['sessionTime']] },
+  ],
+};
+
+function Field({ sectionId, fieldKey, value, onChange }) {
+  const field = sectionById(sectionId).fields.find(f => f.key === fieldKey);
+  const id = fieldId(sectionId, fieldKey);
+  const v = value ?? '';
+  let input;
+  if (field.kind === 'gender') {
+    input = <FilterSelect id={id} size="sm" className="fsel--field af__select" value={v || null} onChange={x => onChange(x || '')} options={GENDERS} placeholder="Sin indicar" ariaLabel={field.label} />;
+  } else if (field.kind) {
+    input = <input id={id} type={field.kind === 'date' ? 'date' : 'text'} className="af__input" value={v} readOnly={field.kind === 'readonly'} onChange={e => onChange(e.target.value)} />;
+  } else {
+    input = <textarea id={id} className="af__input af__textarea" value={v} onChange={e => onChange(e.target.value)} />;
+  }
+  return (
+    <div className={`af__field ${field.kind ? '' : 'af__field--grow'}`}>
+      <label className="af__label" htmlFor={id}>{field.label}</label>
+      {input}
+    </div>
+  );
 }
 
-function FieldInput({ field, id, value, onChange }) {
-  const v = value ?? '';
-  if (field.kind === 'date') return <input id={id} type="date" className="af__input" value={v} onChange={e => onChange(e.target.value)} />;
-  if (field.kind === 'gender') {
-    return (
-      <select id={id} className="af__input" value={v} onChange={e => onChange(e.target.value)}>
-        <option value="">Sin indicar</option>
-        <option value="male">Masculino</option>
-        <option value="female">Femenino</option>
-        <option value="other">Otro</option>
-      </select>
-    );
-  }
-  if (field.kind === 'readonly') return <input id={id} type="text" className="af__input" value={v} readOnly />;
-  if (field.kind === 'text') return <input id={id} type="text" className="af__input" value={v} onChange={e => onChange(e.target.value)} />;
-  return <AutoTextarea id={id} value={v} onChange={onChange} />;
+/* Tests del catálogo con valor, unidad y fecha. La lista tiene su scroll. */
+function QuantBox({ quant, options, onAdd, onChange, onRemove }) {
+  return (
+    <div className="af__field af__field--grow" role="group" aria-label="Tests cuantitativos">
+      <div className="af__quant-head">
+        <span className="af__label">Tests cuantitativos</span>
+        <FilterSelect value={null} onChange={onAdd} options={options} size="sm" clearable={false} className="af__quant-add"
+          placeholder="+ Añadir test" searchPlaceholder="Buscar test…" ariaLabel="Añadir test" />
+      </div>
+      <ul className="af__quant">
+        {quant.map((q, i) => (
+          <li key={q.testDefinitionId} className="af__quant-row">
+            <span className="af__quant-name" title={q.name}>{q.name}</span>
+            {written(q.prev) && <span className="af__quant-prev">antes {q.prev}</span>}
+            <input className="af__input" inputMode="decimal" value={q.value ?? ''} aria-label={`Valor de ${q.name}`} onChange={e => onChange(i, { value: e.target.value })} />
+            <span className="af__quant-unit">{q.unit}</span>
+            <input type="date" className="af__input" value={q.date || ''} aria-label={`Fecha de ${q.name}`} onChange={e => onChange(i, { date: e.target.value })} />
+            <button type="button" className="af__icon-btn" aria-label={`Quitar ${q.name}`} title="Quitar" onClick={() => onRemove(i)}><Trash2 size={15} aria-hidden="true" /></button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 // Primera valoración sin nada anterior: se copia a texto lo que ya había en la
@@ -69,7 +103,10 @@ async function legacyPrefill(clientId) {
 export default function AssessmentForm({ client, options, onClose, onSaved }) {
   const [doc, setDoc] = useState(null);
   const [defs, setDefs] = useState([]);
-  const [sectionId, setSectionId] = useState(options?.section || 'personal');
+  const [partIdx, setPartIdx] = useState(options?.section ? partIndexOf(options.section) : 0);
+  // Campos antiguos con contenido al abrir: siguen a la vista aunque se vacíen al editar.
+  const [extras, setExtras] = useState([]);
+  const [results, setResults] = useState([]);
   const [status, setStatus] = useState('idle'); // idle | pending | saving | saved
   const [saving, setSaving] = useState(false);
   const dirty = useRef(false);
@@ -80,9 +117,10 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [list, definitions] = await Promise.all([storage.getAssessments(client.id), storage.getTestDefinitions()]);
+      const [list, definitions, testResults] = await Promise.all([storage.getAssessments(client.id), storage.getTestDefinitions(), storage.getTestResults(client.id)]);
       if (cancelled) return;
       setDefs(definitions);
+      setResults(testResults);
       const last = latestAssessment(list);
       const draft = draftAssessment(list);
       let start;
@@ -104,6 +142,7 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
       }
       if (cancelled) return;
       docRef.current = start;
+      setExtras(sectionById('start').fields.filter(f => f.extra && written(start.sections.start?.[f.key])).map(f => f.key));
       setDoc(start);
     })().catch(err => { console.error(err); toast.error('No se pudo abrir la valoración'); onClose(false); });
     return () => { cancelled = true; };
@@ -119,8 +158,9 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
     if (!current.id) current.id = crypto.randomUUID();
     try {
       const saved = await storage.saveAssessment(client.id, current);
-      docRef.current = { ...current, createdAt: saved.createdAt, createdBy: saved.createdBy };
-      setStatus('saved');
+      // Sobre lo último escrito: puede haber cambiado mientras se guardaba.
+      docRef.current = { ...docRef.current, createdAt: saved.createdAt, createdBy: saved.createdBy };
+      setStatus(dirty.current ? 'pending' : 'saved');
     } catch (err) {
       console.error('Error guardando el borrador', err);
       dirty.current = true;
@@ -140,7 +180,18 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(persist, AUTOSAVE_MS);
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Al salir por otro sitio (el menú, atrás) también se guarda lo pendiente.
+  useEffect(() => () => { persist(); }, [persist]);
+
+  // Desde el lápiz de una tarjeta: el cursor va directo a su campo.
+  const ready = !!doc;
+  useEffect(() => {
+    if (!ready || !options?.field) return;
+    const el = document.getElementById(fieldId(options.section, options.field));
+    if (!el) return;
+    el.focus();
+    if (el.setSelectionRange && el.type !== 'date') el.setSelectionRange(el.value.length, el.value.length);
+  }, [ready, options]);
 
   const setField = (sid, key, value) => update(d => { d.sections[sid] = { ...d.sections[sid], [key]: value }; });
   const setQuant = (i, patch) => update(d => { d.quant[i] = { ...d.quant[i], ...patch }; });
@@ -154,10 +205,13 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
   const finish = async () => {
     if (saving) return;
     setSaving(true);
+    // Nada de guardar el borrador a la vez: pisaría la valoración ya guardada.
+    clearTimeout(timer.current);
+    dirty.current = false;
+    if (!docRef.current.id) docRef.current.id = crypto.randomUUID();
     try {
-      let d = docRef.current;
-      d = { ...d, id: d.id || crypto.randomUUID() };
-      // Apartados 1 y 2: actualizan la ficha del cliente.
+      const d = docRef.current;
+      // Datos personales y deporte: actualizan la ficha del cliente.
       const patched = await storage.saveClient({ ...client, ...clientPatch(d) });
       // Tests escritos: pasan a test_results (los mismos que ya alimentan tablas y gráficas).
       const quant = [];
@@ -178,98 +232,88 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
           observations: '',
         });
         quant.push({ ...q, resultId: res.id });
+        // Si algo falla después, al reintentar no se duplica este resultado.
+        docRef.current = { ...docRef.current, quant: docRef.current.quant.map(x => (x.testDefinitionId === q.testDefinitionId ? { ...x, resultId: res.id } : x)) };
       }
       const now = new Date().toISOString();
       const final = { ...d, quant, status: 'saved', date: d.status === 'saved' && d.date ? d.date : todayKey(), savedAt: now };
       const saved = await storage.saveAssessment(client.id, final);
       dirty.current = false;
-      clearTimeout(timer.current);
       toast.success('Valoración guardada');
       onSaved(saved, patched);
     } catch (err) {
       console.error('Error guardando la valoración', err);
       toast.error('No se pudo guardar la valoración. Inténtalo otra vez.');
+      dirty.current = true;
       setSaving(false);
     }
   };
 
-  const idx = SECTIONS.findIndex(s => s.id === sectionId);
-  const section = sectionById(sectionId);
+  const part = PARTS[partIdx];
   const used = useMemo(() => new Set((doc?.quant || []).map(q => String(q.testDefinitionId))), [doc]);
   const defOptions = useMemo(() => defs.filter(d => !used.has(String(d.id))).map(d => ({ value: String(d.id), label: d.name })), [defs, used]);
 
   if (!doc) return <div className="af af--loading" role="status">Abriendo valoración…</div>;
 
   const statusText = status === 'saving' ? 'Guardando…' : status === 'pending' ? 'Escribiendo…'
-    : doc.status === 'saved' ? 'Cambios guardados automáticamente' : 'Borrador guardado automáticamente';
+    : status === 'saved' ? (doc.status === 'saved' ? 'Cambios guardados' : 'Borrador guardado')
+      : doc.id && doc.status === 'draft' ? 'Borrador' : '';
   const name = [client.firstName, client.lastName].filter(Boolean).join(' ');
   const addTest = (defId) => {
     const def = defs.find(d => String(d.id) === String(defId));
     if (!def) return;
-    update(d => { d.quant.push({ testDefinitionId: String(def.id), name: def.name, unit: def.defaultUnit || def.unit || '', value: '', date: todayKey() }); });
+    // El último resultado de ese test, para tenerlo a la vista.
+    const last = results.filter(x => String(x.testDefinitionId) === String(def.id) && (x.numericValue ?? x.textValue ?? null) !== null)
+      .sort((x, y) => String(y.performedAt || y.createdAt || '').localeCompare(String(x.performedAt || x.createdAt || '')))[0];
+    const prev = last ? String(last.numericValue ?? last.textValue).replace('.', ',') : '';
+    update(d => { d.quant.push({ testDefinitionId: String(def.id), name: def.name, unit: def.defaultUnit || def.unit || '', value: '', date: todayKey(), prev }); });
   };
+
+  const field = (sid, key) => <Field key={key} sectionId={sid} fieldKey={key} value={doc.sections[sid]?.[key]} onChange={v => setField(sid, key, v)} />;
 
   return (
     <div className="af">
       <header className="af__bar">
         <h1 className="af__title">{options?.section && doc.status === 'saved' ? 'Editar valoración' : 'Crear valoración'} · {name}</h1>
         <span className="af__status" role="status">{statusText}</span>
-        <button type="button" className="af__cancel" onClick={close}>Cancelar</button>
+        <div className="af__actions">
+          <button type="button" className="af__btn" onClick={close}>Cancelar</button>
+          <button type="button" className="af__btn" aria-label="Anterior" disabled={partIdx === 0} onClick={() => setPartIdx(partIdx - 1)}><ChevronLeft size={15} aria-hidden="true" /><span>Anterior</span></button>
+          <button type="button" className="af__btn" aria-label="Siguiente" disabled={partIdx === PARTS.length - 1} onClick={() => setPartIdx(partIdx + 1)}><span>Siguiente</span><ChevronRight size={15} aria-hidden="true" /></button>
+          <button type="button" className="af__btn af__btn--primary" disabled={saving} onClick={finish}>{saving ? 'Guardando…' : 'Guardar y generar PDF'}</button>
+        </div>
       </header>
 
       <div className="af__body">
-        <nav className="af__menu" aria-label="Apartados de la valoración">
-          {SECTIONS.map((s, i) => (
-            <button key={s.id} type="button" className={`af__menu-item ${s.id === sectionId ? 'is-active' : ''}`} aria-current={s.id === sectionId ? 'step' : undefined} onClick={() => setSectionId(s.id)}>
-              <span className="af__menu-num">{i + 1}</span>
-              <span className="af__menu-label">{s.label}</span>
-              {sectionHasContent(doc, s.id) && <Check size={14} className="af__check" aria-label="con contenido" />}
-            </button>
-          ))}
+        <nav className="af__menu" aria-label="Partes de la valoración">
+          {PARTS.map((p, i) => {
+            const done = partHasContent(doc, p);
+            return (
+              <button key={p.id} type="button" className={`af__menu-item ${i === partIdx ? 'is-active' : ''}`} aria-current={i === partIdx ? 'step' : undefined} onClick={() => setPartIdx(i)}>
+                <span className={`af__menu-num ${done ? 'is-done' : ''}`}>{done ? <Check size={13} strokeWidth={2.75} aria-label="Con contenido" /> : i + 1}</span>
+                <span className="af__menu-label">{p.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        <section className="af__section" aria-labelledby="af-section-title">
-          <h2 id="af-section-title" className="af__section-title">{idx + 1}. {section.label}</h2>
-          {sectionId === 'quant' ? (
-            <div className="af__quant">
-              <FilterSelect value={null} onChange={addTest} options={defOptions} placeholder="Añadir un test del catálogo" searchPlaceholder="Buscar test…" ariaLabel="Añadir un test" clearable={false} className="af__quant-add" />
-              {doc.quant.length === 0 && <p className="af__hint">Elige los tests que has medido. Se guardan en el seguimiento del deportista.</p>}
-              {doc.quant.map((q, i) => (
-                <div key={q.testDefinitionId} className="af__quant-row">
-                  <span className="af__quant-name">{q.name}{q.prev !== undefined && q.prev !== '' && <span className="af__quant-prev"> antes {q.prev}</span>}</span>
-                  <label className="af__quant-field">
-                    <span className="af__label">Valor{q.unit ? ` (${q.unit})` : ''}</span>
-                    <input className="af__input" inputMode="decimal" value={q.value ?? ''} onChange={e => setQuant(i, { value: e.target.value })} />
-                  </label>
-                  <label className="af__quant-field">
-                    <span className="af__label">Fecha</span>
-                    <input type="date" className="af__input" value={q.date || ''} onChange={e => setQuant(i, { date: e.target.value })} />
-                  </label>
-                  <button type="button" className="af__icon-btn" aria-label={`Quitar ${q.name}`} onClick={() => update(d => { d.quant.splice(i, 1); })}><Trash2 size={16} /></button>
-                </div>
-              ))}
+        <section key={part.id} className={`af__part af__part--${part.id}`} aria-label={part.label}>
+          {COLUMNS[part.id]?.map(col => (
+            <div key={col.section} className="af__col" role="group" aria-labelledby={`af-col-${col.section}`}>
+              <h2 id={`af-col-${col.section}`} className="af__col-title">{sectionById(col.section).label}</h2>
+              {col.rows.map(keys => (keys.length === 1 ? field(col.section, keys[0])
+                : <div key={keys[0]} className="af__pair">{keys.map(k => field(col.section, k))}</div>))}
             </div>
-          ) : (
-            <div className="af__fields">
-              {section.fields.filter(f => !f.extra || String(doc.sections[sectionId]?.[f.key] ?? '').trim() !== '').map(f => (
-                <div key={f.key} className={`af__field ${f.kind === 'date' || f.kind === 'gender' || f.kind === 'text' || f.kind === 'readonly' ? 'af__field--short' : ''}`}>
-                  <label className="af__label" htmlFor={`af-${sectionId}-${f.key}`}>{f.label}</label>
-                  <FieldInput field={f} id={`af-${sectionId}-${f.key}`} value={doc.sections[sectionId]?.[f.key]} onChange={v => setField(sectionId, f.key, v)} />
-                </div>
-              ))}
-            </div>
+          ))}
+          {part.id === 'functional' && (
+            <>
+              {['gait', 'posture', 'globalTests', 'otherTests', 'analyticTests'].map(k => field('functional', k))}
+              <QuantBox quant={doc.quant} options={defOptions} onAdd={addTest} onChange={setQuant} onRemove={i => update(d => { d.quant.splice(i, 1); })} />
+            </>
           )}
+          {part.id === 'notes' && ['biomechanical', 'shortTerm', 'correctives', ...extras].map(k => field('start', k))}
         </section>
       </div>
-
-      <footer className="af__footer">
-        <span className="af__count">{idx + 1} de {SECTIONS.length} apartados</span>
-        <div className="af__nav">
-          <button type="button" className="af__btn" disabled={idx === 0} onClick={() => setSectionId(SECTIONS[idx - 1].id)}><ChevronLeft size={16} /> Anterior</button>
-          <button type="button" className="af__btn" disabled={idx === SECTIONS.length - 1} onClick={() => setSectionId(SECTIONS[idx + 1].id)}>Siguiente <ChevronRight size={16} /></button>
-          <button type="button" className="af__btn af__btn--primary" disabled={saving} onClick={finish}>{saving ? 'Guardando…' : 'Guardar y generar PDF'}</button>
-        </div>
-      </footer>
     </div>
   );
 }
