@@ -218,6 +218,17 @@ export function assessmentDateLabel(key) {
   return `${d} ${MESES[m - 1]} ${y}`;
 }
 
+export const GENDER_LABEL = { male: 'Masculino', female: 'Femenino', other: 'Otro' };
+
+/** Edad en años a partir de la fecha de nacimiento, o null. */
+export function ageFrom(birth) {
+  const b = birth ? new Date(birth) : null;
+  if (!b || Number.isNaN(b.getTime())) return null;
+  const t = new Date();
+  const before = t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate());
+  return t.getFullYear() - b.getFullYear() - (before ? 1 : 0);
+}
+
 export const todayKey = () => toDateKey(new Date());
 
 /** Valor de un test escrito a mano: número con coma o punto, o tiempo mm:ss(.cc). */

@@ -318,14 +318,14 @@ export default function CycleTable({ cycle, exerciseById, editable = false, onCh
 const ex_name = (exerciseById, row) => exerciseById.get(String(row.exerciseId))?.name || 'Ejercicio';
 
 /* Aviso "N ejercicios sin Marca" de la vista previa de un cliente, con
-   enlace a su ficha (pestaña Marcas). */
+   enlace a su ficha (tarjeta Seguimiento). */
 export function MissingMarksNotice({ count, client }) {
   if (!client || count === 0) return null;
   return (
     <p className="cyt__missing" role="status">
       <AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
       <strong>{count}</strong> ejercicio{count === 1 ? '' : 's'} sin Marca
-      <Link to={`/coach/clients?cliente=${client.id}&tab=valoracion`}>Ir a la ficha de {client.firstName}</Link>
+      <Link to={`/coach/clients?cliente=${client.id}`}>Ir a la ficha de {client.firstName}</Link>
     </p>
   );
 }

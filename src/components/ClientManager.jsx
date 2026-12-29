@@ -12,6 +12,7 @@ import { latestAssessment } from '../utils/assessments';
 import AssessmentForm from './assessment/AssessmentForm';
 import AssessmentPdfViewer from './assessment/AssessmentPdfViewer';
 import ValoracionTab from './assessment/ValoracionTab';
+import AssessmentTabLine from './assessment/AssessmentTabLine';
 import GroupTreeSelect from './ui/GroupTreeSelect';
 import ClientGroupManager from './ClientGroupManager';
 import ClientFormModal from './ClientFormModal';
@@ -98,7 +99,7 @@ function ClientDetail({
   // La pestaña va en la URL: ?cliente=ID&tab=valoracion. Los enlaces antiguos
   // (?pestana=marcas, cargas...) siguen abriendo la pestaña que corresponde.
   const [tabParams, setTabParams] = useSearchParams();
-  const legacyTab = { marcas: 'valoracion', valoraciones: 'valoracion', seguimiento: 'seguimiento', cargas: 'seguimiento' }[tabParams.get('pestana')];
+  const legacyTab = { marcas: 'seguimiento', valoraciones: 'valoracion', seguimiento: 'seguimiento', cargas: 'seguimiento' }[tabParams.get('pestana')];
   // Se abre en Seguimiento. Los ids antiguos (resumen, programas) siguen valiendo.
   const requestedTab = { resumen: 'seguimiento', programas: 'historial' }[tabParams.get('tab')] || tabParams.get('tab') || legacyTab || 'seguimiento';
   const activeTab = TABS.some(t => t.id === requestedTab) ? requestedTab : 'seguimiento';
@@ -108,8 +109,10 @@ function ClientDetail({
     if (id === 'seguimiento') next.delete('tab'); else next.set('tab', id);
     return next;
   }, { replace: true });
-  // Deporte y posición de la última valoración (para la línea de la cabecera)
-  const [headAssessment, setHeadAssessment] = useState(null);
+  // Valoraciones del cliente ({ id, list, error }): las usan la cabecera
+  // (deporte y posición de la última), la línea de las pestañas y Valoración.
+  const [assessmentData, setAssessmentData] = useState(null);
+  const assessments = assessmentData?.id === clientId ? assessmentData.list : null;
   // Formulario de valoración abierto ({ section }) y recarga de la pestaña al cerrarlo
   const [assessmentForm, setAssessmentForm] = useState(null);
   const [assessmentReload, setAssessmentReload] = useState(0);
@@ -127,8 +130,8 @@ function ClientDetail({
   useEffect(() => {
     let cancelled = false;
     storage.getAssessments(clientId)
-      .then(list => { if (!cancelled) setHeadAssessment(latestAssessment(list)); })
-      .catch(() => { if (!cancelled) setHeadAssessment(null); });
+      .then(list => { if (!cancelled) setAssessmentData({ id: clientId, list }); })
+      .catch(err => { console.error('Error cargando las valoraciones', err); if (!cancelled) setAssessmentData({ id: clientId, list: null, error: true }); });
     return () => { cancelled = true; };
   }, [clientId, assessmentReload]);
   // Workouts data
@@ -245,7 +248,7 @@ function ClientDetail({
   ].map(id => groupDisplayName(id, groups, subgroups)).filter(Boolean).join(' · ');
 
   const age = calculateAge(client.birthDate);
-  const hs = headAssessment?.sections?.sport || {};
+  const hs = latestAssessment(assessments)?.sections?.sport || {};
   const sportLine = [hs.sport || client.sport, hs.position || client.position].filter(v => typeof v === 'string' && v.trim()).map(v => v.trim());
   const dataLine = [...sportLine, ...(age !== '' && age > 0 ? [`${age} años`] : [])].join(' · ');
   // El entrenador que no es owner solo ve sus propias fichas: el nombre es el suyo.
@@ -380,7 +383,8 @@ function ClientDetail({
 
       <div className="cm__detail-body">
       {/* Pestañas (la activa va en la URL: ?tab=) */}
-      <div className="cm__detail-tabs" role="tablist" aria-label="Secciones de la ficha">
+      <div className={`cm__detail-tabs ${activeTab === 'valoracion' ? 'cm__detail-tabs--wide' : ''}`}>
+        <div className="cm__detail-tablist" role="tablist" aria-label="Secciones de la ficha">
         {TABS.map(t => (
           <button
             key={t.id}
@@ -395,13 +399,15 @@ function ClientDetail({
             {t.label}
           </button>
         ))}
-        {sessionFacts.length > 0 && <p className="cm__facts">{sessionFacts.map(f => <span key={f}>{f}</span>)}</p>}
+        </div>
+        {activeTab === 'valoracion' && <AssessmentTabLine key={client.id} assessments={assessments} onOpenForm={setAssessmentForm} onPdf={openAssessmentPdf} />}
+        {activeTab === 'seguimiento' && sessionFacts.length > 0 && <p className="cm__facts">{sessionFacts.map(f => <span key={f}>{f}</span>)}</p>}
       </div>
 
       {/* Contenido de la pestaña */}
       <div className="cm__detail-tab-content" id="cm-tabpanel" role="tabpanel" aria-labelledby={`cm-tab-${activeTab}`}>
         {activeTab === 'valoracion' && (
-          <ValoracionTab client={client} onOpenForm={(opts) => setAssessmentForm(opts)} onPdf={openAssessmentPdf} reloadKey={assessmentReload} />
+          <ValoracionTab client={client} assessments={assessments} error={assessmentData?.id === clientId && !!assessmentData.error} onRetry={() => setAssessmentReload(n => n + 1)} onOpenForm={setAssessmentForm} />
         )}
 
         {activeTab === 'seguimiento' && <ClientSeguimiento key={client.id} client={client} />}

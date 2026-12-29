@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { SECTIONS, sectionById, sectionHasContent, assessmentDateLabel, normalizeAssessment } from './assessments';
+import { SECTIONS, sectionById, sectionHasContent, assessmentDateLabel, normalizeAssessment, ageFrom, GENDER_LABEL } from './assessments';
 
 /* PDF de una valoración (fase 9d · parte 5). Se genera en el navegador a
    partir de lo guardado en Firestore, siempre igual para esa valoración.
@@ -35,18 +35,6 @@ const pageH = (doc) => doc.internal.pageSize.getHeight();
 const usableW = (doc) => pageW(doc) - MX * 2;
 const has = (v) => typeof v === 'string' ? v.trim() !== '' : v !== null && v !== undefined && v !== '';
 
-const GENDER = { male: 'Masculino', female: 'Femenino', other: 'Otro' };
-
-function ageOf(birth) {
-  if (!birth) return null;
-  const b = new Date(birth);
-  if (Number.isNaN(b.getTime())) return null;
-  const t = new Date();
-  let a = t.getFullYear() - b.getFullYear();
-  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--;
-  return a;
-}
-
 function slugName(name) {
   return (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]+/g, '').trim().replace(/\s+/g, ' ');
 }
@@ -57,7 +45,7 @@ export function assessmentPdfFileName(client, assessment) {
 }
 
 function displayValue(field, raw) {
-  if (field.kind === 'gender') return GENDER[raw] || raw;
+  if (field.kind === 'gender') return GENDER_LABEL[raw] || raw;
   if (field.kind === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return assessmentDateLabel(raw);
   return raw;
 }
@@ -91,7 +79,7 @@ export function buildAssessmentPdfDoc(rawAssessment, { client = {}, coachName = 
   doc.text('VALORACIÓN', MX + 5, y + 6.2);
   setFont(doc, 'bold', 15, GRAY_900);
   doc.text(fullName, MX + 5, y + 13);
-  const age = ageOf(get('personal', 'birthDate') || client.birthDate);
+  const age = ageFrom(get('personal', 'birthDate') || client.birthDate);
   const basics = [
     age !== null ? `${age} años` : '',
     client.height ? `${client.height} cm` : '',

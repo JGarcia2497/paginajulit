@@ -8,7 +8,7 @@ import './MessageButtons.css';
 /* Botones pequeños "WhatsApp" y "Email" con el mensaje ya escrito. No envían
    nada: abren wa.me o el programa de correo. Si falta el teléfono o el correo
    del cliente, lo dice en una línea corta con enlace a completarlo (Valoración
-   › Info y datos personales).
+   › Información personal y deporte).
    - template: 'free' | 'sessionMissed' | 'sessionAssigned'
    - vars: { sesion, dia }
    - round: dos iconos redondos, grises y sin texto (cabecera de la ficha); si falta el dato, avisa en un toast y lleva a completarlo
@@ -35,7 +35,7 @@ export default function MessageButtons({ client, template = 'free', vars = {}, c
         </a>
       ) : (
         <button type="button" className="msgb__round msgb__round--off" aria-label={`${label}: falta ${need}`} title={`${label}: falta ${need}`}
-          onClick={() => { toast.info(`Falta ${need} de ${name || 'este deportista'}. Complétalo en Valoración › Info y datos personales.`); navigate(fix); }}>
+          onClick={() => { toast.info(`Falta ${need} de ${name || 'este deportista'}. Complétalo en Valoración › Información personal y deporte.`); navigate(fix); }}>
           <Icon size={15} strokeWidth={2} aria-hidden="true" />
         </button>
       );
