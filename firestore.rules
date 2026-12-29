@@ -413,6 +413,13 @@ service cloud.firestore {
         );
     }
 
+    // "¿Cómo te encuentras hoy?" (fase 14): sin preguntar, saltada (null) o un
+    // entero de 1 a 5.
+    function validWellbeing(data) {
+      return data.get('wellbeing', null) == null
+        || (data.wellbeing is int && data.wellbeing >= 1 && data.wellbeing <= 5);
+    }
+
     // "Revisado por el entrenador": vacío, o puesto ahora mismo (hora del
     // servidor) por quien escribe.
     function validReviewMark(data) {
@@ -440,6 +447,7 @@ service cloud.firestore {
         );
 
       allow create: if validDiscomfort(request.resource.data)
+        && validWellbeing(request.resource.data)
         && (
           (
             isCoach()
@@ -457,6 +465,7 @@ service cloud.firestore {
       // El deportista no puede cambiar de quién es, a qué sesión pertenece,
       // el feedback del entrenador ni la marca de revisado.
       allow update: if validDiscomfort(request.resource.data)
+        && validWellbeing(request.resource.data)
         && (
           (
             isCoach()

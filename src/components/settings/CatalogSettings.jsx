@@ -24,7 +24,7 @@ const SECTION_HELP = {
   tests: 'Categorías de tests y los tests que se registran en la valoración de cada deportista.',
   grupos: 'Grupos y subgrupos de deportistas. También sirven de etiquetas para los entrenamientos y programas.',
   mensajes: 'Textos de los botones WhatsApp y Email. La web solo abre el mensaje escrito: no envía nada sola.',
-  checkin: 'Las preguntas del check-in semanal que ve el deportista en su portal. Las escalas de bienestar forman la primera pantalla.',
+  checkin: 'Las preguntas del check-in semanal que ve el deportista en su portal.',
 };
 
 export default function CatalogSettings() {

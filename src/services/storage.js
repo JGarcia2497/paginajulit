@@ -5,7 +5,6 @@ import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils
 import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
-import { wellnessScore } from '../utils/wellness.js';
 import { resolveTrackLoads } from '../utils/loadTracking';
 import { normalizeTemplate } from '../utils/checkins.js';
 import { normalizeTemplates } from '../utils/messages.js';
@@ -611,7 +610,7 @@ export const storage = {
       getClientCollection('checkins', c.id).catch(err => { console.error('Check-ins', err); return []; })));
     return lists.flat();
   },
-  saveCheckin: async ({ clientId, weekKey, wellness, answers, weight }) => {
+  saveCheckin: async ({ clientId, weekKey, answers, weight }) => {
     const orgId = sessionService.getOrgId();
     const now = new Date().toISOString();
     const id = `${clientId}_${weekKey}`;
@@ -619,11 +618,6 @@ export const storage = {
       id, orgId, clientId: String(clientId), weekKey, status: 'submitted',
       submittedAt: now, createdAt: now, updatedAt: now
     };
-    if (wellness && Object.keys(wellness).length > 0) {
-      saved.wellness = wellness;
-      const score = wellnessScore(wellness);
-      if (score !== null) saved.wellnessScore = score;
-    }
     if (answers && answers.length > 0) saved.answers = answers;
     if (weight !== null && weight !== undefined && weight !== '') saved.weight = Number(weight);
     await firestoreService.setDocument('checkins', id, saved, false);

@@ -1,23 +1,9 @@
-/* Bienestar semanal (fase 10).
-   Cinco escalas de 1 a 5 que el deportista marca en el check-in semanal.
-   En todas, 5 es lo mejor (dormir bien, fresco, sin dolor, sin estrés, ánimo
-   alto): así una sola nota media sirve para toda la web.
+/* Bienestar. Desde la fase 14 se pregunta en cada sesión (`wellbeing`, 1-5).
+   Los check-ins semanales antiguos llevaban cinco escalas (5 = lo mejor): ya
+   no se piden, pero su nota media se sigue leyendo.
    Todo aquí son funciones puras (sin Firestore). */
 
-export const WELLNESS_ITEMS = [
-  { key: 'sleep', label: 'Sueño', low: 'Muy malo', high: 'Muy bueno' },
-  { key: 'fatigue', label: 'Fatiga', low: 'Agotado', high: 'Fresco' },
-  { key: 'soreness', label: 'Dolor muscular', low: 'Mucho', high: 'Ninguno' },
-  { key: 'stress', label: 'Estrés', low: 'Mucho', high: 'Ninguno' },
-  { key: 'mood', label: 'Ánimo', low: 'Muy bajo', high: 'Muy alto' },
-];
-
-export const WELLNESS_KEYS = WELLNESS_ITEMS.map(i => i.key);
-
-/* Qué caída cuenta como "bienestar bajo": más de un 20 % por debajo de la
-   media de las 4 semanas anteriores. */
-export const WELLNESS_DROP = 0.2;
-export const WELLNESS_WINDOW = 4;
+const WELLNESS_KEYS = ['sleep', 'fatigue', 'soreness', 'stress', 'mood'];
 
 const isScale = (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 5 && v !== null && v !== '';
 
@@ -28,25 +14,33 @@ export function wellnessScore(wellness) {
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 }
 
-/* Check-ins con bienestar, de más antiguo a más nuevo, con su nota. */
-export function wellnessSeries(checkins) {
-  return (checkins || [])
-    .filter(c => wellnessScore(c.wellness) !== null)
-    .map(c => ({ weekKey: c.weekKey, score: wellnessScore(c.wellness), wellness: c.wellness, checkin: c }))
-    .sort((a, b) => String(a.weekKey).localeCompare(String(b.weekKey)));
-}
+/* ── Bienestar por sesión (fase 14) ──
+   Campo `wellbeing` del resultado: 1 (muy mal) a 5 (muy bien); null = se saltó
+   la pregunta; sin campo = no se preguntó. */
+export const LOW_WELLBEING = 2;
+export const WELLBEING_DROP = 1.5;
+export const WELLBEING_WINDOW = 5;
 
-/* ¿Ha caído el bienestar del último check-in? Compara su nota con la media de
-   los 4 anteriores (hacen falta al menos 2). → null o { last, avg, drop, weekKey }. */
-export function lowWellness(checkins) {
-  const series = wellnessSeries(checkins);
-  if (series.length < 3) return null;
-  const last = series[series.length - 1];
-  const prev = series.slice(-1 - WELLNESS_WINDOW, -1);
-  if (prev.length < 2) return null;
-  const avg = prev.reduce((a, b) => a + b.score, 0) / prev.length;
-  const drop = avg > 0 ? (avg - last.score) / avg : 0;
-  return drop > WELLNESS_DROP ? { last: last.score, avg, drop, weekKey: last.weekKey, wellness: last.wellness } : null;
+export const wellbeingOf = (result) => (isScale(result?.wellbeing) ? Number(result.wellbeing) : null);
+
+const stamp = (r) => String(r?.performedAt || r?.createdAt || '');
+
+/* Ids de los resultados con bienestar bajo de UN cliente: marcó 1 o 2, o está
+   1,5 puntos o más por debajo de la media de sus (hasta) 5 anteriores. */
+export function lowWellbeingIds(results) {
+  const out = new Set();
+  const prev = [];
+  (results || [])
+    .filter(r => (!r.status || r.status === 'submitted') && wellbeingOf(r) !== null)
+    .sort((a, b) => stamp(a).localeCompare(stamp(b)))
+    .forEach(r => {
+      const v = wellbeingOf(r);
+      const last = prev.slice(-WELLBEING_WINDOW);
+      const mean = last.length ? last.reduce((a, b) => a + b, 0) / last.length : null;
+      if (v <= LOW_WELLBEING || (mean !== null && mean - v >= WELLBEING_DROP)) out.add(r.id);
+      prev.push(v);
+    });
+  return out;
 }
 
 export const fmtScore = (n) => (n === null || n === undefined ? '—' : (Math.round(n * 10) / 10).toString().replace('.', ','));

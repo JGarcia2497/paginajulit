@@ -4,7 +4,6 @@ import { storage } from '../../services/storage';
 import { toast } from '../../utils/toast';
 import FilterSelect from '../ui/FilterSelect';
 import { DAY_NAMES, QUESTION_TYPES, MAX_QUESTIONS, defaultCheckinTemplate, normalizeTemplate } from '../../utils/checkins';
-import { WELLNESS_ITEMS } from '../../utils/wellness';
 import './CheckinTemplateEditor.css';
 
 const DAY_OPTIONS = DAY_NAMES.map((n, i) => ({ value: i, label: n.charAt(0).toUpperCase() + n.slice(1) }));
@@ -35,9 +34,7 @@ function blankQuestion(kind) {
 }
 
 /* Ajustes › Catálogos › Check-in: el día en que se abre y las preguntas que
-   ve el deportista (escala 1-5, sí/no, elegir una, número y texto corto). Las
-   escalas marcadas como "Bienestar" forman la primera pantalla y alimentan la
-   gráfica de bienestar. */
+   ve el deportista (escala 1-5, sí/no, elegir una, número y texto corto). */
 export default function CheckinTemplateEditor() {
   const [template, setTemplate] = useState(null);
   const [saved, setSaved] = useState('');
@@ -58,11 +55,7 @@ export default function CheckinTemplateEditor() {
     [qs[i], qs[j]] = [qs[j], qs[i]];
     return { ...t, questions: qs };
   });
-  const remove = (i) => {
-    const q = template.questions[i];
-    if (q.wellness && !window.confirm(`"${q.label}" alimenta la gráfica de bienestar. ¿Quitarla de todos modos?`)) return;
-    setTemplate(t => ({ ...t, questions: t.questions.filter((_, k) => k !== i) }));
-  };
+  const remove = (i) => setTemplate(t => ({ ...t, questions: t.questions.filter((_, k) => k !== i) }));
   const changeType = (i, type) => {
     const q = template.questions[i];
     const next = { id: q.id, type, label: q.label, required: type === 'text' || type === 'number' ? false : true };
@@ -123,9 +116,7 @@ export default function CheckinTemplateEditor() {
       </div>
 
       <ol className="ctp__list">
-        {template.questions.map((q, i) => {
-          const wellnessLabel = q.wellness ? WELLNESS_ITEMS.find(w => w.key === q.wellness)?.label : '';
-          return (
+        {template.questions.map((q, i) => (
             <li key={q.id} className="ctp__q">
               <div className="ctp__q-main">
                 <span className="ctp__num" aria-hidden="true">{i + 1}</span>
@@ -137,18 +128,14 @@ export default function CheckinTemplateEditor() {
                   maxLength={120}
                   onChange={e => setQ(i, { label: e.target.value })}
                 />
-                {q.wellness
-                  ? <span className="ctp__chip" title="Forma parte de la primera pantalla y de la gráfica de bienestar">Bienestar · {wellnessLabel}</span>
-                  : (
-                    <FilterSelect
-                      className="fsel--field ctp__type"
-                      clearable={false}
-                      ariaLabel={`Tipo de la pregunta ${i + 1}`}
-                      value={q.type}
-                      options={TYPE_OPTIONS}
-                      onChange={(v) => changeType(i, v)}
-                    />
-                  )}
+                <FilterSelect
+                  className="fsel--field ctp__type"
+                  clearable={false}
+                  ariaLabel={`Tipo de la pregunta ${i + 1}`}
+                  value={q.type}
+                  options={TYPE_OPTIONS}
+                  onChange={(v) => changeType(i, v)}
+                />
                 <label className="ctp__req" title="Si no es obligatoria, el deportista puede dejarla en blanco">
                   <input type="checkbox" checked={!!q.required} onChange={e => setQ(i, { required: e.target.checked })} />
                   Obligatoria
@@ -187,8 +174,7 @@ export default function CheckinTemplateEditor() {
                 </div>
               )}
             </li>
-          );
-        })}
+        ))}
       </ol>
 
       <div className="ctp__add">

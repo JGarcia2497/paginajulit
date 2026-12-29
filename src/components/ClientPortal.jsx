@@ -16,6 +16,7 @@ import { ClientCalendarTab } from './ClientCalendarTab';
 import ClientMarks from './ClientMarks';
 import PortalGoals from './goals/PortalGoals';
 import CheckinModal from './CheckinModal';
+import WellbeingQuestion, { forgetWellbeing, recallWellbeing, rememberWellbeing } from './WellbeingQuestion';
 import { addDaysKey } from './today/todayUtils';
 import { checkinWeekKey, normalizeTemplate } from '../utils/checkins';
 import './Checkin.css';
@@ -402,6 +403,12 @@ function WorkoutLoggerModal({
   const [expandedExercises, setExpandedExercises] = useState({});
   const [resultId, setResultId] = useState(null);
   const [startedAt, setStartedAt] = useState('');
+  // Bienestar de hoy: undefined = sin preguntar, null = saltada, 1-5
+  const [wellbeing, setWellbeing] = useState(null);
+  const answerWellbeing = (v) => { setWellbeing(v); rememberWellbeing(assignment.id, v); };
+  // Los minutos solo se piden si hay cardio: son parte de su resultado.
+  const kind = sessionKind(assignment.plannedSnapshot?.blocks, assignment.plannedSnapshot?.kindOverride);
+  const askMinutes = kind !== 'strength';
   const [feedbackRpe, setFeedbackRpe] = useState('');
   const [durationInput, setDurationInput] = useState(''); // minutos reales de la sesión
   const [feedbackRir, setFeedbackRir] = useState('');
@@ -435,6 +442,7 @@ function WorkoutLoggerModal({
 
       if (existing) {
         setResultId(existing.id);
+        setWellbeing('wellbeing' in existing ? existing.wellbeing : recallWellbeing(assignment.id));
         setStartedAt(existing.startedAt || new Date().toISOString());
         setFeedbackRpe(existing.feedbackRpe !== null ? String(existing.feedbackRpe) : '');
         setDurationInput(existing.durationMinutes ? String(existing.durationMinutes) : '');
@@ -454,6 +462,7 @@ function WorkoutLoggerModal({
       } else {
         // Inicializar nuevo resultado desde plannedSnapshot de la asignación
         setStartedAt(new Date().toISOString());
+        setWellbeing(recallWellbeing(assignment.id));
         setFeedbackRpe('');
         setFeedbackRir('');
         setFeedbackNotes('');
@@ -535,10 +544,10 @@ function WorkoutLoggerModal({
       }
     }
 
-    // Duración: la que escribe el deportista; si la deja vacía, la medida
+    // Duración (solo con cardio): la que escribe el deportista; si la deja vacía, la medida
     // desde que abrió la sesión.
     let duration = null;
-    if (statusType === 'submitted') {
+    if (statusType === 'submitted' && askMinutes) {
       const typed = Number(durationInput);
       if (durationInput !== '' && (!Number.isFinite(typed) || typed < 1 || typed > 600)) {
         setErrorMsg('La duración debe estar entre 1 y 600 minutos.');
@@ -571,12 +580,16 @@ function WorkoutLoggerModal({
     const totals = cardioTotalsFromBlocks(loggedBlocks);
     if (totals) payload.cardioTotals = totals;
 
+    // Sin contestar ni saltar no se guarda nada: se volverá a preguntar.
+    if (wellbeing !== undefined) payload.wellbeing = wellbeing;
+
     if (resultId) {
       payload.id = resultId;
     }
 
     try {
       await storage.saveWorkoutResult(payload);
+      forgetWellbeing(assignment.id);
       toast.success(statusType === 'submitted' ? 'Entrenamiento completado. ¡Buen trabajo!' : 'Progreso guardado');
       if (onSave) onSave();
       onClose();
@@ -588,7 +601,7 @@ function WorkoutLoggerModal({
   // Al pasar a "¿Cómo ha ido?", propone los minutos transcurridos desde que
   // se abrió la sesión (el deportista los corrige si no coinciden).
   const goFeedback = () => {
-    if (durationInput === '' && startedAt) {
+    if (askMinutes && durationInput === '' && startedAt) {
       setDurationInput(String(Math.min(600, Math.max(1, Math.round((new Date() - new Date(startedAt)) / 60000)))));
     }
     setPhase('feedback');
@@ -625,6 +638,8 @@ function WorkoutLoggerModal({
               <strong>Error:</strong> {errorMsg}
             </div>
           )}
+
+          {!readOnly && showLog && loggedBlocks.length > 0 && <WellbeingQuestion value={wellbeing} onChange={answerWellbeing} />}
 
           {showLog ? (
             // PANTALLA 1: el entrenamiento en sí, sin nada más alrededor -
@@ -724,10 +739,18 @@ function WorkoutLoggerModal({
                 <span className="cp__done-summary-label">Esfuerzo percibido (RPE)</span>
                 <strong>{feedbackRpe || '—'}</strong>
               </div>
-              <div>
-                <span className="cp__done-summary-label">Duración</span>
-                <strong>{durationInput ? `${durationInput} min` : '—'}</strong>
-              </div>
+              {wellbeing > 0 && (
+                <div>
+                  <span className="cp__done-summary-label">Te encontrabas</span>
+                  <strong>{wellbeing} de 5</strong>
+                </div>
+              )}
+              {durationInput && (
+                <div>
+                  <span className="cp__done-summary-label">Duración</span>
+                  <strong>{durationInput} min</strong>
+                </div>
+              )}
               <div>
                 <span className="cp__done-summary-label">RIR promedio</span>
                 <strong>{feedbackRir || '—'}</strong>
@@ -756,22 +779,21 @@ function WorkoutLoggerModal({
             // RPE/RIR/comentarios se veían todo el rato mezclados con las
             // series, sin distinguir "estoy entrenando" de "ya he acabado".
             <div className="cp__feedback-phase">
-              <h3 className="cp__feedback-title">¿Cómo ha ido el entrenamiento?</h3>
-
               <div className="el__field">
-                <span className="el__label" id="fb-rpe-label">Esfuerzo percibido (RPE) *</span>
+                <span className="el__label" id="fb-rpe-label">¿Cómo de duro ha sido el entrenamiento? *</span>
                 <RatingPicker value={feedbackRpe} onChange={setFeedbackRpe} min={1} max={10} labelId="fb-rpe-label" />
               </div>
 
-              <div className="el__field">
-                <label className="el__label" htmlFor="fb-duration">Duración real (minutos)</label>
-                <input id="fb-duration" type="number" inputMode="numeric" className="el__input cp__duration-input"
-                  min="1" max="600" value={durationInput} onChange={e => setDurationInput(e.target.value)} />
-                <span className="cp__field-hint">Con el esfuerzo (RPE) se calcula la carga de la sesión.</span>
-              </div>
+              {askMinutes && (
+                <div className="el__field">
+                  <label className="el__label" htmlFor="fb-duration">Duración real (minutos)</label>
+                  <input id="fb-duration" type="number" inputMode="numeric" className="el__input cp__duration-input"
+                    min="1" max="600" value={durationInput} onChange={e => setDurationInput(e.target.value)} />
+                </div>
+              )}
 
               {/* El RIR no tiene sentido en una sesión solo de cardio */}
-              {sessionKind(assignment.plannedSnapshot?.blocks, assignment.plannedSnapshot?.kindOverride) !== 'cardio' && (
+              {kind !== 'cardio' && (
                 <div className="el__field">
                   <span className="el__label" id="fb-rir-label">RIR promedio (repeticiones en reserva)</span>
                   <RatingPicker value={feedbackRir} onChange={setFeedbackRir} min={0} max={5} labelId="fb-rir-label" />
@@ -890,9 +912,11 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
   const [duration, setDuration] = useState('');
   const [distance, setDistance] = useState('');
   const [rpe, setRpe] = useState('');
+  const [wellbeing, setWellbeing] = useState(undefined);
   const [cardio, setCardio] = useState({ ...EMPTY_CARDIO_SUMMARY });
   const [errorMsg, setErrorMsg] = useState('');
   const isCardio = activityType === 'cardio';
+  const askMinutes = activityType !== 'fuerza'; // en fuerza ya no se piden
 
   const FREE_SESSION_ACTIVITY_TYPES = [
     { id: 'fuerza', label: 'Fuerza / Musculación' },
@@ -931,11 +955,12 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
       status: 'submitted',
       freeSessionTitle: title.trim(),
       freeSessionActivityType: activityType,
-      durationMinutes: duration ? Number(duration) : null,
+      durationMinutes: askMinutes && duration ? Number(duration) : null,
       distanceLoggedMeters: distance ? Number(distance) : null,
-      sessionLoad: sessionLoad({ feedbackRpe: rpe, durationMinutes: duration }),
+      sessionLoad: sessionLoad({ feedbackRpe: rpe, durationMinutes: askMinutes ? duration : null }),
       feedbackRpe: rpe ? Number(rpe) : null
     };
+    if (wellbeing !== undefined) payload.wellbeing = wellbeing;
 
     try {
       await onSave(payload);
@@ -955,7 +980,9 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
 
         <div className="cp__logger-body">
           {errorMsg && <div className="el__error-msg" style={{marginBottom: '16px'}}>{errorMsg}</div>}
-          
+
+          <WellbeingQuestion value={wellbeing} onChange={setWellbeing} />
+
           <div className="el__form-group">
             <label className="el__label">Título de la Sesión *</label>
             <input 
@@ -982,11 +1009,11 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
           </div>
 
           {isCardio ? (
-            <CardioSummaryFields idPrefix="free" value={cardio} onChange={setCardio} rpeLabel="Esfuerzo percibido (RPE 1-10)" />
+            <CardioSummaryFields idPrefix="free" value={cardio} onChange={setCardio} rpeLabel="¿Cómo de duro ha sido el entrenamiento?" />
           ) : (
           <>
-          <div className="cp__grid-2">
-            <div className="el__form-group">
+          <div className={askMinutes ? 'cp__grid-2' : ''}>
+            {askMinutes && <div className="el__form-group">
               <label className="el__label">Duración (minutos)</label>
               <input 
                 type="number" 
@@ -996,7 +1023,7 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
                 value={duration} 
                 onChange={e => setDuration(e.target.value)} 
               />
-            </div>
+            </div>}
             <div className="el__form-group">
               <label className="el__label">Distancia (metros)</label>
               <input 
@@ -1011,17 +1038,8 @@ function FreeSessionModal({ clientId, onClose, onSave }) {
           </div>
 
           <div className="el__form-group">
-            <label className="el__label">RPE (1-10)</label>
-            <input 
-              type="number" 
-              className="el__input" 
-              placeholder="Opcional" 
-              min="1" 
-              max="10" 
-              value={rpe} 
-              onChange={e => setRpe(e.target.value)} 
-            />
-            <span className="el__helper-text">Percepción subjetiva de esfuerzo.</span>
+            <span className="el__label" id="free-rpe-label">¿Cómo de duro ha sido el entrenamiento?</span>
+            <RatingPicker value={rpe} onChange={setRpe} min={1} max={10} labelId="free-rpe-label" />
           </div>
           </>
           )}
@@ -1247,7 +1265,7 @@ export default function ClientPortal() {
 
   // Check-in pendiente: el de la semana actual (desde el domingo) si no se ha enviado.
   const checkinKey = checkinWeekKey(toDateKey(new Date()), checkinTemplate.dayOfWeek);
-  const checkinPending = !sinFicha && !!client && !checkins.some(c => c.weekKey === checkinKey);
+  const checkinPending = checkinTemplate.questions.length > 0 && !sinFicha && !!client && !checkins.some(c => c.weekKey === checkinKey);
 
   // Última respuesta del entrenador a un check-in de las dos últimas semanas.
   const lastReply = [...checkins].filter(c => c.coachReply && c.weekKey >= addDaysKey(checkinKey, -14))

@@ -16,6 +16,7 @@ export default function ResultSummary({ result, showReview = true, compact = fal
   return (
     <div className={`rs ${compact ? 'rs--compact' : ''}`}>
       <dl className="rs__metrics">
+        {Number(result.wellbeing) > 0 && <div><dt>Bienestar</dt><dd>{result.wellbeing} de 5</dd></div>}
         <div><dt>RPE</dt><dd>{val(result.feedbackRpe)}</dd></div>
         <div><dt>RIR</dt><dd>{val(result.feedbackRir)}</dd></div>
         {result.durationMinutes ? <div><dt>Duración</dt><dd>{result.durationMinutes} min</dd></div> : null}

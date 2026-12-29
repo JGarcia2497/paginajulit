@@ -26,8 +26,9 @@ export const checkinId = (clientId, weekKey) => `${clientId}_${weekKey}`;
 /* ── Plantilla (Ajustes › Catálogos › Check-in) ──
    `checkin_templates/{orgId}`: { dayOfWeek, questions: [...] }.
    Cada pregunta: { id, type, label, required, ... }
-   - type 'scale': de 1 a 5. Con `wellness` ('sleep' | 'fatigue' | 'soreness' |
-     'stress' | 'mood') cuenta para el bienestar (primera pantalla).
+   - type 'scale': de 1 a 5. Las que llevan `wellness` (sueño, fatiga, dolor,
+     estrés, ánimo) son de antes de la fase 14: ya no se preguntan, el
+     bienestar se marca en cada sesión.
    - type 'yesno': sí/no; con `followUp` se pide ese texto si responde que sí.
    - type 'choice': una de `options`.
    - type 'number': un número con `unit` (kg, cm...); con `special: 'weight'`
@@ -51,11 +52,6 @@ export function defaultCheckinTemplate() {
     questions: [
       { id: 'semana', type: 'scale', label: '¿Cómo ha ido la semana?', required: true },
       { id: 'plan', type: 'scale', label: '¿Has podido seguir el plan?', required: true },
-      { id: 'sleep', type: 'scale', label: 'Sueño', required: true, wellness: 'sleep' },
-      { id: 'fatigue', type: 'scale', label: 'Fatiga', required: true, wellness: 'fatigue' },
-      { id: 'soreness', type: 'scale', label: 'Dolor muscular', required: true, wellness: 'soreness' },
-      { id: 'stress', type: 'scale', label: 'Estrés', required: true, wellness: 'stress' },
-      { id: 'mood', type: 'scale', label: 'Ánimo', required: true, wellness: 'mood' },
       { id: 'molestia', type: 'yesno', label: '¿Molestia o dolor nuevo?', required: true, followUp: '¿En qué zona?' },
       { id: 'cargas', type: 'choice', label: '¿Cómo te han parecido las cargas?', required: true, options: ['Muy ligeras', 'Bien', 'Muy duras'] },
       { id: 'peso', type: 'number', label: 'Peso corporal', unit: 'kg', required: false, special: 'weight' },
@@ -64,38 +60,27 @@ export function defaultCheckinTemplate() {
   };
 }
 
-/* Plantilla guardada (o la de por defecto) limpia y con valores válidos. */
+/* Plantilla guardada (o la de por defecto) limpia, con valores válidos y sin
+   las antiguas escalas de bienestar. */
 export function normalizeTemplate(raw) {
   const def = defaultCheckinTemplate();
   if (!raw || !Array.isArray(raw.questions)) return def;
   const day = Number.isInteger(Number(raw.dayOfWeek)) && Number(raw.dayOfWeek) >= 0 && Number(raw.dayOfWeek) <= 6 ? Number(raw.dayOfWeek) : DEFAULT_CHECKIN_DAY;
   const seen = new Set();
   const questions = raw.questions
-    .filter(q => q && QUESTION_TYPES.some(t => t.value === q.type) && String(q.label || '').trim())
+    .filter(q => q && !(q.type === 'scale' && q.wellness) && QUESTION_TYPES.some(t => t.value === q.type) && String(q.label || '').trim())
     .slice(0, MAX_QUESTIONS)
     .map((q, i) => {
       let id = String(q.id || `p${i + 1}`);
       while (seen.has(id)) id = `${id}_${i}`;
       seen.add(id);
       const out = { id, type: q.type, label: String(q.label).trim().slice(0, 120), required: q.required !== false && q.type !== 'text' && q.type !== 'number' ? true : !!q.required };
-      if (q.type === 'scale' && q.wellness) out.wellness = q.wellness;
       if (q.type === 'yesno' && q.followUp) out.followUp = String(q.followUp).slice(0, 120);
       if (q.type === 'choice') out.options = (q.options || []).map(o => String(o).trim()).filter(Boolean).slice(0, 8);
       if (q.type === 'number') { out.unit = String(q.unit || '').slice(0, 10); if (q.special === 'weight') out.special = 'weight'; }
       return out;
     });
   return { dayOfWeek: day, questions };
-}
-
-/* Pantallas del check-in: primero el bienestar (las escalas marcadas con
-   `wellness`), después el resto de preguntas en el orden de la plantilla. */
-export function checkinScreens(template) {
-  const wellness = template.questions.filter(q => q.type === 'scale' && q.wellness);
-  const others = template.questions.filter(q => !(q.type === 'scale' && q.wellness));
-  const screens = [];
-  if (wellness.length) screens.push({ id: 'wellness', title: 'Bienestar', questions: wellness });
-  if (others.length) screens.push({ id: 'rest', title: 'La semana', questions: others });
-  return screens;
 }
 
 export const isAnswered = (q, value) => {
@@ -108,17 +93,12 @@ export const isAnswered = (q, value) => {
 /* ¿Falta alguna pregunta obligatoria de estas? */
 export const missingRequired = (questions, values) => questions.some(q => q.required && !isAnswered(q, values[q.id]));
 
-/* De las respuestas del formulario al documento: { wellness, answers, weight }. */
+/* De las respuestas del formulario al documento: { answers, weight }. */
 export function buildCheckinPayload(template, values) {
-  const wellness = {};
   const answers = [];
   let weight = null;
   template.questions.forEach(q => {
     const v = values[q.id];
-    if (q.type === 'scale' && q.wellness) {
-      if (isAnswered(q, v)) wellness[q.wellness] = Number(v);
-      return;
-    }
     if (!isAnswered(q, v)) return;
     const a = { id: q.id, label: q.label, type: q.type };
     if (q.type === 'yesno') {
@@ -135,7 +115,7 @@ export function buildCheckinPayload(template, values) {
     }
     answers.push(a);
   });
-  return { wellness, answers, weight };
+  return { answers, weight };
 }
 
 /* Resumen corto de un check-in para la tarjeta de Hoy. */

@@ -8,7 +8,7 @@ import { weeklyE1rm } from '../../utils/clientSummary';
 import { exercisesWithData, buildSessions } from '../../utils/loadAnalytics';
 import { oneRmOf } from '../../utils/marks';
 import { latestAssessment, savedAssessments, parseQuantValue } from '../../utils/assessments';
-import { wellnessSeries } from '../../utils/wellness';
+import { wellbeingOf } from '../../utils/wellness';
 import { discomfortSummary, hasDiscomfort } from '../../utils/workoutResult';
 import { useStoredState } from '../../hooks/useStoredState';
 import FilterSelect from '../ui/FilterSelect';
@@ -57,7 +57,7 @@ function Card({ title, color = 'var(--accent)', aside, wide = false, id, childre
     </section>
   );
 }
-const wellnessColor = (v) => (v >= 3.5 ? 'var(--green)' : v >= 2.5 ? 'var(--yellow)' : 'var(--red)');
+const wellnessColor = (v) => (v >= 4 ? 'var(--green)' : v === 3 ? 'var(--yellow)' : 'var(--red)');
 const rpeColor = (v) => (v >= 9 ? 'var(--orange)' : 'var(--accent)');
 const Empty = ({ children }) => <p className="sg__empty">{children}</p>;
 
@@ -109,10 +109,12 @@ export default function ClientSeguimiento({ client }) {
       .map(r => ({ date: dayOf(r.performedAt || r.createdAt), text: discomfortSummary(r) }))
       .filter(d => d.date).sort((a, b) => b.date.localeCompare(a.date));
     const exercises = exercisesWithData(results).sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name, 'es'));
-    const wellness = wellnessSeries(data.checkins).slice(-10).map(w => ({ key: w.weekKey, date: w.weekKey, value: w.score }));
-    const rpe = results.filter(x => (!x.status || x.status === 'submitted') && Number(x.feedbackRpe) > 0)
-      .map(x => ({ key: x.id, date: dayOf(x.performedAt || x.createdAt), value: Number(x.feedbackRpe) }))
-      .filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(-10);
+    // Las 10 últimas sesiones con ese dato, de la más antigua a la más reciente.
+    const last10 = (valueOf) => results.filter(x => (!x.status || x.status === 'submitted') && valueOf(x) > 0)
+      .map(x => ({ key: x.id, at: String(x.performedAt || x.createdAt || ''), date: dayOf(x.performedAt || x.createdAt), value: valueOf(x) }))
+      .filter(x => x.date).sort((a, b) => a.at.localeCompare(b.at)).slice(-10);
+    const wellness = last10(wellbeingOf);
+    const rpe = last10(x => Number(x.feedbackRpe));
     const weight = [
       ...savedAssessments(data.assessments).map(a => ({ date: a.date, value: parseQuantValue(a.sections?.personal?.weight) })),
       ...data.checkins.map(c => ({ date: String(c.weekKey || '').slice(0, 10), value: Number(c.weight) > 0 ? Number(c.weight) : null })),

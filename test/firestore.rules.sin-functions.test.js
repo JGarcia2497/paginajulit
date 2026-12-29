@@ -427,6 +427,27 @@ describe('Molestias y revisión del entrenador (parte 2)', () => {
   });
 });
 
+describe('Bienestar de la sesión (fase 14)', () => {
+  const base = { orgId: 'orgA', clientId: 'clientDocA', assignmentId: 'asgA', workoutAssignmentId: 'asgA', status: 'submitted', version: 1 };
+
+  it('el deportista lo guarda de 1 a 5, o vacío si se la salta', async () => {
+    const db = dbAs('clientA');
+    for (const [i, wellbeing] of [1, 3, 5, null].entries()) {
+      await assertSucceeds(db.collection('workout_results').doc(`w${i}`).set({ ...base, wellbeing }));
+    }
+    await assertSucceeds(db.collection('workout_results').doc('libreW').set({ orgId: 'orgA', clientId: 'clientDocA', status: 'submitted', freeSessionTitle: 'Bici', wellbeing: 4 }));
+    await assertSucceeds(db.collection('workout_results').doc('resA').update({ wellbeing: 2 }));
+  });
+
+  it('ningún otro valor vale, ni al crear ni al actualizar', async () => {
+    const db = dbAs('clientA');
+    for (const [i, wellbeing] of [0, 6, 2.5, '4', true, [3]].entries()) {
+      await assertFails(db.collection('workout_results').doc(`x${i}`).set({ ...base, wellbeing }));
+      await assertFails(db.collection('workout_results').doc('resA').update({ wellbeing }));
+    }
+  });
+});
+
 describe('Registro de auditoría', () => {
   it('Cada uno solo añade entradas suyas y de su organización', async () => {
     await assertSucceeds(dbAs('coachA').collection('audit_logs').doc('l1').set({ orgId: 'orgA', actorId: 'coachA', action: 'x' }));

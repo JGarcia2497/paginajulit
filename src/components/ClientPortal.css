@@ -925,3 +925,13 @@
 .cp__rir-btn--active, .cp__rir-btn--active:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .cp__track-note { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 8px; font-size: 0.8125rem; color: var(--gray-600); }
 .cp__track-note svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+
+/* "¿Cómo te encuentras hoy?" al abrir la sesión (fase 14) */
+.cp__wb { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--accent-line); border-radius: var(--radius-md); background: var(--accent-soft); }
+.cp__wb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.cp__wb-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--gray-900); }
+.cp__wb-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 0.75rem; color: var(--gray-600); }
+.cp__wb-link { min-height: 32px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--accent-text); cursor: pointer; }
+.cp__wb-link:hover { text-decoration: underline; }
+.cp__wb-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.cp__wb--done { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 14px; font-size: 0.875rem; color: var(--gray-700); }

@@ -8,7 +8,7 @@ import TeamCalendar from '../calendar/TeamCalendar';
 import { useSessionActions } from '../calendar/useSessionActions';
 import { TodayCard, TodayCardWindow } from './TodayCards';
 import { AdherenceRow, DiscomfortRow, MissedRow, ReviewRow, TrainingRow } from './TodayRows';
-import { lowWellness } from '../../utils/wellness';
+import { lowWellbeingIds } from '../../utils/wellness';
 import InviteClientDialog from './InviteClientDialog';
 import { addDaysKey, clientFullName, resultDayKey, formatLongDay } from './todayUtils';
 import { assignmentToEvent, isActiveClient } from './planning';
@@ -61,18 +61,13 @@ export default function TodayDashboard() {
     });
   }, [loadClients]);
 
-  // ── Bienestar (check-ins) ──
-  const [lowIds, setLowIds] = useState(() => new Set());
+  // ── Check-ins ──
   const [checkinReview, setCheckinReview] = useState({ state: 'loading', error: '', items: [] });
   const [checkinHandled, setCheckinHandled] = useState(() => new Set());
-  const loadWellness = useCallback(async () => {
+  const loadCheckins = useCallback(async () => {
     try {
       const cls = await (clientsPromise.current || loadClients());
       const all = await storage.getCheckinsForClients(cls);
-      const byClient = new Map();
-      all.forEach(c => { const k = String(c.clientId); if (!byClient.has(k)) byClient.set(k, []); byClient.get(k).push(c); });
-      // Clientes cuyo último check-in baja de su media: sus check-ins llevan "Bienestar bajo".
-      setLowIds(new Set(cls.filter(cl => lowWellness(byClient.get(String(cl.id)) || [])).map(cl => String(cl.id))));
       // Check-ins de las últimas semanas que el entrenador aún no ha visto.
       const since = addDaysKey(todayKey, -30);
       const nameById = new Map(cls.map(c => [String(c.id), clientFullName(c)]));
@@ -87,7 +82,7 @@ export default function TodayDashboard() {
       setCheckinReview({ state: 'error', error: err.message || '', items: [] });
     }
   }, [loadClients, todayKey]);
-  useEffect(() => { loadWellness(); }, [loadWellness]);
+  useEffect(() => { loadCheckins(); }, [loadCheckins]);
 
   useEffect(() => {
     loadClients();
@@ -127,9 +122,14 @@ export default function TodayDashboard() {
     const errResults = !clientsOk ? recent.clients.e?.message : (!resOk ? res.reason?.message : '');
     const errAssignments = !clientsOk ? recent.clients.e?.message : (!asgOk ? asg.reason?.message : '');
 
+    // Sesiones con "Bienestar bajo", comparando cada una con las anteriores de su cliente.
+    const byClient = new Map();
+    results.forEach(r => { const k = String(r.clientId); byClient.set(k, [...(byClient.get(k) || []), r]); });
+    const low = new Set([...byClient.values()].flatMap(list => [...lowWellbeingIds(list)]));
+
     const toReview = results
       .filter(r => r.status === 'submitted' && !coachFeedbackOf(r) && !isReviewed(r))
-      .map(resultItem).sort(byDateDesc);
+      .map(r => ({ ...resultItem(r), low: low.has(r.id) })).sort(byDateDesc);
 
     const discomforts = results
       .filter(r => r.status === 'submitted' && hasDiscomfort(r))
@@ -193,12 +193,12 @@ export default function TodayDashboard() {
     }
   };
 
-  // "Por revisar" junta sesiones y check-ins; los check-ins con bienestar bajo van primero.
+  // "Por revisar" junta sesiones y check-ins; las sesiones con bienestar bajo van primero.
   const reviewAll = useMemo(() => {
-    const ci = checkinItems.map(i => ({ ...i, kind: 'checkin', low: lowIds.has(String(i.clientId)) }));
+    const ci = checkinItems.map(i => ({ ...i, kind: 'checkin' }));
     const se = reviewItems.map(i => ({ ...i, kind: 'session' }));
     return [...ci, ...se].sort((a, b) => (b.low ? 1 : 0) - (a.low ? 1 : 0) || (b.dayKey || '').localeCompare(a.dayKey || ''));
-  }, [checkinItems, reviewItems, lowIds]);
+  }, [checkinItems, reviewItems]);
   const reviewState = !derived ? 'loading' : (derived.review.state === 'error' ? 'error' : checkinReview.state === 'loading' ? 'loading' : 'ready');
   const reviewError = derived?.review.error || '';
 
@@ -259,9 +259,9 @@ export default function TodayDashboard() {
   const cards = [
     {
       id: 'review', title: 'Por revisar', icon: MessageSquare, subtitle: '30 días',
-      help: 'Sesiones completadas y check-ins semanales de los últimos 30 días sin feedback ni marca de vista. Los de bienestar bajo van primero.',
+      help: 'Sesiones completadas y check-ins semanales de los últimos 30 días sin feedback ni marca de vista. Las sesiones con bienestar bajo van primero.',
       state: reviewState, error: reviewError, items: reviewAll, count: reviewAll.length, empty: 'Todo revisado.',
-      onRetry: () => { loadRecent(); loadWellness(); },
+      onRetry: () => { loadRecent(); loadCheckins(); },
       keyOf: (i) => (i.kind === 'checkin' ? `c-${i.checkin.id}` : `s-${i.result.id}`),
       row: (i) => (
         <ReviewRow item={i} todayKey={todayKey}
