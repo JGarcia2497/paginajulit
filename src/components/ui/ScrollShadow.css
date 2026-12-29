@@ -1,0 +1,16 @@
+/* ─── Scroll propio con sombra abajo (ScrollShadow) ─── */
+.sshadow { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.sshadow__scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.sshadow::after {
+  content: '';
+  position: absolute;
+  left: 1px; right: 1px; bottom: 1px;
+  height: 18px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.16));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--transition);
+  z-index: 5;
+}
+.sshadow--more::after { opacity: 1; }

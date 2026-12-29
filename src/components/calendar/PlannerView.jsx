@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import MessageButtons from '../ui/MessageButtons';
+import ScrollShadow from '../ui/ScrollShadow';
 import { formatShortDay, parseKey, STATE_LABELS } from '../today/todayUtils';
 
 const INITIALS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -13,24 +13,10 @@ const dow = (key) => (parseKey(key).getDay() + 6) % 7; // 0 = lunes
    las sesiones como chips con su nombre; en Mes (28 días) cada sesión es un
    punto del color de su estado. Pulsar una celda vacía abre "Asignar sesión"
    con ese cliente y ese día. Los clientes sin nada en el rango salen primero,
-   en gris y con un aviso. Primera columna y cabecera fijas al hacer scroll. */
+   en gris y con un aviso ("Sin sesiones · Asignar"). Primera columna y cabecera fijas al hacer scroll. */
 export default function PlannerView({
-  days, rows, compact, todayKey, holidayOf, fill, draggable, drag, onOpen, onAssign, status, error, onRetry,
+  days, rows, compact, todayKey, holidayOf, draggable, drag, onOpen, onAssign, status, error, onRetry,
 }) {
-  const scrollRef = useRef(null);
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return undefined;
-    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 2);
-    check();
-    el.addEventListener('scroll', check, { passive: true });
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    return () => { el.removeEventListener('scroll', check); ro.disconnect(); };
-  }, [rows, days, status, compact]);
-
   if (status === 'error') {
     return (
       <div className="tm__state tm__state--error" role="alert">
@@ -55,9 +41,8 @@ export default function PlannerView({
   };
 
   return (
-    <div className={`tm__scrollwrap ${more ? 'tm__scrollwrap--more' : ''}`}>
-    <div ref={scrollRef} className="tm__scroll">
-      <table className={`pv ${compact ? 'pv--compact' : ''} ${fill ? 'pv--fill' : ''}`}>
+    <ScrollShadow className="tm__scrollwrap" innerClassName="tm__scroll">
+      <table className={`pv ${compact ? 'pv--compact' : ''}`}>
         <thead>
           <tr>
             <th scope="col" className="pv__corner">Cliente</th>
@@ -88,18 +73,15 @@ export default function PlannerView({
                 <th scope="row" className="pv__client">
                   <Link className="pv__client-name" to={`/coach/clients?cliente=${encodeURIComponent(r.client.id)}`} title={r.name}>{r.name}</Link>
                   {empty ? (
-                    <>
                     <span className="pv__nothing">
-                      Nada programado ·{' '}
+                      <span className="pv__nothing-text">Sin sesiones ·{' '}</span>
                       <button type="button" className="pv__nothing-btn" onClick={() => onAssign(r.client.id, days[0])} aria-label={`Asignar sesión a ${r.name}`}>Asignar</button>
+                      <MessageButtons client={r.client} template="free" compact className="pv__msg" />
                     </span>
-                    <MessageButtons client={r.client} template="free" compact className="pv__msg" />
-                    </>
                   ) : r.program && <span className="pv__client-prog" title={`${r.program.name} · hasta el ${formatShortDay(r.program.end)}`}>{r.program.name}</span>}
                 </th>
                 {days.map((d) => {
                   const list = r.byDay.get(d) || [];
-                  const notice = false;
                   return (
                     <td key={d} className={`pv__cell ${dayClass(d)} ${drag?.overKey === `${r.client.id}|${d}` ? 'pv__cell--drop' : ''}`}
                       title={holidayTitle(d) || undefined}
@@ -126,7 +108,7 @@ export default function PlannerView({
                             );
                           })}
                         </ul>
-                      ) : (!notice || compact) && (
+                      ) : (
                         <button type="button" className="pv__add" onClick={() => onAssign(r.client.id, d)}
                           aria-label={`Asignar sesión a ${r.name} el ${formatShortDay(d)}${holidayOf?.(d) ? ` (festivo: ${holidayOf(d).name})` : ''}`}
                           title={`Asignar sesión el ${formatShortDay(d)}`}>
@@ -141,7 +123,6 @@ export default function PlannerView({
           })}
         </tbody>
       </table>
-    </div>
-    </div>
+    </ScrollShadow>
   );
 }

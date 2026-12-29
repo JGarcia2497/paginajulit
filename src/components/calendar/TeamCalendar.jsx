@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { useAuth } from '../../contexts/AuthProvider';
@@ -187,6 +187,19 @@ export default function TeamCalendar({
     };
   }, [dragEv, overKey, actions]);
 
+  // ── Alto de la vista Mes: lo que queda de ventana bajo la barra de
+  // controles, con la página arriba del todo (el resto lo hace el CSS). ──
+  const barRef = useRef(null);
+  const bodyRef = useRef(null);
+  const [bodyTop, setBodyTop] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => { if (bodyRef.current) setBodyTop(Math.ceil(bodyRef.current.getBoundingClientRect().top + window.scrollY)); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(barRef.current);
+    return () => ro.disconnect();
+  }, []);
+
   const planner = view === 'planner';
   const mode = !planner && isMobile ? 'list' : range === 'month' ? 'month' : 'columns';
   const title = rangeTitle(anchor, view, range, days);
@@ -195,8 +208,8 @@ export default function TeamCalendar({
   const nextLabel = range === 'month' && !planner ? 'Mes siguiente' : 'Rango siguiente';
 
   return (
-    <section className={`tm ${fill ? 'tm--fill' : ''}`} aria-label="Calendario de sesiones">
-      <div className="tm__bar">
+    <section className={`tm ${fill ? 'tm--fill' : ''} ${range === 'month' ? 'tm--month' : ''}`} aria-label="Calendario de sesiones">
+      <div className="tm__bar" ref={barRef}>
         <SegmentedControl size="sm" ariaLabel="Vista del calendario" options={VIEWS} value={view} onChange={setView} />
         <SegmentedControl size="sm" ariaLabel="Rango del calendario" options={RANGES} value={range} onChange={setRange} />
         <div className="tm__nav">
@@ -234,15 +247,18 @@ export default function TeamCalendar({
         </ul>
       </div>
 
-      {planner ? (
-        <PlannerView days={days} rows={rows} compact={range === 'month'} todayKey={todayKey} holidayOf={holidayOf} fill={fill}
-          draggable={!isMobile} drag={drag} onOpen={actions.openMenu} onAssign={(cid, d) => setAssign({ clientId: cid, date: d })}
-          status={status} error={error} onRetry={reload} />
-      ) : (
-        <CardsView days={days} byDay={byDay} mode={mode} range={range} todayKey={todayKey} holidayOf={holidayOf} fill={fill}
-          draggable={!isMobile} drag={drag} onOpen={actions.openMenu} onMore={(d, rect) => setDayOpen({ day: d, rect })}
-          month={parseKey(anchor).getMonth()} status={status} error={error} onRetry={reload} />
-      )}
+      <div className={`tm__body ${mode === 'list' ? 'tm__body--list' : ''}`} ref={bodyRef}
+        style={{ '--tm-top': `${bodyTop}px`, '--tm-rows': planner ? 5 : days.length / 7 }}>
+        {planner ? (
+          <PlannerView days={days} rows={rows} compact={range === 'month'} todayKey={todayKey} holidayOf={holidayOf}
+            draggable={!isMobile} drag={drag} onOpen={actions.openMenu} onAssign={(cid, d) => setAssign({ clientId: cid, date: d })}
+            status={status} error={error} onRetry={reload} />
+        ) : (
+          <CardsView days={days} byDay={byDay} mode={mode} range={range} todayKey={todayKey} holidayOf={holidayOf}
+            draggable={!isMobile} drag={drag} onOpen={actions.openMenu} onMore={(d, rect) => setDayOpen({ day: d, rect })}
+            month={parseKey(anchor).getMonth()} status={status} error={error} onRetry={reload} />
+        )}
+      </div>
 
       {dayOpen && (
         <DayPopover day={dayOpen.day} rect={dayOpen.rect} holiday={holidayOf?.(dayOpen.day) || null} onClose={() => setDayOpen(null)}>

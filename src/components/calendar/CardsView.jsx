@@ -1,18 +1,48 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { SESSION_STATES } from '../../utils/sessionStatus';
 import { WEEKDAYS_SHORT, formatLongDay, parseKey, STATE_LABELS } from '../today/todayUtils';
+import ScrollShadow from '../ui/ScrollShadow';
 
-const MONTH_MAX = 4;
+// Medidas de la casilla del mes (px). Deben coincidir con TeamCalendar.css
+// (.tcv__month y .tcv__card--small).
+const MONTH = { weekdays: 14, gap: 2, border: 2, padding: 2, number: 11, line: 14 };
+
+/* Cuántas líneas (sesiones o "+N más") caben enteras en una casilla del mes:
+   el alto lo pone el CSS a partir de la ventana y aquí solo se mide. */
+function useMonthLines(rows, enabled) {
+  const ref = useRef(null);
+  const [lines, setLines] = useState(3);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return undefined;
+    const measure = () => {
+      const cell = (el.clientHeight - MONTH.weekdays - MONTH.gap * rows) / rows;
+      const free = cell - MONTH.border - MONTH.padding - MONTH.number;
+      setLines(Math.max(1, Math.floor((free + 0.01) / MONTH.line)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rows, enabled]);
+  return [ref, lines];
+}
+
 const dow = (key) => (parseKey(key).getDay() + 6) % 7;
 
 /* Vista "Calendario" (cards): una columna por día (3 y 7 días) con las sesiones de todos
-   los clientes como tarjetas; en Mes, la rejilla del mes natural con hasta 2
-   sesiones por día ("+N más" abre el día); en el móvil, una lista por días.
+   los clientes como tarjetas de dos líneas (cliente y sesión; el estado va en
+   la barrita de color y, completo, en el `title`); en Mes, el mes natural
+   entero sin scroll, con tantas sesiones por casilla como quepan ("+N más"
+   abre el día); en el móvil, una lista por días.
    En 3 y 7 días las columnas tienen alto fijo y comparten un solo scroll
    vertical (la cabecera de cada día queda fija), sin "+N más". */
 export default function CardsView({
-  days, byDay, mode, range, todayKey, holidayOf, fill, draggable, drag, onOpen, onMore, month, status, error, onRetry,
+  days, byDay, mode, range, todayKey, holidayOf, draggable, drag, onOpen, onMore, month, status, error, onRetry,
 }) {
   const loading = status === 'loading' && byDay === null;
+  const weeks = days.length / 7;
+  const [monthRef, lines] = useMonthLines(weeks, mode === 'month' && !loading && status !== 'error');
 
   if (status === 'error') {
     return (
@@ -36,22 +66,29 @@ export default function CardsView({
     drag?.overKey === d ? 'tcv__day--drop' : '',
   ].filter(Boolean).join(' ');
 
-  const card = (ev, small = false) => {
+  // size: 'full' (lista del móvil, tres líneas), 'two' (columnas) o 'small' (mes, una línea).
+  const card = (ev, size = 'full') => {
+    const rpe = ev.state === 'completed' && ev.rpe ? `RPE ${ev.rpe}` : '';
     const st = SESSION_STATES[ev.state];
     const can = draggable && drag.canDrag(ev);
     return (
       <li key={ev.id}>
-        <button type="button" className={`tcv__card tcv__card--${ev.state} ${small ? 'tcv__card--small' : ''}`}
+        <button type="button" className={`tcv__card tcv__card--${ev.state} tcv__card--${size}`}
           style={{ '--state-color': st?.color }}
           onClick={(e) => onOpen(ev, e.currentTarget.getBoundingClientRect())}
-          title={`${ev.clientName} · ${ev.title} · ${STATE_LABELS[ev.state]}${ev.state === 'cancelled' && ev.cancelReason ? ` · ${ev.cancelReason}` : ''}${can ? ' · Arrastra a otro día para reprogramar' : ''}`}
-          aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}${ev.state === 'completed' && ev.rpe ? `, RPE ${ev.rpe}` : ''}. Abrir menú de la sesión`}
+          title={`${ev.clientName} · ${ev.title} · ${STATE_LABELS[ev.state]}${rpe ? ` · ${rpe}` : ''}${ev.state === 'cancelled' && ev.cancelReason ? ` · ${ev.cancelReason}` : ''}${can ? ' · Arrastra a otro día para reprogramar' : ''}`}
+          aria-label={`${ev.clientName}: ${ev.title}. ${STATE_LABELS[ev.state]}${rpe ? `, ${rpe}` : ''}. Abrir menú de la sesión`}
           aria-haspopup="menu"
           draggable={can || undefined}
           {...(can ? drag.itemProps(ev) : {})}>
-          <span className="tcv__card-name">{ev.clientName}</span>
-          {!small && <span className="tcv__card-title">{ev.title}</span>}
-          {!small && <span className="tcv__card-state">{STATE_LABELS[ev.state]}{ev.state === 'completed' && ev.rpe ? ` · RPE ${ev.rpe}` : ''}</span>}
+          {size === 'two' ? (
+            <span className="tcv__card-top">
+              <span className="tcv__card-name">{ev.clientName}</span>
+              {rpe && <span className="tcv__card-rpe">{rpe}</span>}
+            </span>
+          ) : <span className="tcv__card-name">{ev.clientName}</span>}
+          {size !== 'small' && <span className="tcv__card-title">{ev.title}</span>}
+          {size === 'full' && <span className="tcv__card-state">{STATE_LABELS[ev.state]}{rpe ? ` · ${rpe}` : ''}</span>}
         </button>
       </li>
     );
@@ -84,18 +121,20 @@ export default function CardsView({
 
   if (mode === 'month') {
     return (
-      <div className={`tcv__month ${fill ? 'tcv__month--fill' : ''}`} style={{ '--rows': days.length / 7 }}>
+      <div ref={monthRef} className="tcv__month" style={{ '--rows': weeks }}>
         {WEEKDAYS_SHORT.map(w => <div key={w} className="tcv__weekday" aria-hidden="true">{w}</div>)}
         {days.map(d => {
           const list = byDay.get(d) || [];
           const outside = parseKey(d).getMonth() !== month;
-          const hidden = Math.max(0, list.length - MONTH_MAX);
+          // Si no caben todas, la última línea es para "+N más".
+          const shown = list.length <= lines ? list : list.slice(0, lines - 1);
+          const hidden = list.length - shown.length;
           return (
             <section key={d} className={`${dayCls(d)} ${outside ? 'tcv__day--outside' : ''}`} title={holidayTitle(d)}
               aria-label={`${formatLongDay(d)}${list.length ? `, ${list.length} sesiones` : ''}`}
               {...(draggable ? drag.dayProps(d) : {})}>
               <span className="tcv__num">{parseKey(d).getDate()}</span>
-              {list.length > 0 && <ul className="tcv__cards">{list.slice(0, MONTH_MAX).map(ev => card(ev, true))}</ul>}
+              {shown.length > 0 && <ul className="tcv__cards">{shown.map(ev => card(ev, 'small'))}</ul>}
               {hidden > 0 && moreBtn(d, list.length, hidden)}
             </section>
           );
@@ -105,7 +144,7 @@ export default function CardsView({
   }
 
   return (
-    <div className={`tcv__cols ${fill ? 'tcv__cols--fill' : ''}`} style={{ '--cols': days.length }}>
+    <ScrollShadow className="tcv__colswrap" innerClassName="tcv__cols" innerStyle={{ '--cols': days.length }}>
       {days.map(d => {
         const list = byDay.get(d) || [];
         return (
@@ -115,12 +154,12 @@ export default function CardsView({
             <header className="tcv__head">
               <span className="tcv__wd">{WEEKDAYS_SHORT[dow(d)]}</span>
               <span className="tcv__num tcv__num--head">{parseKey(d).getDate()}</span>
-              {holidayOf?.(d) && <span className="tcv__holiday-tag">{holidayOf(d).name}</span>}
+              {holidayOf?.(d) && <span className="tcv__holiday-tag">· {holidayOf(d).name}</span>}
             </header>
-            {list.length > 0 && <ul className="tcv__cards">{list.map(ev => card(ev))}</ul>}
+            {list.length > 0 && <ul className="tcv__cards">{list.map(ev => card(ev, 'two'))}</ul>}
           </section>
         );
       })}
-    </div>
+    </ScrollShadow>
   );
 }
