@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Users, X } from 'lucide-react';
 import { toast } from '../utils/toast';
 import { storage } from '../services/storage';
-import { loadGroupCatalog, clientInGroup, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
+import { loadGroupCatalog, buildGroupOptions, groupDisplayName } from '../utils/clientGroups';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { createFocusTrap } from '../utils/focusTrap';
 import { useHolidays } from '../hooks/useHolidays';
@@ -12,6 +12,9 @@ import { programSessionPlan, planCycleOccurrences, mondayOf } from '../utils/pro
 import FilterSelect from './ui/FilterSelect';
 import DayPicker from './assign/DayPicker';
 import { isActiveClient } from './today/planning';
+import { assignToTeam, cancelTeam, membersOf } from '../services/teamSync';
+import { teamCycleUses } from '../utils/teamPlan';
+import TeamNote from './assign/TeamNote';
 import './assign/WorkoutAssignmentModal.css';
 import './ProgramAssign.css';
 import './ProgramCancel.css';
@@ -20,8 +23,8 @@ const fullName = (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Si
 const initials = (c) => `${(c.firstName || '').charAt(0)}${(c.lastName || '').charAt(0)}`.toUpperCase() || '?';
 
 /* Ventana "Asignar programa" (misma ventana ancha que Asignar sesión):
-   izquierda, qué programa(s) y a qué clientes (varios a la vez, con chips y
-   "Seleccionar todos los de un grupo"); derecha, la fecha de inicio en el
+   izquierda, qué programa(s) y para quién (varios clientes y equipos a la vez,
+   con chips; quien entre después en el equipo también lo recibe); derecha, la fecha de inicio en el
    mini calendario con festivos. Al asignar se crean las sesiones del programa
    día a día; cada repetición de una sesión con ciclo usa la siguiente
    aparición del cliente. */
@@ -39,6 +42,7 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
   const [loaded, setLoaded] = useState(false);
 
   const [clientIds, setClientIds] = useState(initialClientId ? [String(initialClientId)] : []); // chips
+  const [teamIds, setTeamIds] = useState([]); // grupos elegidos como equipo
   const [startDate, setStartDate] = useState(todayKey);
   const [conflicts, setConflicts] = useState([]);
   const [overlapResolution, setOverlapResolution] = useState('pause'); // 'pause' | 'overlap'
@@ -84,19 +88,16 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
     .filter(c => isActiveClient(c) && !clientIds.includes(String(c.id)))
     .map(c => ({ value: String(c.id), label: fullName(c), initials: initials(c) }))
     .sort((a, b) => a.label.localeCompare(b.label, 'es')), [clients, clientIds]);
-  const groupOptions = useMemo(() => buildGroupOptions(groups, subgroups).map(o => ({
+  const teamName = (id) => groupDisplayName(id, groups, subgroups) || 'Equipo';
+  const groupOptions = useMemo(() => buildGroupOptions(groups, subgroups).filter(o => !teamIds.includes(o.id)).map(o => ({
     value: o.id,
     label: o.isSubgroup ? groupDisplayName(o.id, groups, subgroups) : o.name,
-    count: clients.filter(c => isActiveClient(c) && clientInGroup(c, o.id, subgroups)).length,
-  })), [groups, subgroups, clients]);
+    count: membersOf(o.id, clients, { groups, subgroups }).length,
+  })), [groups, subgroups, clients, teamIds]);
 
   const addClient = (id) => { if (id) setClientIds(prev => (prev.includes(String(id)) ? prev : [...prev, String(id)])); };
-  const addGroup = (groupId) => {
-    if (!groupId) return;
-    const ids = clients.filter(c => isActiveClient(c) && clientInGroup(c, groupId, subgroups)).map(c => String(c.id));
-    if (ids.length === 0) { toast.info('Ese grupo no tiene clientes activos.'); return; }
-    setClientIds(prev => [...new Set([...prev, ...ids])]);
-  };
+  const addTeam = (id) => { if (id) setTeamIds(prev => (prev.includes(String(id)) ? prev : [...prev, String(id)])); };
+  const removeTeam = (id) => setTeamIds(prev => prev.filter(x => x !== id));
   const removeClient = (id) => setClientIds(prev => prev.filter(x => x !== id));
 
   const workoutsById = useMemo(() => new Map(workoutList.map(w => [String(w.id), w])), [workoutList]);
@@ -120,18 +121,23 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
     e.preventDefault();
     setErrorMsg('');
     if (!startDate) { setErrorMsg('Elige el día de inicio.'); return; }
-    if (clientIds.length === 0) { setErrorMsg('Elige al menos un cliente.'); return; }
-    const targetClientIds = clientIds;
+    if (clientIds.length + teamIds.length === 0) { setErrorMsg('Elige al menos un cliente o un equipo.'); return; }
+    if (teamIds.length > 0) {
+      const empty = plans.find(({ plan }) => !plan.some(en => workoutsById.has(String(en.workoutId))));
+      if (empty) { setErrorMsg(`«${empty.program?.name || 'Programa'}» no tiene sesiones desde ese día: no se puede asignar a un equipo.`); return; }
+    }
+    const memberIds = new Map(teamIds.map(id => [id, membersOf(id, clients, { groups, subgroups }).map(c => String(c.id))]));
+    const inTeams = new Set([...memberIds.values()].flat());
+    // Quien ya lo recibe por su equipo no lo recibe otra vez suelto.
+    const targetClientIds = clientIds.filter(id => !inTeams.has(id));
     setSaving(true);
     try {
       // 1. Solapamientos: clientes que ya tienen un programa activo
       const allAssignments = await storage.getProgramAssignments();
       const activeConflicts = [];
-      targetClientIds.forEach(cId => {
-        const active = allAssignments.find(pa => String(pa.clientId) === cId && pa.status === 'active');
-        if (active) {
-          activeConflicts.push({ clientId: cId, clientName: fullName(clientById.get(cId) || {}), existingAssignment: active });
-        }
+      [...new Set([...targetClientIds, ...inTeams])].forEach(cId => {
+        const active = allAssignments.filter(pa => String(pa.clientId) === cId && pa.status === 'active');
+        if (active.length > 0) activeConflicts.push({ clientId: cId, clientName: fullName(clientById.get(cId) || {}), active });
       });
       if (activeConflicts.length > 0 && conflicts.length === 0) {
         setConflicts(activeConflicts);
@@ -145,6 +151,7 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
         if (!cycleCache.has(id)) cycleCache.set(id, (async () => { const c = await storage.getCycleById(id); return c ? normalizeCycle(c) : null; })());
         return cycleCache.get(id);
       };
+      const teamAssignments = teamIds.length > 0 ? await storage.getTeamAssignments() : [];
       const sessionsByPair = new Map();
       let overflow = 0;
       for (const { programId: pId, plan } of plans) {
@@ -159,19 +166,33 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
             if (cyc && lastByCycle[id] >= totalOccurrences(cyc)) overflow += 1;
           }
         }
+        // En un equipo, la misma aparición para todos.
+        for (const [gId, members] of memberIds) {
+          const uses = {};
+          for (const id of cycleIds) uses[id] = teamCycleUses(teamAssignments, gId, id, await Promise.all(members.map(m => storage.countClientCycleUses(m, id))));
+          const { occurrences, lastByCycle } = planCycleOccurrences(plan, workoutsById, uses);
+          sessionsByPair.set(`${pId}|team|${gId}`, { plan, occurrences });
+          for (const id of Object.keys(lastByCycle)) {
+            const cyc = await cycleOf(id);
+            if (cyc && lastByCycle[id] >= totalOccurrences(cyc)) overflow += 1;
+          }
+        }
       }
       if (overflow > 0 && !window.confirm(
         `${overflow === 1 ? 'Un ciclo se pasa' : `${overflow} ciclos se pasan`} de su última aparición: esas sesiones saldrán sin ejercicios en el bloque de ciclo. ¿Asignar igualmente?`
       )) { setSaving(false); return; }
 
-      // 3. Aplicar la resolución y guardar
+      // 3. Aplicar la resolución y guardar. El plan anterior se cancela y sus
+      // sesiones aún no hechas se quitan; si era de este mismo equipo, a todos.
+      if (conflicts.length > 0 && overlapResolution === 'pause') {
+        const oldTeams = teamAssignments.filter(t => t.kind === 'program' && t.status === 'active' && teamIds.includes(String(t.groupId)));
+        for (const t of oldTeams) await cancelTeam(t.id);
+        const rest = conflicts.flatMap(co => co.active).filter(pa => !oldTeams.some(t => t.id === pa.teamAssignmentId));
+        if (rest.length > 0) await storage.cancelProgramAssignments(rest, { removePending: true });
+      }
+      let complete = true;
       for (const pId of fixedProgramIds) {
         for (const cId of targetClientIds) {
-          const conflict = conflicts.find(co => String(co.clientId) === cId);
-          if (conflict && overlapResolution === 'pause') {
-            // El plan anterior se cancela y sus sesiones aún no hechas se quitan.
-            await storage.cancelProgramAssignments([conflict.existingAssignment], { removePending: true });
-          }
           const pa = await storage.saveProgramAssignment({
             programId: pId,
             clientId: cId,
@@ -195,9 +216,19 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
             });
           }
         }
+        const program = plans.find(p => p.programId === pId)?.program;
+        for (const gId of teamIds) {
+          const { plan, occurrences } = sessionsByPair.get(`${pId}|team|${gId}`);
+          const res = await assignToTeam({
+            groupId: gId, kind: 'program', programId: pId, startDate, name: program?.name || 'Programa', workouts: workoutList,
+            entries: plan.map((en, i) => ({ workoutId: en.workoutId, date: en.date, occ: occurrences[i] })),
+          });
+          complete = complete && res.complete;
+        }
       }
 
-      toast.success(fixedProgramIds.length > 1 ? 'Programas asignados' : 'Programa asignado');
+      if (!complete) toast.info('Guardado para el equipo. Lo que falte por repartir se completará al volver a abrir la web.');
+      else toast.success(fixedProgramIds.length > 1 ? 'Programas asignados' : 'Programa asignado');
       onSave?.();
       onClose();
     } catch (err) {
@@ -205,6 +236,12 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
       setSaving(false);
     }
   };
+
+  const targets = [
+    ...(teamIds.length ? [`${teamIds.length} equipo${teamIds.length === 1 ? '' : 's'}`] : []),
+    ...(clientIds.length ? [`${clientIds.length} cliente${clientIds.length === 1 ? '' : 's'}`] : []),
+  ];
+  const assignLabel = targets.length ? `Asignar a ${targets.join(' y ')}` : 'Asignar';
 
   const optRender = (o) => (
     <span className="wa__opt wa__opt--client">
@@ -256,7 +293,7 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
                   ))}
                 </ul>
 
-                <h3 className="wa__label wa__label--days">Clientes</h3>
+                <h3 className="wa__label wa__label--days">Para</h3>
                 <FilterSelect
                   className="fsel--field wa__fsel"
                   value={null}
@@ -272,10 +309,10 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
                   <FilterSelect
                     className="fsel--field wa__fsel"
                     value={null}
-                    onChange={addGroup}
+                    onChange={addTeam}
                     options={groupOptions}
-                    placeholder="Seleccionar todos los de un grupo…"
-                    ariaLabel="Seleccionar todos los de un grupo"
+                    placeholder="Añadir un equipo…"
+                    ariaLabel="Añadir equipo"
                     searchPlaceholder="Buscar grupo…"
                     clearable={false}
                     renderOption={(o) => (
@@ -286,8 +323,18 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
                     )}
                   />
                 )}
-                {clientIds.length > 0 && (
-                  <ul className="pa__chips" aria-label="Clientes elegidos">
+                {teamIds.length > 0 && <TeamNote />}
+                {clientIds.length + teamIds.length > 0 && (
+                  <ul className="pa__chips" aria-label="Elegidos">
+                    {teamIds.map(id => (
+                      <li key={id} className="pa__chip">
+                        <span className="wa__avatar" aria-hidden="true"><Users size={12} strokeWidth={2.25} /></span>
+                        <span className="pa__chip-name">{teamName(id)}</span>
+                        <button type="button" className="pa__chip-x" onClick={() => removeTeam(id)} aria-label={`Quitar ${teamName(id)}`}>
+                          <X size={12} strokeWidth={2.25} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
                     {clientIds.map(id => (
                       <li key={id} className="pa__chip">
                         <span className="wa__avatar" aria-hidden="true">{initials(clientById.get(id) || {})}</span>
@@ -297,7 +344,7 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
                         </button>
                       </li>
                     ))}
-                    <li><button type="button" className="pa__clear" onClick={() => setClientIds([])}>Quitar todos</button></li>
+                    <li><button type="button" className="pa__clear" onClick={() => { setClientIds([]); setTeamIds([]); }}>Quitar todos</button></li>
                   </ul>
                 )}
               </section>
@@ -332,7 +379,7 @@ export default function ProgramAssignmentModal({ programId, programIds, initialC
               ? <button type="button" className="el__btn el__btn--ghost" onClick={() => setConflicts([])}>Atrás</button>
               : <button type="button" className="el__btn el__btn--ghost" onClick={onClose}>Cancelar</button>}
             <button type="submit" className="el__btn el__btn--primary" disabled={saving || !loaded}>
-              {saving ? 'Asignando…' : conflicts.length > 0 ? 'Confirmar asignación' : `Asignar a ${clientIds.length || 0} cliente${clientIds.length === 1 ? '' : 's'}`}
+              {saving ? 'Asignando…' : conflicts.length > 0 ? 'Confirmar asignación' : assignLabel}
             </button>
           </div>
         </form>

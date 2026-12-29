@@ -7,6 +7,7 @@ import { buildMarkMap, effectiveMarks, linkedMarkId, marksFromTests, recordPropo
 import { JUMP_TESTS } from '../utils/periodicTests.js';
 import { normalizeCycle, appearanceExercises, occurrenceAt } from '../utils/cycles.js';
 import { resolveTrackLoads } from '../utils/loadTracking';
+import { rosterChanged, syncTeamsLater } from './teamSync.js';
 import { normalizeTemplate } from '../utils/checkins.js';
 import { normalizeTemplates } from '../utils/messages.js';
 import { cleanForSave } from '../utils/assessments.js';
@@ -188,6 +189,8 @@ export const storage = {
     saved.updatedAt = new Date().toISOString();
 
     await firestoreService.setDocument(collectionName, String(saved.id), saved);
+    // Un subgrupo que cambia de grupo cambia quién está en cada equipo.
+    if (key === KEYS.SUBGROUPS && entity.id) syncTeamsLater({});
     return saved;
   },
 
@@ -441,13 +444,17 @@ export const storage = {
     if (client.id) {
       // Update
       savedClient.updatedAt = new Date().toISOString();
+      const before = await firestoreService.getDocument('clients', String(client.id)).catch(() => null);
       await firestoreService.setDocument('clients', String(client.id), savedClient);
+      // Cambian sus grupos o su estado: se pone al día lo de sus equipos.
+      if (before && rosterChanged(before, { ...before, ...savedClient })) syncTeamsLater({ clientIds: [String(client.id)] });
     } else {
       // Create
       savedClient.id = generateUUID();
       savedClient.createdAt = new Date().toISOString();
       savedClient.updatedAt = new Date().toISOString();
       await firestoreService.setDocument('clients', savedClient.id, savedClient);
+      if (rosterChanged({}, savedClient)) syncTeamsLater({ clientIds: [savedClient.id] });
     }
 
     return savedClient;
@@ -899,49 +906,7 @@ export const storage = {
     // Capturar snapshot profundo de ejercicios si no existe (al crear o editar)
     if (!saved.plannedSnapshot) {
       const template = await storage.getWorkoutById(saved.workoutId);
-      const exercises = await storage.getExercises();
-      if (template) {
-        saved.plannedSnapshot = {
-          templateWorkoutId: template.id,
-          templateVersion: 1,
-          capturedAt: new Date().toISOString(),
-          name: template.name,
-          description: template.description || '',
-          estimatedDurationMinutes: template.estimatedDurationMinutes || 60,
-          ...(template.kindOverride ? { kindOverride: template.kindOverride } : {}),
-          // Bloque: tipo, nombre, descripción y series. Firestore rechaza
-          // undefined, así que los campos que falten en plantillas antiguas
-          // se guardan vacíos y los retirados no se copian.
-          blocks: await Promise.all((template.blocks || []).map(async b => (b.type === 'cycle'
-            // Bloque de ciclo (fase 9): se guarda el contenido concreto de la
-            // aparición que le toca a este deportista.
-            ? await storage.buildCycleSnapshotBlock(b, saved, exercises, cycleOccurrences?.[b.id])
-            : {
-            id: b.id,
-            type: b.type || 'free',
-            name: b.name,
-            description: b.description || '',
-            order: b.order ?? 0,
-            rounds: Number(b.rounds) || 1,
-            // Estructura de los bloques de cardio (fase 8), solo si la hay.
-            ...(b.intervals ? { intervals: b.intervals } : {}),
-            ...(b.continuous ? { continuous: b.continuous } : {}),
-            ...(b.mixed ? { mixed: b.mixed } : {}),
-            exercises: (b.exercises || []).map(e => {
-              const lib = exercises.find(ex => String(ex.id) === String(e.exerciseId));
-              const exName = lib?.name || 'Ejercicio';
-              return {
-                ...e,
-                exerciseName: exName,
-                // Seguimiento de cargas ya resuelto (sesión o biblioteca)
-                trackLoads: resolveTrackLoads(e, lib)
-              };
-            })
-          }))),
-        };
-        const cycleIds = [...new Set(saved.plannedSnapshot.blocks.map(b => b.cycleRef?.cycleId).filter(Boolean))];
-        if (cycleIds.length > 0) saved.cycleIds = cycleIds;
-      }
+      if (template) Object.assign(saved, await storage.buildPlannedSnapshot(template, saved.clientId, cycleOccurrences));
     }
 
     if (!saved.id) {
@@ -957,6 +922,52 @@ export const storage = {
     }
 
     return saved;
+  },
+
+  // Copia de una sesión para una persona, con los ejercicios de los ciclos ya
+  // resueltos con sus Marcas: { plannedSnapshot, cycleIds? }.
+  buildPlannedSnapshot: async (template, clientId, cycleOccurrences = null, exercises = null) => {
+    const lib = exercises || await storage.getExercises();
+    const plannedSnapshot = {
+      templateWorkoutId: template.id,
+      templateVersion: 1,
+      capturedAt: new Date().toISOString(),
+      name: template.name,
+      description: template.description || '',
+      estimatedDurationMinutes: template.estimatedDurationMinutes || 60,
+      ...(template.kindOverride ? { kindOverride: template.kindOverride } : {}),
+      // Bloque: tipo, nombre, descripción y series. Firestore rechaza
+      // undefined, así que los campos que falten en plantillas antiguas
+      // se guardan vacíos y los retirados no se copian.
+      blocks: await Promise.all((template.blocks || []).map(async b => (b.type === 'cycle'
+        // Bloque de ciclo (fase 9): se guarda el contenido concreto de la
+        // aparición que le toca a este deportista.
+        ? await storage.buildCycleSnapshotBlock(b, { clientId }, lib, cycleOccurrences?.[b.id])
+        : {
+        id: b.id,
+        type: b.type || 'free',
+        name: b.name,
+        description: b.description || '',
+        order: b.order ?? 0,
+        rounds: Number(b.rounds) || 1,
+        // Estructura de los bloques de cardio (fase 8), solo si la hay.
+        ...(b.intervals ? { intervals: b.intervals } : {}),
+        ...(b.continuous ? { continuous: b.continuous } : {}),
+        ...(b.mixed ? { mixed: b.mixed } : {}),
+        exercises: (b.exercises || []).map(e => {
+          const item = lib.find(ex => String(ex.id) === String(e.exerciseId));
+          const exName = item?.name || 'Ejercicio';
+          return {
+            ...e,
+            exerciseName: exName,
+            // Seguimiento de cargas ya resuelto (sesión o biblioteca)
+            trackLoads: resolveTrackLoads(e, item)
+          };
+        })
+      }))),
+    };
+    const cycleIds = [...new Set(plannedSnapshot.blocks.map(b => b.cycleRef?.cycleId).filter(Boolean))];
+    return { plannedSnapshot, ...(cycleIds.length > 0 ? { cycleIds } : {}) };
   },
 
   // Bloque de ciclo ya resuelto para un deportista: los ejercicios de la
@@ -1097,7 +1108,8 @@ export const storage = {
 
   deleteProgram: async (id) => {
     const assigns = await getCollection('program_assignments');
-    if (assigns.some(a => String(a.programId) === String(id))) {
+    const teams = await getCollection('team_assignments').catch(() => []);
+    if (assigns.some(a => String(a.programId) === String(id)) || teams.some(t => t.status === 'active' && String(t.programId) === String(id))) {
       throw new Error("No se puede eliminar un programa que ha sido asignado.");
     }
     await firestoreService.deleteDocument('programs', String(id));
@@ -1129,6 +1141,20 @@ export const storage = {
     };
 
     return storage.saveProgram(cloned);
+  },
+
+  // ASIGNACIONES DE EQUIPO (fase 16-17): las escribe services/teamSync.js.
+  getTeamAssignments: async () => getCollection('team_assignments'),
+  getTeamAssignment: async (id) => firestoreService.getDocument('team_assignments', String(id)),
+  // Copias de un equipo (de una sesión suya, si se indica).
+  getTeamCopies: async (teamId, sid = null) => {
+    const orgId = sessionService.getOrgId();
+    if (!orgId) return [];
+    return firestoreService.getDocumentsByQuery('workout_assignments', [
+      { field: 'orgId', op: '==', value: orgId },
+      { field: 'teamAssignmentId', op: '==', value: String(teamId) },
+      ...(sid ? [{ field: 'teamSessionId', op: '==', value: String(sid) }] : [])
+    ]);
   },
 
   // ASIGNACIONES DE PROGRAMAS Y GENERACIÓN DE SESIONES
@@ -1200,9 +1226,8 @@ export const storage = {
     if (!assign) return;
     // Un programa cancelado no cambia de estado por el progreso.
     if (assign.status === 'cancelled') return;
-    const waList = await getCollection('workout_assignments');
-    // Las canceladas no cuentan para el progreso.
-    const linked = waList.filter(wa => String(wa.programAssignmentId) === String(assignmentId) && wa.status !== 'cancelled');
+    // Solo las de este programa y esta persona. Las canceladas no cuentan.
+    const linked = (await storage.getProgramAssignmentSessions({ ...assign, id: String(assignmentId) })).filter(wa => wa.status !== 'cancelled');
 
     if (linked.length === 0) {
       assign.progressPercentage = 0;
@@ -1887,7 +1912,12 @@ export const storage = {
           rpe: resultByAssignment.get(String(wa.id))?.feedbackRpe ?? null,
           resultId: resultByAssignment.get(String(wa.id))?.id ?? null,
           cancelReason: wa.cancelReason || '',
-          programAssignmentId: wa.programAssignmentId || null
+          programAssignmentId: wa.programAssignmentId || null,
+          teamAssignmentId: wa.teamAssignmentId || null,
+          teamSessionId: wa.teamSessionId || null,
+          teamGroupId: wa.teamGroupId || null,
+          teamChanged: wa.teamChanged || null,
+          teamDate: wa.teamDate || null
         });
       }
     });
@@ -1987,8 +2017,8 @@ export const storage = {
 
   // Cancelar / reactivar: no se borra nada (ver domainWrites.js). El
   // progreso del programa se recalcula porque las canceladas no cuentan.
-  cancelWorkoutAssignment: async (assignmentId, reason = '') => {
-    const a = await cancelAssignmentTx(assignmentId, reason);
+  cancelWorkoutAssignment: async (assignmentId, reason = '', opts = {}) => {
+    const a = await cancelAssignmentTx(assignmentId, reason, opts);
     if (a?.programAssignmentId) {
       await storage.updateAssignmentProgress(a.programAssignmentId).catch(err => console.error(err));
     }

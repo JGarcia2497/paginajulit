@@ -4,7 +4,7 @@
 // de auditoría juntos, con control de versión), y la seguridad está en
 // firestore.rules (workout_assignments, workout_results y audit_logs).
 
-import { collection, deleteField, doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, deleteField, doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../config/firebase';
 
 const CONFLICT_MSG = 'Otra persona ha modificado este elemento a la vez. Recarga la página e inténtalo de nuevo.';
@@ -90,6 +90,11 @@ export async function rescheduleAssignmentTx(assignmentId, newDate, version, { r
       version: (current.version || 0) + 1,
       updatedAt: new Date().toISOString()
     };
+    // Copia de un equipo: cambiarla de día es un cambio propio (el equipo ya no
+    // la mueve); si vuelve al día del equipo, deja de serlo.
+    if (current.teamAssignmentId && (!current.teamChanged || current.teamChanged === 'moved')) {
+      update.teamChanged = newDate === current.teamDate ? deleteField() : 'moved';
+    }
     if (restoreStatus) update.status = restoreStatus;
     else if (current.status === 'missed' && newDate >= localTodayKey()) update.status = 'pending';
     t.update(ref, update);
@@ -108,9 +113,10 @@ export async function rescheduleAssignmentTx(assignmentId, newDate, version, { r
 /**
  * Cancela una sesión (entrenador u owner). No se borra: queda "cancelled"
  * con el motivo, quién y cuándo, y el estado que tenía para poder
- * reactivarla. Las completadas no se cancelan.
+ * reactivarla. Las completadas no se cancelan. `byState`: se cancela porque el
+ * cliente pasa a En pausa o Baja; si es de un equipo, volverá al reactivarse.
  */
-export async function cancelAssignmentTx(assignmentId, reason = '') {
+export async function cancelAssignmentTx(assignmentId, reason = '', { byState = false } = {}) {
   const ref = doc(db, 'workout_assignments', String(assignmentId));
   const uid = actorId();
   let data = null;
@@ -129,6 +135,7 @@ export async function cancelAssignmentTx(assignmentId, reason = '') {
       cancelReason: (reason || '').trim(),
       cancelledAt: now,
       cancelledBy: uid,
+      ...(byState && current.teamAssignmentId ? { pausedByState: true } : {}),
       version: (current.version || 0) + 1,
       updatedAt: now
     });
@@ -167,6 +174,7 @@ export async function reactivateAssignmentTx(assignmentId) {
       cancelReason: deleteField(),
       cancelledAt: deleteField(),
       cancelledBy: deleteField(),
+      pausedByState: deleteField(),
       version: (current.version || 0) + 1,
       updatedAt: new Date().toISOString()
     });
@@ -188,7 +196,8 @@ export async function reactivateAssignmentTx(assignmentId) {
  * que solo vale para las que no tienen nada apuntado: ni completadas ni con
  * un resultado ligado (`lastResultId`, que saveResultTx deja en la
  * asignación en cuanto el deportista guarda algo). La sesión de la librería
- * no se toca. Devuelve los datos que tenía.
+ * no se toca. Si es la copia de un equipo, a esa persona se le apunta como
+ * quitada ese día, para que no se le vuelva a crear. Devuelve los datos que tenía.
  */
 export async function deleteAssignmentTx(assignmentId) {
   const ref = doc(db, 'workout_assignments', String(assignmentId));
@@ -204,6 +213,11 @@ export async function deleteAssignmentTx(assignmentId) {
     if (current.lastResultId) {
       const result = await t.get(doc(db, 'workout_results', String(current.lastResultId)));
       if (result.exists()) throw sessionHasResultsError();
+    }
+    const teamRef = current.teamAssignmentId ? doc(db, 'team_assignments', String(current.teamAssignmentId)) : null;
+    const team = teamRef ? await t.get(teamRef) : null;
+    if (team?.exists()) {
+      t.update(teamRef, { [`excluded.${current.teamSessionId}`]: arrayUnion(String(current.clientId)), updatedAt: new Date().toISOString() });
     }
 
     t.delete(ref);
@@ -317,5 +331,119 @@ export async function saveResultTx(result) {
       entityType: 'workout_result',
       details: { assignmentId: result.assignmentId ?? null, clientId: result.clientId }
     });
+  });
+}
+
+// ── Asignaciones de equipo (fase 16-17 · parte 4) ─────────────────────────
+
+/** Crea una asignación de equipo con su entrada de auditoría. */
+export async function createTeamTx(team) {
+  const ref = doc(db, 'team_assignments', String(team.id));
+  await runTransaction(db, async (t) => {
+    t.set(ref, clean(team));
+    auditEntry(t, { orgId: team.orgId, action: 'TEAM_ASSIGNED', entityId: String(team.id), entityType: 'team_assignment', details: { groupId: team.groupId, name: team.name ?? null, sessions: Object.keys(team.sessions || {}).length } });
+  });
+}
+
+/** Cambia una asignación de equipo. `change(team)` devuelve los campos (se
+ *  admiten rutas con puntos, "sessions.s0.date") o null para no hacer nada. */
+export async function updateTeamTx(teamId, action, change) {
+  const ref = doc(db, 'team_assignments', String(teamId));
+  await runTransaction(db, async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists()) throw new Error('La asignación de este equipo ya no existe.');
+    const team = { ...snap.data(), id: snap.id };
+    const update = change(team);
+    if (!update) return;
+    t.update(ref, { ...update, updatedAt: new Date().toISOString() });
+    auditEntry(t, { orgId: team.orgId, action, entityId: String(teamId), entityType: 'team_assignment', details: { groupId: team.groupId, name: team.name ?? null } });
+  });
+}
+
+/** Vuelve a incluir a alguien en una sesión de su equipo. */
+export async function includeInTeamTx(teamId, sid, clientId) {
+  await updateTeamTx(teamId, 'TEAM_MEMBER_RESTORED', () => ({ [`excluded.${sid}`]: arrayRemove(String(clientId)) }));
+}
+
+/**
+ * Escribe un trozo del plan de un equipo (como mucho unas 40 sesiones), todo
+ * a la vez y comprobando cada documento en ese momento: crear solo si no
+ * existe, cambiar y quitar solo si sigue sin hacer. Así, dos pantallas
+ * abiertas a la vez no duplican ni pisan nada.
+ *   creates: [{ id, sid, clientId, data }] · updates: [{ id, sid, data }] · removes: [id]
+ * Devuelve { created, updated, removed } (los datos de lo creado; ids del resto).
+ */
+export async function applyTeamChunkTx(team, batch, attempt = 1) {
+  try {
+    return await teamChunkTx(team, batch);
+  } catch (err) {
+    // Si otra pestaña acaba de quitar una de estas sesiones, las reglas
+    // rechazan borrarla otra vez: se vuelve a leer y se sigue con el resto.
+    if (attempt >= 3 || !['permission-denied', 'aborted', 'failed-precondition', 'not-found'].includes(err?.code)) throw err;
+    return applyTeamChunkTx(team, batch, attempt + 1);
+  }
+}
+
+async function teamChunkTx(team, { creates = [], updates = [], removes = [] }) {
+  const refOf = (id) => doc(db, 'workout_assignments', String(id));
+  const teamRef = doc(db, 'team_assignments', String(team.id));
+  let done = null;
+  await runTransaction(db, async (t) => {
+    done = { created: [], updated: [], removed: [] };
+    const all = [...creates, ...updates, ...removes.map(id => ({ id }))];
+    const [teamSnap, ...snaps] = await Promise.all([t.get(teamRef), ...all.map(x => t.get(refOf(x.id)))]);
+    const fresh = teamSnap.exists() ? teamSnap.data() : null;
+    const now = new Date().toISOString();
+    const upToDate = (x) => fresh?.status === 'active' && fresh.sessions?.[x.sid] && !fresh.sessions[x.sid].deleted && fresh.sessions[x.sid].rev === x.data.teamRev;
+
+    creates.forEach((x, i) => {
+      if (snaps[i].exists() || !upToDate(x) || (fresh.excluded?.[x.sid] || []).includes(String(x.clientId))) return;
+      const data = clean({ ...x.data, version: 1, createdAt: now, updatedAt: now });
+      t.set(refOf(x.id), data);
+      done.created.push(data);
+    });
+    updates.forEach((x, i) => {
+      const snap = snaps[creates.length + i];
+      const cur = snap.exists() ? snap.data() : null;
+      if (!cur || !upToDate(x) || cur.lastResultId) return;
+      const parked = cur.status === 'cancelled' && cur.pausedByState;
+      if (!parked && !['pending', 'missed', undefined].includes(cur.status)) return;
+      if (cur.teamChanged && !parked) return;
+      const date = String((cur.teamChanged ? cur.scheduledAt : x.data.scheduledAt) || '').slice(0, 10);
+      t.update(refOf(x.id), {
+        ...(cur.teamChanged ? {} : clean(x.data)),
+        status: date >= localTodayKey() ? 'pending' : (cur.status === 'cancelled' ? 'missed' : cur.status || 'pending'),
+        ...(parked ? { statusBeforeCancel: deleteField(), cancelReason: deleteField(), cancelledAt: deleteField(), cancelledBy: deleteField(), pausedByState: deleteField() } : {}),
+        version: (cur.version || 0) + 1,
+        updatedAt: now
+      });
+      done.updated.push(x.id);
+    });
+    removes.forEach((id, i) => {
+      const snap = snaps[creates.length + updates.length + i];
+      const cur = snap.exists() ? snap.data() : null;
+      if (!cur || cur.lastResultId) return;
+      if (!(['pending', 'missed', undefined].includes(cur.status) || (cur.status === 'cancelled' && cur.pausedByState))) return;
+      t.delete(refOf(id));
+      done.removed.push(id);
+    });
+    if (done.created.length + done.updated.length + done.removed.length > 0) {
+      auditEntry(t, {
+        orgId: team.orgId, action: 'TEAM_SYNCED', entityId: String(team.id), entityType: 'team_assignment',
+        details: { created: done.created.map(a => a.id), updated: done.updated, removed: done.removed }
+      });
+    }
+  });
+  return done;
+}
+
+/** Programa de un equipo para una persona: se crea si no existe. */
+export async function createProgramAssignmentTx(pa) {
+  const ref = doc(db, 'program_assignments', String(pa.id));
+  await runTransaction(db, async (t) => {
+    const snap = await t.get(ref);
+    if (snap.exists()) return;
+    const now = new Date().toISOString();
+    t.set(ref, clean({ ...pa, createdAt: now, updatedAt: now }));
   });
 }

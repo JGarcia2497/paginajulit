@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import { Spinner } from './components/ui/Spinner';
 import { sessionService } from './services/session';
 import { confirmDiscardUnsaved } from './utils/unsavedChanges';
 import ErrorBoundary from './components/ErrorBoundary';
+import { syncTeamsOnOpen } from './services/teamSync';
 import { useThemeSync } from './hooks/useTheme';
 import './App.css';
 
@@ -62,6 +63,10 @@ function CoachAppLayout() {
   const { userProfile, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Al abrir la web: quien haya entrado en un equipo (también por invitación)
+  // recibe lo que le toca.
+  useEffect(() => { if (userProfile) syncTeamsOnOpen(); }, [userProfile]);
 
   // "/coach/workouts/programs" -> "workouts"; "/coach" (sin sufijo) -> ''
   const activeTab = location.pathname.split('/')[2] || '';

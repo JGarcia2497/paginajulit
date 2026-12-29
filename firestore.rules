@@ -328,6 +328,24 @@ service cloud.firestore {
       allow create, update, delete: if isCoach();
     }
 
+    // ── Asignaciones de equipo (grupo o subgrupo) ──
+    // Lo que tiene asignado un equipo, con la copia de sus sesiones. Solo la
+    // manejan entrenador u owner de la organización; el deportista no la lee:
+    // ve su propia copia en workout_assignments.
+    match /team_assignments/{teamId} {
+      allow get: if isCoach() && resource == null;
+      allow read: if isCoach() && belongsToOrganization(resource.data.orgId);
+      allow create: if isCoach()
+        && belongsToOrganization(request.resource.data.orgId)
+        && request.resource.data.groupId is string
+        && request.resource.data.sessions is map;
+      allow update: if isCoach()
+        && belongsToOrganization(resource.data.orgId)
+        && request.resource.data.orgId == resource.data.orgId
+        && request.resource.data.groupId == resource.data.groupId;
+      allow delete: if isCoach() && belongsToOrganization(resource.data.orgId);
+    }
+
     // ── Ciclos (Entrenamientos › Ciclos) ──
     // Plantillas reutilizables (ejercicios × apariciones). Solo las gestionan
     // entrenador u owner de la organización; el deportista no las lee: ve el

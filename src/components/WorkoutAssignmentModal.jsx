@@ -5,7 +5,7 @@ import { storage } from '../services/storage';
 import { createFocusTrap } from '../utils/focusTrap';
 import { overlayCloseProps } from '../utils/overlayClose';
 import { toDateKey } from '../utils/dateUtils';
-import { loadGroupCatalog, clientInGroup, buildGroupOptions, groupDisplayName, getTagIds } from '../utils/clientGroups';
+import { loadGroupCatalog, buildGroupOptions, groupDisplayName, getTagIds } from '../utils/clientGroups';
 import { blockToneVars } from '../utils/blockTypes';
 import { normalizeCycle, occurrenceAt, totalOccurrences, appearanceExercises } from '../utils/cycles';
 import { useHolidays } from '../hooks/useHolidays';
@@ -13,11 +13,15 @@ import FilterSelect from './ui/FilterSelect';
 import DayPicker from './assign/DayPicker';
 import { WEEKDAYS_SHORT, parseKey, addDaysKey } from './today/todayUtils';
 import { isActiveClient } from './today/planning';
+import { assignToTeam, membersOf } from '../services/teamSync';
+import { teamCycleUses } from '../utils/teamPlan';
+import TeamNote from './assign/TeamNote';
 import { openNotifyAssigned, groupAssigned } from '../utils/notifyAssigned';
 import './assign/WorkoutAssignmentModal.css';
 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MAX_WEEKS = 12;
+const TEAM = 'equipo'; // fila única de la tabla de ciclos cuando es un equipo
 
 const fullName = (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Sin nombre';
 const initials = (c) => `${(c.firstName || '').charAt(0)}${(c.lastName || '').charAt(0)}`.toUpperCase() || '?';
@@ -33,7 +37,8 @@ function dayLabel(key, withMonth) {
    Izquierda: qué sesión, con su vista previa. Derecha: para quién (cliente o
    grupo) y qué días (mini calendario, con opción de repetir cada semana).
    Crea una asignación por cada sesión × cliente × día; las que ya existen
-   no se tocan.
+   no se tocan. A un grupo se le asigna como equipo (services/teamSync.js):
+   quien entre después también lo recibe.
    - workoutId / workoutIds: sesión ya elegida (una) o varias de una
      selección múltiple de Entrenamientos.
    - clientId: cliente ya elegido (se puede cambiar).
@@ -126,7 +131,7 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
   const groupOptions = useMemo(() => buildGroupOptions(groups, subgroups).map(o => ({
     value: o.id,
     label: o.isSubgroup ? groupDisplayName(o.id, groups, subgroups) : o.name,
-    count: clients.filter(c => isActiveClient(c) && clientInGroup(c, o.id, subgroups)).length,
+    count: membersOf(o.id, clients, { groups, subgroups }).length,
   })), [groups, subgroups, clients]);
 
   const selectedWorkout = workouts.find(w => String(w.id) === String(workoutSel)) || null;
@@ -171,8 +176,9 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
   const targetClientIds = useMemo(() => {
     if (!targetId) return [];
     if (targetType === 'client') return [String(targetId)];
-    return clients.filter(c => isActiveClient(c) && clientInGroup(c, targetId, subgroups)).map(c => String(c.id));
-  }, [targetType, targetId, clients, subgroups]);
+    return membersOf(targetId, clients, { groups, subgroups }).map(c => String(c.id));
+  }, [targetType, targetId, clients, groups, subgroups]);
+  const isTeam = targetType === 'group' && !!targetId;
 
   const workoutIdsToAssign = multiFixed ? fixedIds : (workoutSel ? [String(workoutSel)] : []);
   const total = allDays.length * targetClientIds.length * workoutIdsToAssign.length;
@@ -184,9 +190,10 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
   }), [workoutIdsToAssign, workouts]);
   const cycleIdsKey = [...new Set(cycleBlocks.map(b => b.cycleId))].sort().join(',');
   const clientIdsKey = targetClientIds.join(',');
+  const teamKey = isTeam ? String(targetId) : '';
 
   useEffect(() => {
-    if (!cycleIdsKey || !clientIdsKey) { setCycleLoading(false); return undefined; }
+    if (!cycleIdsKey || (!clientIdsKey && !teamKey)) { setCycleLoading(false); return undefined; }
     let alive = true;
     setCycleLoading(true);
     (async () => {
@@ -194,7 +201,7 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
         const cycleIds = cycleIdsKey.split(',');
         const cyc = await Promise.all(cycleIds.map(id => storage.getCycleById(id)));
         const info = {};
-        await Promise.all(clientIdsKey.split(',').map(async (cId) => {
+        await Promise.all(clientIdsKey.split(',').filter(Boolean).map(async (cId) => {
           const [assigns, markData] = await Promise.all([storage.getWorkoutAssignments(cId), storage.getClientMarkData(cId)]);
           const uses = {};
           cycleIds.forEach(id => {
@@ -202,6 +209,10 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
           });
           info[cId] = { uses, markMap: markData.map };
         }));
+        if (teamKey) {
+          const teams = await storage.getTeamAssignments();
+          info[TEAM] = { markMap: null, uses: Object.fromEntries(cycleIds.map(id => [id, teamCycleUses(teams, teamKey, id, Object.values(info).map(i => i.uses[id]))])) };
+        }
         if (!alive) return;
         setCycleMap(new Map(cyc.filter(Boolean).map(c => [String(c.id), normalizeCycle(c)])));
         setClientCycleInfo(info);
@@ -213,13 +224,14 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
       }
     })();
     return () => { alive = false; };
-  }, [cycleIdsKey, clientIdsKey]);
+  }, [cycleIdsKey, clientIdsKey, teamKey]);
 
-  // Una fila por cliente × ciclo: aparición de partida y a cuál llega con los días elegidos.
+  // Una fila por cliente × ciclo (en un equipo, una por ciclo: la misma para
+  // todos): aparición de partida y a cuál llega con los días elegidos.
   const cycleRows = useMemo(() => {
     const rows = [];
     const cycleIds = [...new Set(cycleBlocks.map(b => b.cycleId))];
-    targetClientIds.forEach(cId => {
+    (isTeam ? [TEAM] : targetClientIds).forEach(cId => {
       cycleIds.forEach(cycleId => {
         const cycle = cycleMap.get(cycleId);
         const info = clientCycleInfo[cId];
@@ -231,20 +243,21 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
         const total = totalOccurrences(cycle);
         const first = occurrenceAt(cycle, start - 1);
         const last = occurrenceAt(cycle, start - 1 + count - 1);
-        const { exercises: exs, missing } = appearanceExercises(cycle, start - 1, { markMap: info.markMap });
+        const { exercises: exs, missing } = appearanceExercises(cycle, start - 1, { markMap: info.markMap || new Map() });
         const lead = exs[0];
+        const without = cId === TEAM ? targetClientIds.filter(id => appearanceExercises(cycle, start - 1, { markMap: clientCycleInfo[id]?.markMap || new Map() }).missing.length > 0).length : 0;
         rows.push({
           key, clientId: cId, cycle, start, count, total,
           firstLabel: first?.label || null,
           lastLabel: last?.label || null,
           overflow: start - 1 + count - 1 >= total,
-          noMark: missing.length > 0,
-          kgText: lead ? (lead.loadValue !== null && lead.loadValue !== undefined ? `${String(lead.loadValue).replace('.', ',')} kg` : (lead.loadType === 'rir' ? 'Por RIR' : (lead.loadPercent ? `${String(lead.loadPercent).replace('.', ',')} %` : '—'))) : '—'
+          noMark: cId !== TEAM && missing.length > 0,
+          kgText: cId === TEAM ? `Con las Marcas de cada uno${without ? ` · ${without} sin Marca` : ''}` : lead ? (lead.loadValue !== null && lead.loadValue !== undefined ? `${String(lead.loadValue).replace('.', ',')} kg` : (lead.loadType === 'rir' ? 'Por RIR' : (lead.loadPercent ? `${String(lead.loadPercent).replace('.', ',')} %` : '—'))) : '—'
         });
       });
     });
     return rows;
-  }, [cycleBlocks, targetClientIds, cycleMap, clientCycleInfo, startOverrides, allDays.length]);
+  }, [cycleBlocks, targetClientIds, cycleMap, clientCycleInfo, startOverrides, allDays.length, isTeam]);
   const cycleNames = new Set(cycleRows.map(r => r.cycle.id));
 
   const summary = useMemo(() => {
@@ -280,13 +293,12 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
     setErrorMsg('');
     if (workoutIdsToAssign.length === 0) { setErrorMsg('Elige una sesión.'); return; }
     if (!targetId) { setErrorMsg(targetType === 'client' ? 'Elige un cliente.' : 'Elige un grupo.'); return; }
-    if (targetClientIds.length === 0) { setErrorMsg('Este grupo no tiene clientes.'); return; }
     if (allDays.length === 0) { setErrorMsg('Elige al menos un día.'); return; }
 
     if (cycleBlocks.length > 0 && (cycleLoading || cycleRows.length === 0)) { setErrorMsg('Espera a que se calcule la aparición de los ciclos.'); return; }
     const overflowRows = cycleRows.filter(r => r.overflow);
     if (overflowRows.length > 0 && !window.confirm(
-      `${overflowRows.length === 1 ? 'Un cliente se pasa' : `${overflowRows.length} clientes se pasan`} del final del ciclo: esas sesiones saldrán sin ejercicios en el bloque de ciclo. ¿Asignar igualmente?`
+      `${isTeam ? 'El equipo se pasa' : overflowRows.length === 1 ? 'Un cliente se pasa' : `${overflowRows.length} clientes se pasan`} del final del ciclo: esas sesiones saldrán sin ejercicios en el bloque de ciclo. ¿Asignar igualmente?`
     )) return;
 
     // Una asignación por cada sesión × cliente × día (fecha local AAAA-MM-DD).
@@ -295,11 +307,11 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
     const plan = [];
     for (const date of allDays) {
       for (const wId of workoutIdsToAssign) {
-        for (const cId of targetClientIds) plan.push({ wId, cId, date });
+        for (const cId of (isTeam ? [TEAM] : targetClientIds)) plan.push({ wId, cId, date });
       }
     }
     const counters = new Map(cycleRows.map(r => [r.key, r.start - 1]));
-    const jobs = plan.map(({ wId, cId, date }) => {
+    const occurrencesFor = (wId, cId) => {
       const cycleOccurrences = {};
       cycleBlocks.filter(b => b.workoutId === String(wId)).forEach(b => {
         const key = `${cId}|${b.cycleId}`;
@@ -307,6 +319,25 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
         cycleOccurrences[b.blockId] = counters.get(key);
         counters.set(key, counters.get(key) + 1);
       });
+      return cycleOccurrences;
+    };
+    if (isTeam) {
+      try {
+        const teamName = groupOptions.find(o => o.value === String(targetId))?.label || 'Equipo';
+        const res = await assignToTeam({ groupId: targetId, workouts, entries: plan.map(({ wId, date }) => ({ workoutId: wId, date, occ: occurrencesFor(wId, TEAM) })) });
+        onSave?.(res.created);
+        const toNotify = groupAssigned(res.created, clients);
+        if (res.complete) toast.success(`Asignado a ${teamName}`, toNotify.length ? { action: { label: 'Avisar', onClick: () => openNotifyAssigned(toNotify) } } : undefined);
+        else toast.info(`Guardado para ${teamName}. Lo que falte por repartir se completará al volver a abrir la web.`);
+        onClose();
+      } catch (err) {
+        setErrorMsg(err.message || 'No se pudo guardar la asignación.');
+        setSaving(false);
+      }
+      return;
+    }
+    const jobs = plan.map(({ wId, cId, date }) => {
+      const cycleOccurrences = occurrencesFor(wId, cId);
       return storage.saveWorkoutAssignment({ workoutId: String(wId), clientId: cId, scheduledAt: date, status: 'pending', ...(Object.keys(cycleOccurrences).length > 0 ? { cycleOccurrences } : {}) });
     });
     const results = await Promise.allSettled(jobs);
@@ -448,6 +479,8 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
                 />
               )}
 
+              {isTeam && <TeamNote />}
+
               <h3 className="wa__label wa__label--days">Días</h3>
               <DayPicker
                 selected={days}
@@ -485,7 +518,7 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
               )}
             </section>
 
-          {cycleBlocks.length > 0 && targetClientIds.length > 0 && (
+          {cycleBlocks.length > 0 && (isTeam || targetClientIds.length > 0) && (
             <section className="wa__cycles" aria-label="Aparición de los ciclos">
               <h3 className="wa__label">Aparición del ciclo</h3>
               {cycleLoading && cycleRows.length === 0 ? (
@@ -493,14 +526,14 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
               ) : (
                 <div className="wa__cyc-table" role="table">
                   <div className="wa__cyc-row wa__cyc-row--head" role="row">
-                    <span role="columnheader">Cliente</span>
+                    <span role="columnheader">{isTeam ? 'Equipo' : 'Cliente'}</span>
                     <span role="columnheader">Aparición</span>
                     <span role="columnheader">kg del primer ejercicio</span>
                   </div>
                   {cycleRows.map(r => (
                     <div key={r.key} className="wa__cyc-row" role="row">
                       <span className="wa__cyc-client" role="cell" title={r.cycle.name}>
-                        {clientName(r.clientId)}
+                        {isTeam ? groupDisplayName(targetId, groups, subgroups) : clientName(r.clientId)}
                         {cycleNames.size > 1 && <span className="wa__cyc-sub">{r.cycle.name}</span>}
                       </span>
                       <span className="wa__cyc-occ" role="cell">
@@ -509,7 +542,7 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
                           className="wa__weeks"
                           min={1}
                           value={r.start}
-                          aria-label={`Número de aparición de ${clientName(r.clientId)}`}
+                          aria-label={`Número de aparición de ${isTeam ? 'el equipo' : clientName(r.clientId)}`}
                           onChange={e => setStartOverrides(prev => ({ ...prev, [r.key]: Math.max(1, Number(e.target.value) || 1) }))}
                         />
                         <span className="wa__cyc-label" title={`Ciclo de ${r.total} apariciones`}>
@@ -531,7 +564,7 @@ export default function WorkoutAssignmentModal({ workoutId, workoutIds, clientId
             {errorMsg && <p className="wa__error" role="alert">{errorMsg}</p>}
             <button type="button" className="el__btn el__btn--ghost" onClick={onClose}>Cancelar</button>
             <button type="submit" className="el__btn el__btn--primary" disabled={saving}>
-              {saving ? 'Asignando…' : total === 0 ? 'Asignar' : `Asignar ${total} ${total === 1 ? 'sesión' : 'sesiones'}`}
+              {saving ? 'Asignando…' : total === 0 ? (isTeam && allDays.length > 0 ? 'Asignar al equipo' : 'Asignar') : `Asignar ${total} ${total === 1 ? 'sesión' : 'sesiones'}`}
             </button>
           </div>
         </form>

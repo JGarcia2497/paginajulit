@@ -564,3 +564,44 @@ describe('Festivos (parte 2)', () => {
     await assertFails(db.collection('holidays').doc('orgA_2026-12-25').set(holiday({ color: 'red' })));
   });
 });
+
+describe('Asignaciones de equipo (team_assignments)', () => {
+  const team = (extra = {}) => ({ id: 't1', orgId: 'orgA', groupId: 'g1', kind: 'session', status: 'active', sessions: { s0: { workoutId: 'w', date: '2026-12-30', snap: 'w0', rev: 1, snapRev: 1 } }, snaps: {}, excluded: {}, ...extra });
+  const seed = () => testEnv.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().collection('team_assignments').doc('t1').set(team()); });
+
+  it('Entrenador y owner las crean, leen, cambian y borran en su organización', async () => {
+    await assertSucceeds(dbAs('coachA').collection('team_assignments').doc('t1').set(team()));
+    await assertSucceeds(dbAs('ownerA').collection('team_assignments').where('orgId', '==', 'orgA').get());
+    await assertSucceeds(dbAs('coachA').collection('team_assignments').doc('no-existe').get());
+    await assertSucceeds(dbAs('ownerA').collection('team_assignments').doc('t1').update({ 'sessions.s0.date': '2026-12-31', 'excluded.s0': ['c1'] }));
+    await assertSucceeds(dbAs('coachA').collection('team_assignments').doc('t1').delete());
+  });
+
+  it('El deportista no las lee ni las escribe', async () => {
+    await seed();
+    const db = dbAs('clientA');
+    await assertFails(db.collection('team_assignments').doc('t1').get());
+    await assertFails(db.collection('team_assignments').where('orgId', '==', 'orgA').get());
+    await assertFails(db.collection('team_assignments').doc('t2').set(team({ id: 't2' })));
+    await assertFails(db.collection('team_assignments').doc('t1').update({ status: 'cancelled' }));
+    await assertFails(db.collection('team_assignments').doc('t1').delete());
+  });
+
+  it('Otra organización no las ve ni las toca, y no se cambian de organización ni de grupo', async () => {
+    await seed();
+    await assertFails(dbAs('coachB').collection('team_assignments').doc('t1').get());
+    await assertFails(dbAs('ownerB').collection('team_assignments').doc('t1').update({ status: 'cancelled' }));
+    await assertFails(dbAs('coachB').collection('team_assignments').doc('t3').set(team({ id: 't3' })));
+    await assertFails(dbAs('coachA').collection('team_assignments').doc('t1').update({ orgId: 'orgB' }));
+    await assertFails(dbAs('coachA').collection('team_assignments').doc('t1').update({ groupId: 'g2' }));
+  });
+
+  it('Las copias siguen siendo de quien son: el deportista no puede cambiar las marcas de equipo de la suya', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection('workout_assignments').doc('ta_t1_clientDocA_s0').set({ orgId: 'orgA', clientId: 'clientDocA', status: 'pending', teamAssignmentId: 't1', teamSessionId: 's0', teamRev: 1 });
+    });
+    const db = dbAs('clientA');
+    await assertSucceeds(db.collection('workout_assignments').doc('ta_t1_clientDocA_s0').get());
+    await assertFails(db.collection('workout_assignments').doc('ta_t1_clientDocA_s0').update({ teamChanged: 'edited' }));
+  });
+});

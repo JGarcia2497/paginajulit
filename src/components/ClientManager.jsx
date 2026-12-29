@@ -863,7 +863,7 @@ export default function ClientManager() {
     setClients(prev => prev.map(c => (c.id === saved.id ? { ...c, ...saved } : c)));
     let failed = 0;
     for (const id of cancelIds) {
-      try { await storage.cancelWorkoutAssignment(id, reason); } catch { failed += 1; }
+      try { await storage.cancelWorkoutAssignment(id, reason, { byState: true }); } catch { failed += 1; }
     }
     if (failed) toast.error(`No se pudieron cancelar ${failed} sesiones.`);
     toast.success(`${fullName(saved)} ahora está ${CLIENT_STATES.find(x => x.value === state)?.label.toLowerCase()}${cancelIds.length ? ` y se cancelaron ${cancelIds.length - failed} sesiones` : ''}`);
