@@ -343,12 +343,11 @@ export default function WorkoutManager() {
     <section className="cm wl-page" aria-label="Entrenamientos: sesiones">
       <PageHeader
         title="Entrenamientos"
-        subtitle="Sesiones: crea entrenamientos estructurados y asígnalos rápido a clientes o equipos."
         actions={
           <>
             <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
-              Grupos
+              <span className="ph__btn-label">Grupos</span>
             </button>
             <button type="button" className="ph__btn" onClick={handleOpenCreate}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />

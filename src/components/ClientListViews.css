@@ -95,7 +95,7 @@
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-md);
   overflow: auto;
-  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - var(--nav-h) - 153px);
   min-height: 120px;
 }
 .cv__head, .cv__row {

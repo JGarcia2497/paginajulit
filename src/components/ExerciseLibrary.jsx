@@ -408,12 +408,11 @@ export default function ExerciseLibrary() {
       {/* Cabecera */}
       <PageHeader
         title="Ejercicios"
-        subtitle="Crea, edita y gestiona el catálogo de ejercicios de fuerza, cardio y movilidad."
         actions={
           <>
             <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setShowCategories(true)} title="Crear, renombrar y borrar categorías y subcategorías">
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
-              Categorías
+              <span className="ph__btn-label">Categorías</span>
             </button>
             <button type="button" className="ph__btn" onClick={handleOpenCreate}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />

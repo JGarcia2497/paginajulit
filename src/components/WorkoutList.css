@@ -12,10 +12,10 @@
 /* Panel de grupos (tarjeta con acordeón y scroll propio) */
 .wf {
   position: sticky;
-  top: calc(var(--nav-h) + 12px);
+  top: calc(var(--nav-h) + 8px);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - var(--nav-h) - 24px);
+  max-height: calc(100vh - var(--nav-h) - 16px);
   background: var(--white);
   border: 1px solid var(--gray-100);
   border-radius: var(--radius-md);

@@ -274,12 +274,11 @@ export default function ProgramManager() {
     <section className="cm wl-page" aria-label="Entrenamientos: programas">
       <PageHeader
         title="Entrenamientos"
-        subtitle="Programas: planificaciones de varias semanas que asocian sesiones a tus clientes."
         actions={
           <>
             <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
-              Grupos
+              <span className="ph__btn-label">Grupos</span>
             </button>
             <button type="button" className="ph__btn" onClick={handleOpenCreate}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />

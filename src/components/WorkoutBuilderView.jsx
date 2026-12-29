@@ -986,9 +986,9 @@ export default function WorkoutBuilderView({
         subtitle={`${workoutForm.blocks.length} bloque${workoutForm.blocks.length === 1 ? '' : 's'} · ${totalEjercicios} ejercicio${totalEjercicios === 1 ? '' : 's'}`}
         actions={
           <>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit}>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit} title="Salir del constructor">
               <X size={16} strokeWidth={2} aria-hidden="true" />
-              Salir del constructor
+              <span className="ph__btn-label">Salir del constructor</span>
             </button>
             <button type="button" className="ph__btn" onClick={handleSaveWorkout}>
               <Save size={16} strokeWidth={2} aria-hidden="true" />

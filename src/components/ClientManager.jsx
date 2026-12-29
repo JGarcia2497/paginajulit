@@ -266,7 +266,7 @@ function ClientDetail({
       {/* Cabecera de Ficha: nombre con flechas, una línea de datos y, a la
           derecha, Volver, Editar perfil y el menú "…" (Eliminar). */}
       <PageHeader
-        className="cm__ficha-head"
+        className="ph--two cm__ficha-head"
         title={
           <span className="cm__ficha-title">
             {neighbors && (
@@ -297,9 +297,9 @@ function ClientDetail({
         actions={
           <>
             <MessageButtons client={client} template="free" round className="cm__msg" />
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={onClose}>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={onClose} title="Volver a la lista de clientes">
               <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
-              Volver
+              <span className="ph__btn-label">Volver</span>
             </button>
             <button type="button" className="ph__btn" onClick={() => onEdit(client)}>
               <Pencil size={16} strokeWidth={2} aria-hidden="true" />
@@ -901,7 +901,6 @@ export default function ClientManager() {
         <>
           <PageHeader
             title={<>Clientes <span className="cm__count" aria-label={`${filteredClients.length} clientes`}>· {filteredClients.length}</span></>}
-            subtitle="Gestiona y revisa los datos de tus deportistas y grupos de entrenamiento."
             actions={
               <>
                 <button type="button" className="ph__btn" onClick={handleOpenCreateModal}>

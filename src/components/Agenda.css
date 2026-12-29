@@ -2,16 +2,11 @@
 /* Escritorio: el calendario ocupa todo el alto bajo el menú, sin scroll. */
 @media (min-width: 641px) {
   .agenda {
-    height: calc(100vh - var(--nav-h));
+    height: calc(100dvh - var(--nav-h));
     display: flex;
     flex-direction: column;
-    padding-bottom: 12px;
-  }
-
-  .agenda .agenda__header {
-    flex-shrink: 0;
-    margin-bottom: 10px;
-    padding-top: 8px;
     padding-bottom: 8px;
   }
+
+  .agenda .agenda__header { flex-shrink: 0; }
 }

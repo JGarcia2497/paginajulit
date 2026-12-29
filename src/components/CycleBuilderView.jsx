@@ -167,9 +167,9 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
         subtitle={`${totalExercises} ejercicio${totalExercises === 1 ? '' : 's'} · ${cycle.weeks} semana${cycle.weeks === 1 ? '' : 's'} × ${cycle.perWeek} · ${totalOccurrences(cycle)} apariciones`}
         actions={
           <>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit}>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit} title="Salir del editor">
               <X size={16} strokeWidth={2} aria-hidden="true" />
-              Salir del editor
+              <span className="ph__btn-label">Salir del editor</span>
             </button>
             <button type="button" className="ph__btn" onClick={handleSave} disabled={saving}>
               <Save size={16} strokeWidth={2} aria-hidden="true" />

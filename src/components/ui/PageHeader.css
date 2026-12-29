@@ -1,28 +1,28 @@
 /* ── Cabecera de pantalla (PageHeader) ───────────────────────
    Azul discreto, el mismo tono que la opción activa del menú: fondo
-   --accent-soft (var(--accent-soft)) con el título en --accent-text (#3730A3,
-   contraste 9,6:1) y el subtítulo en gris (#4B5563, 7:1). AA de sobra. */
+   --accent-soft con el título en --accent-text (contraste 9,6:1) y el
+   subtítulo en gris (--gray-600, 7:1). Una sola línea de 40 px: botones de
+   28 px + 5 px de relleno arriba y abajo + el borde. */
 .ph {
   background: var(--accent-soft);
   color: var(--accent-text);
   border: 1px solid var(--accent-line);
-  border-radius: var(--radius-lg);
-  padding: 10px 18px;
-  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  padding: 5px 12px;
+  margin-bottom: 8px;
 }
 
 /* La cabecera va pegada arriba: el contenedor de la pantalla que la lleva
    como primer hijo reduce su margen superior, sea cual sea la pantalla. */
 :has(> .ph:not(.ph--bar):first-child) {
-  padding-top: 12px !important;
+  padding-top: 8px !important;
 }
 
 .ph__main {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 28px;
 }
 
 .ph__leading {
@@ -32,8 +32,8 @@
 
 /* Foto o inicial (p. ej. en la ficha del cliente) */
 .ph__avatar {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--white);
@@ -42,44 +42,55 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 800;
 }
 
 .ph__text {
   min-width: 0;
-  flex: 1 1 200px;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .ph__title {
   margin: 0;
+  min-width: 0;
   color: var(--accent-text);
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  line-height: 1.375;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ph__subtitle {
-  margin: 1px 0 0;
+  margin: 0;
+  min-width: 0;
   color: var(--gray-600);
   font-size: 0.8125rem;
   line-height: 1.35;
-}
-
-.ph__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ph__extra {
-  margin-top: 10px;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
+  align-items: center;
+}
+
+.ph__actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
   align-items: center;
 }
 
@@ -87,21 +98,22 @@
 .ph__btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 14px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 700;
+  font-size: 0.8125rem;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
   transition: background-color var(--transition), color var(--transition);
 }
+.ph__btn svg { flex-shrink: 0; }
 .ph__btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
 .ph__btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -123,21 +135,22 @@
 
 /* Subpestañas dentro de la cabecera (p. ej. Sesiones / Programas) */
 .ph__tabs {
+  flex: 0 0 auto;
   display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: calc(var(--radius-sm) + 4px);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
   background: rgba(79, 70, 229, 0.08);
 }
 .ph__tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
   color: var(--accent-text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -154,68 +167,94 @@
 /* Buscador blanco dentro de la cabecera */
 .ph__search {
   position: relative;
-  flex: 1 1 240px;
+  flex: 1 1 160px;
   min-width: 0;
-  max-width: 460px;
+  max-width: 380px;
 }
 .ph__search svg {
   position: absolute;
-  left: 12px;
+  left: 9px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--gray-500);
   pointer-events: none;
 }
 .ph__search input {
+  display: block;
   width: 100%;
-  height: 34px;
-  padding: 0 12px 0 38px;
+  height: 28px;
+  padding: 0 10px 0 31px;
   border: 1px solid var(--accent-light);
   border-radius: var(--radius-sm);
   background: var(--white);
   color: var(--gray-900);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 .ph__search input::placeholder { color: var(--gray-500); }
 
-@media (max-width: 640px) {
-  .ph {
-    padding: 10px 12px;
-    border-radius: var(--radius-md);
-    margin-bottom: 12px;
-  }
-  :has(> .ph:not(.ph--bar):first-child) { padding-top: 8px !important; }
-  .ph__main { gap: 8px 12px; }
-  .ph__extra { margin-top: 8px; gap: 8px; }
-  .ph__title { font-size: 1.125rem; }
-  .ph__avatar { width: 36px; height: 36px; font-size: 1rem; }
-  .ph__subtitle { font-size: 0.8125rem; }
-  .ph__actions { width: 100%; }
-  .ph__actions > .ph__btn { flex: 1 1 auto; justify-content: center; }
-  .ph__tabs { width: 100%; }
-  .ph__tab { flex: 1; justify-content: center; }
-  .ph__search { max-width: none; flex-basis: 100%; }
-}
+/* Control segmentado dentro de la cabecera (constructor de programas) */
+.ph .seg { height: 28px; padding: 0; border-radius: var(--radius-sm); }
 
-@media (prefers-reduced-motion: reduce) {
-  .ph__btn, .ph__tab { transition: none; }
+/* Variante de dos líneas (ficha del cliente): nombre y grupo. 52-56 px. */
+.ph--two .ph__text {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
 }
+.ph--two .ph__subtitle { font-size: 0.75rem; }
 
 /* Variante barra: arriba de los editores a pantalla completa (constructor de
-   sesiones y de programas). Mismo azul, menos alto y sin esquinas. */
+   sesiones, de ciclos y de programas). Mismo azul y 40 px, sin esquinas. */
 .ph--bar {
   border-radius: 0;
   border-width: 0 0 1px;
   margin: 0;
-  padding: 10px 20px;
-  box-shadow: none;
+  padding: 5px 16px 6px;
   flex: 0 0 auto;
 }
-.ph--bar .ph__title { font-size: 1.15rem; }
-.ph--bar .ph__subtitle { margin-top: 2px; font-size: 0.8125rem; }
-.ph--bar .ph__btn { height: 34px; }
+
+/* Si no cabe todo en la línea, los botones secundarios se quedan solo con el
+   icono: el texto sigue ahí para los lectores de pantalla y el `title` lo
+   enseña al pasar el ratón. */
+@media (max-width: 1100px) {
+  .ph__btn--ghost:has(> .ph__btn-label) { padding: 0; width: 28px; justify-content: center; }
+  .ph__btn--ghost > .ph__btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Tablet: sin los iconos de las subpestañas, para dejar sitio al buscador */
+@media (min-width: 641px) and (max-width: 860px) {
+  .ph__tab svg { display: none; }
+}
+
+/* Móvil: misma cabecera, con botones de 36 px. Las subpestañas y el buscador
+   pasan debajo, a todo el ancho. */
 @media (max-width: 640px) {
-  .ph--bar { padding: 10px 14px; }
-  .ph--bar .ph__title { font-size: 1.1rem; }
+  .ph { padding: 6px 10px; }
+  .ph__main { flex-wrap: wrap; gap: 6px 8px; min-height: 36px; }
+  .ph__text { flex: 1 1 90px; flex-direction: column; align-items: stretch; gap: 0; }
+  .ph__subtitle { font-size: 0.75rem; }
+  .ph__extra { order: 1; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; }
+  .ph__actions { flex: 0 1 auto; flex-wrap: wrap; }
+  .ph__btn { height: 36px; }
+  .ph__btn--ghost:has(> .ph__btn-label) { width: 36px; }
+  .ph__tabs { width: 100%; }
+  .ph__tab { flex: 1; justify-content: center; height: 36px; }
+  .ph__search { max-width: none; flex-basis: 100%; }
+  .ph__search input { height: 36px; font-size: 0.875rem; }
+  .ph .seg { height: 36px; }
+  .ph .msgb__round, .ph .cm__ficha-arrow { width: 36px; height: 36px; }
+  .ph--two .ph__text { flex-basis: calc(100% - 60px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph__btn, .ph__tab { transition: none; }
 }

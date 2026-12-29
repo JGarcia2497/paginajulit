@@ -30,15 +30,15 @@ export default function SettingsPage() {
       <PageHeader
         title={current ? current.label : 'Ajustes'}
         titleId="settings-title"
-        subtitle={current ? `Ajustes · ${current.help}` : undefined}
       />
 
       <div className="settings__layout">
         <nav className="settings__nav" aria-label="Secciones de Ajustes">
-          {sections.map(({ id, label, Icon }) => (
+          {sections.map(({ id, label, Icon, help }) => (
             <NavLink
               key={id}
               to={`/coach/settings/${id}`}
+              title={help}
               className={({ isActive }) => `settings__nav-item ${isActive ? 'settings__nav-item--active' : ''}`}
             >
               <Icon size={18} strokeWidth={1.75} aria-hidden="true" />

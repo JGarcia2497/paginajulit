@@ -263,13 +263,13 @@ export default function TodayDashboard() {
         subtitle={capitalize(formatLongDay(todayKey))}
         actions={
           <>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setInviteOpen(true)}>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => setInviteOpen(true)} title="Invitar cliente">
               <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
-              Invitar cliente
+              <span className="ph__btn-label">Invitar cliente</span>
             </button>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate('/coach/workouts/sessions?nueva=1')}>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate('/coach/workouts/sessions?nueva=1')} title="Crear sesión">
               <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
-              Crear sesión
+              <span className="ph__btn-label">Crear sesión</span>
             </button>
             <button type="button" className="ph__btn" onClick={() => setAssignTarget({ clientId: null, date: todayKey })}>
               <CalendarPlus size={16} strokeWidth={2} aria-hidden="true" />

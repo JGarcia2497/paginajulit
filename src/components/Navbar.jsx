@@ -18,7 +18,7 @@ function Avatar({ profile }) {
   const name = profile?.fullName || profile?.email || '';
   const initial = name.trim().charAt(0).toUpperCase() || '?';
   if (profile?.photoDataUrl) {
-    return <img className="navbar__avatar" src={profile.photoDataUrl} alt="" width="32" height="32" />;
+    return <img className="navbar__avatar" src={profile.photoDataUrl} alt="" width="28" height="28" />;
   }
   return <span className="navbar__avatar navbar__avatar--initial" aria-hidden="true">{initial}</span>;
 }
@@ -62,7 +62,7 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
         aria-label="Ir a Hoy"
       >
         <div className="navbar__logo-mark">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
               d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"
               fill="var(--accent)"
@@ -86,7 +86,7 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
               aria-current={activeTab === id ? 'page' : undefined}
               title={label}
             >
-              <Icon className="navbar__tab-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+              <Icon className="navbar__tab-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
               <span className="navbar__tab-label">{label}</span>
             </button>
           </li>
@@ -112,8 +112,8 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
           title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
         >
           {theme === 'dark'
-            ? <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
-            : <Moon size={18} strokeWidth={1.75} aria-hidden="true" />}
+            ? <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
+            : <Moon size={16} strokeWidth={1.75} aria-hidden="true" />}
         </button>
         <button
           type="button"
@@ -122,7 +122,7 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
           aria-label="Cerrar sesión"
           title="Cerrar sesión"
         >
-          <LogOut size={18} strokeWidth={1.75} aria-hidden="true" />
+          <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
     </nav>

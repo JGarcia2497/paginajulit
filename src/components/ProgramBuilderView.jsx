@@ -488,7 +488,7 @@ export default function ProgramBuilderView({
       <PageHeader
         className="ph--bar"
         title={editingProgram?.id ? 'Editar programa' : 'Nuevo programa'}
-        subtitle={`${weeks.length} semana${weeks.length === 1 ? '' : 's'} · ${totalSesiones} sesión${totalSesiones === 1 ? '' : 'es'}`}
+        subtitle={`${weeks.length} semana${weeks.length === 1 ? '' : 's'} · ${totalSesiones} ${totalSesiones === 1 ? 'sesión' : 'sesiones'}`}
         actions={
           <>
             <SegmentedControl
@@ -500,9 +500,9 @@ export default function ProgramBuilderView({
                 { value: 'easy', label: 'Fácil', title: 'Una sesión por día de la semana, repetida en todas las semanas' }
               ]}
             />
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit}>
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit} title="Salir del editor">
               <X size={16} strokeWidth={2} aria-hidden="true" />
-              Salir del editor
+              <span className="ph__btn-label">Salir del editor</span>
             </button>
             <button type="button" className="ph__btn" onClick={handleSave}>
               <Save size={16} strokeWidth={2} aria-hidden="true" />

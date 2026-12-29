@@ -78,7 +78,7 @@
 }
 
 /* ─── Formulario "Crear valoración" (9d · parte 4) ─── */
-.af { display: flex; flex-direction: column; min-height: calc(100vh - 110px); background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-lg); overflow: hidden; }
+.af { display: flex; flex-direction: column; min-height: calc(100dvh - var(--nav-h) - 34px); background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-lg); overflow: hidden; }
 .af--loading { padding: 32px; color: var(--gray-500); align-items: center; }
 .af__bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--gray-200); flex-wrap: wrap; }
 .af__title { margin: 0; font-size: 15px; font-weight: 600; color: var(--accent-text); flex: 1 1 auto; min-width: 0; }

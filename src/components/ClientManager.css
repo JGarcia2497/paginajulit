@@ -812,13 +812,19 @@
 
 /* ── Cabecera de la ficha (9c · parte 2) ── */
 /* La ficha pega la tarjeta azul arriba, como el resto de pantallas */
-.cm:has(> .cm__detail) { padding-top: 12px; }
+.cm:has(> .cm__detail) { padding-top: 8px; }
 .cm > .cm__detail.cm__detail.cm__detail.cm__detail:has(> .ph) { padding-top: 0 !important; }
-.cm__ficha-head { padding: 8px 16px; margin-bottom: 12px; }
-.cm__ficha-title { display: inline-flex; align-items: center; gap: 4px; }
+.cm__ficha-title { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cm__ficha-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .cm__ficha-title { flex-wrap: wrap; gap: 0 4px; }
+  .cm__ficha-title > span:not(.cm__ficha-data) { white-space: normal; }
+  .cm__ficha-title > .cm__ficha-data { order: 1; flex: 1 1 100%; margin-left: 0; font-size: 12px; line-height: 1.35; }
+}
 .cm__ficha-arrow {
-  width: 28px;
-  height: 28px;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -833,9 +839,6 @@
 .cm__ficha-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .cm__idline {
-  display: block;
-  font-size: 13px;
-  line-height: 1.35;
   color: var(--gray-600);
 }
 .cm__idchip {
@@ -940,4 +943,4 @@
 .cm__msg { margin-right: 4px; }
 
 /* Deporte · posición · edad, a la derecha del nombre */
-.cm__ficha-data { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--gray-600); }
+.cm__ficha-data { flex: 0 1000 auto; margin-left: 8px; font-size: 13px; letter-spacing: 0; font-weight: 400; color: var(--gray-600); }

@@ -206,10 +206,14 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
 - Botones y elementos clicables deben funcionar con teclado (`<button>`, no
   `div` con `onClick`); los botones de solo icono llevan `aria-label`.
 - Cada pantalla del entrenador empieza con `<PageHeader>`
-  (`src/components/ui/PageHeader.jsx`): tarjeta azul claro (`--accent-soft`, el tono de la opción activa del menú) y compacta, con título, subtítulo y
-  botones (`ph__btn`, `ph__btn ph__btn--ghost`); `ph--bar` en los editores a
-  pantalla completa. Las subpestañas de Entrenamientos (`TrainingTabs`) van
-  dentro.
+  (`src/components/ui/PageHeader.jsx`): tarjeta azul claro (`--accent-soft`, el tono de la opción activa del menú) de **una sola línea de 40 px** (fase 13): título, subpestañas o buscador (`children`, p. ej. `TrainingTabs`),
+  subtítulo en gris solo si es un dato (fecha, número de bloques; nunca una
+  frase descriptiva) y botones (`ph__btn`, `ph__btn ph__btn--ghost`; en los
+  ghost el texto va en `<span className="ph__btn-label">` y llevan `title`,
+  porque en anchos pequeños se quedan solo con el icono). `ph--bar` en los
+  editores a pantalla completa y `ph--two` en la ficha del cliente (dos
+  líneas, 56 px como mucho). La barra superior mide `--nav-h` (48 px): úsala
+  siempre en vez de alturas escritas a mano.
 - Constructor de sesiones: `WorkoutBuilderView` + `components/builder/`.
   El ancho del panel de ejercicios se cambia con el tirador
   (`builder/PanelResizer.jsx`, 260–520 px) y se recuerda en el navegador.

@@ -29,7 +29,7 @@
   flex-direction: column;
   gap: 4px;
   position: sticky;
-  top: calc(var(--nav-h) + 16px);
+  top: calc(var(--nav-h) + 8px);
 }
 
 .settings__nav-item {
@@ -89,6 +89,7 @@
   font-size: 0.875rem;
   margin-top: -8px;
 }
+.settings__panel-help:first-child { margin-top: 0; }
 
 .settings__card {
   background: var(--bg-surface);

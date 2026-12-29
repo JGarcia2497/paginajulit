@@ -224,12 +224,11 @@ export default function CycleManager() {
     <section className="cm wl-page" aria-label="Entrenamientos: ciclos">
       <PageHeader
         title="Entrenamientos"
-        subtitle="Ciclos: tablas de ejercicios por semanas y sesiones que se reutilizan en tus sesiones."
         actions={
           <>
             <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate(catalogPath('grupos'))} title="Gestionar grupos y subgrupos en Ajustes → Catálogos">
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
-              Grupos
+              <span className="ph__btn-label">Grupos</span>
             </button>
             <button type="button" className="ph__btn" onClick={() => setEditing('new')}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
