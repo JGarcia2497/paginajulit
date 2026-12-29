@@ -401,7 +401,7 @@ function ClientDetail({
         ))}
         </div>
         {activeTab === 'valoracion' && <AssessmentTabLine key={client.id} assessments={assessments} onOpenForm={setAssessmentForm} onPdf={openAssessmentPdf} />}
-        {activeTab === 'seguimiento' && sessionFacts.length > 0 && <p className="cm__facts">{sessionFacts.map(f => <span key={f}>{f}</span>)}</p>}
+        {activeTab !== 'valoracion' && sessionFacts.length > 0 && <p className="cm__facts">{sessionFacts.map(f => <span key={f}>{f}</span>)}</p>}
       </div>
 
       {/* Contenido de la pestaña */}

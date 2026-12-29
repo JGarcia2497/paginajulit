@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { InfoWindow } from '../tracking/InfoCards';
 import { sectionById, latestAssessment, assessmentDateLabel, fieldValue, ageFrom, GENDER_LABEL } from '../../utils/assessments';
+import { usePageTop } from '../../hooks/usePageTop';
 import './assessment.css';
 
 /* Pestaña Valoración (fase 15): un resumen de 4 tarjetas que cabe en la
@@ -58,21 +59,6 @@ function Card({ title, color, className = '', onEdit, onMore, children }) {
       <div className="vt__body" ref={ref}>{children}</div>
     </section>
   );
-}
-
-/* Distancia de la rejilla al borde de arriba de la página, para que las
-   tarjetas de abajo lleguen justo al final de la pantalla. Con offsetTop: la
-   animación de entrada mueve la caja y engañaría a getBoundingClientRect. */
-function usePageTop(ref) {
-  const [top, setTop] = useState(152);
-  useLayoutEffect(() => {
-    const measure = () => { let y = 0; for (let e = ref.current; e; e = e.offsetParent) y += e.offsetTop; setTop(y); };
-    measure();
-    const ro = new ResizeObserver(measure);
-    document.querySelectorAll('.cm__detail > *, .cm__detail-tabs').forEach(e => ro.observe(e));
-    return () => ro.disconnect();
-  }, [ref]);
-  return top;
 }
 
 export default function ValoracionTab({ client, assessments, error, onRetry, onOpenForm }) {

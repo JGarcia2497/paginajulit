@@ -223,9 +223,14 @@ Igual en la web, el portal del deportista y el PDF:
 
 ## Historial y Valoración de la ficha (9e · partes 5 y 6)
 
-- Historial y programas: calendario a la izquierda (2/3) y tres tarjetas blancas a la derecha (1/3); en móvil, una sola columna. Los días del
-  programa actual llevan el único relleno permitido, un índigo muy suave (`#EEF2FF`); los estados de sesión, solo como punto
-  (`utils/sessionStatus.js`).
+- Historial y programas (fase 16): el mes entero a la izquierda y tres tarjetas
+  de 372 px a la derecha, sin scroll a 1280×550. Cada sesión es una línea de
+  17 px con punto, fondo suave del color de su estado (aquí sí se permite el
+  fondo) y su nombre; las canceladas, tachadas. En este calendario los estados
+  se llaman Hecha, Programada, No hecha y Cancelada. Los días del programa
+  llevan `--accent-soft`; hoy, borde `--accent`.
+- Ventana de un programa: una fila de semanas y una columna por día, con scroll
+  dentro de cada columna. Los ejercicios, siempre con `ui/SessionBlocks`.
 - Valoración (fase 15): resumen de 4 tarjetas que cabe en la pantalla. Arriba,
   datos personales y de deporte (4 columnas: etiqueta gris de 11,5 px y dato
   debajo, solo los que existan); debajo, tres tarjetas iguales hasta el final de

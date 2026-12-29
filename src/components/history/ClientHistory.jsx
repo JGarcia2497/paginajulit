@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { storage } from '../../services/storage';
 import { toDateKey, formatDayKey } from '../../utils/dateUtils';
@@ -7,7 +7,11 @@ import { mondayOf } from '../../utils/programSessions';
 import { discomfortSummary, hasDiscomfort } from '../../utils/workoutResult';
 import { overlayCloseProps } from '../../utils/overlayClose';
 import { toast } from '../../utils/toast';
+import { programWeekOf } from '../../utils/programView';
+import { usePageTop } from '../../hooks/usePageTop';
 import { endKey } from '../ClientPrograms';
+import { formatShortDay } from '../today/todayUtils';
+import DayPopover from '../calendar/DayPopover';
 import SegmentedControl from '../ui/SegmentedControl';
 import AssignmentDetailModal from '../AssignmentDetailModal';
 import { RescheduleModal } from '../RescheduleModal';
@@ -25,17 +29,33 @@ const FILTERS = [
   { value: 'proximas', label: 'Próximas' },
 ];
 
-const keyOf = (a) => (a?.scheduledAt || '').split('T')[0];
+// Cómo se llaman aquí los estados y su fondo suave en el calendario.
+const STATES = [
+  ['completed', 'Hecha'],
+  ['scheduled', 'Programada'],
+  ['missed', 'No hecha'],
+  ['cancelled', 'Cancelada'],
+];
+const STATE_LABEL = Object.fromEntries(STATES);
 
-/* Historial y programas de la ficha (9e · parte 5): calendario mensual a la
-   izquierda y, a la derecha, el programa actual, las próximas sesiones y los
-   programas anteriores. */
+// Alto de una línea de sesión (con su hueco) y del número del día, en px:
+// tienen que coincidir con history.css.
+const LINE_H = 18;
+const HEAD_H = 18;
+
+const keyOf = (a) => (a?.scheduledAt || '').split('T')[0];
+const shortRange = (key) => (key ? formatShortDay(key).replace(/^[^ ]+ /, '') : '—');
+
+/* Historial y programas de la ficha (fase 16): el mes entero a la izquierda,
+   con el nombre de cada sesión, y a la derecha el programa actual, las próximas
+   sesiones y los programas anteriores. A 1280×550 se ve sin scroll. */
 export default function ClientHistory({ client, listView = null, onChanged }) {
   const todayKey = toDateKey(new Date());
   const [view, setView] = useState('calendario');
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [filter, setFilter] = useState('todas');
-  const [selected, setSelected] = useState(todayKey);
+  const [dayOpen, setDayOpen] = useState(null);   // { key, rect }: ventanita del día
+  const [activeIdx, setActiveIdx] = useState(0);
   const [events, setEvents] = useState([]);
   const [assignments, setAssignments] = useState(null);
   const [pas, setPas] = useState(null);
@@ -83,15 +103,18 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
     return () => { off = true; };
   }, [client.id, month, reload]);
 
-  const progName = useCallback((pa) => programs.find(p => String(p.id) === String(pa.programId))?.name || 'Programa eliminado', [programs]);
+  const progName = useCallback((pa) => programs.find(p => String(p.id) === String(pa.programId))?.name || pa.plannedSnapshot?.name || 'Programa eliminado', [programs]);
   const progRange = useCallback((pa) => {
     const prog = programs.find(p => String(p.id) === String(pa.programId));
     return { start: mondayOf(pa.startDate) || pa.startDate, end: pa.endDate || endKey(pa.startDate, prog?.durationWeeks) };
   }, [programs]);
 
-  const active = (pas || []).find(p => p.status === 'active') || null;
-  const previous = useMemo(() => (pas || []).filter(p => p !== active && p.status !== 'active')
-    .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), [pas, active]);
+  // Puede haber más de un programa en marcha: se pasa de uno a otro con flechas.
+  const actives = useMemo(() => (pas || []).filter(p => p.status === 'active')
+    .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || ''))), [pas]);
+  const active = actives[Math.min(activeIdx, actives.length - 1)] || null;
+  const previous = useMemo(() => (pas || []).filter(p => p.status !== 'active')
+    .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), [pas]);
 
   const upcoming = useMemo(() => (assignments || [])
     .filter(a => keyOf(a) >= todayKey && ['pending', 'in_progress', 'scheduled'].includes(a.status))
@@ -127,8 +150,31 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
     return list;
   }, [month]);
 
-  const dayEvents = byDay[selected] || [];
-  const monthLabel = month.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  // Cuántas líneas de sesión caben enteras en cada casilla.
+  const daysRef = useRef(null);
+  const weeksInMonth = cells.length / 7;
+  const [fit, setFit] = useState(1);
+  const ready = assignments !== null && pas !== null;
+  useLayoutEffect(() => {
+    const el = daysRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const row = el.firstElementChild?.getBoundingClientRect().height || 0;
+      setFit(Math.max(1, Math.floor((row - 2 - HEAD_H) / LINE_H)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ready, view, weeksInMonth]);
+
+  const rootRef = useRef(null);
+  const top = usePageTop(rootRef);
+  const closeDay = useCallback(() => setDayOpen(null), []);
+
+  const now = new Date();
+  const tomorrowKey = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const monthLabel = `${month.toLocaleDateString('es-ES', { month: 'long' })} ${month.getFullYear()}`;
 
   const openEvent = (ev) => setDetail(ev);
   const openAssignment = (a) => setDetail({
@@ -139,126 +185,163 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
 
   const stateDot = (st) => <span className="hs__dot" style={{ background: SESSION_STATES[st]?.color }} aria-hidden="true" />;
 
-  if (assignments === null || pas === null) return <p className="hs__muted" role="status">Cargando historial…</p>;
-
-  const activeSessions = active ? assignments.filter(a => String(a.programAssignmentId) === String(active.id)) : [];
-  const doneCount = activeSessions.filter(a => a.status === 'completed').length;
-  const activePct = Number(active?.progressPercentage) || 0;
+  const activeSessions = active ? (assignments || []).filter(a => String(a.programAssignmentId) === String(active.id) && a.status !== 'cancelled') : [];
+  const count = (st) => activeSessions.filter(a => sessionState({ status: a.status, date: keyOf(a) }, todayKey) === st).length;
   const activeProgram = active ? programs.find(p => String(p.id) === String(active.programId)) : null;
-  const weekNow = active && programDays
-    ? Math.min(Math.max(Math.floor((new Date(todayKey) - new Date(programDays.start)) / 604800000) + 1, 1), activeProgram?.durationWeeks || 99)
-    : null;
+  const weeksTotal = Number(activeProgram?.durationWeeks || active?.plannedSnapshot?.durationWeeks) || 1;
+  const weekNow = active ? programWeekOf(active.startDate, todayKey) : null;
+  const weekdays = [...new Set(activeSessions.map(a => (new Date(`${keyOf(a)}T00:00:00`).getDay() + 6) % 7))].sort((a, b) => a - b);
+  const activeLine = active && [
+    weekNow < 1 ? `Empieza el ${formatShortDay(programDays?.start || active.startDate)}` : `Semana ${Math.min(weekNow, weeksTotal)} de ${weeksTotal}`,
+    programDays && `${shortRange(programDays.start)} → ${shortRange(programDays.end)}`,
+    weekdays.length > 0 && `${weekdays.length} día${weekdays.length === 1 ? '' : 's'} (${weekdays.map(d => DAYS[d]).join(', ')})`,
+  ].filter(Boolean).join(' · ');
+
+  const viewSwitch = (
+    <SegmentedControl size="sm" ariaLabel="Vista del historial" value={view} onChange={(v) => { setDayOpen(null); setView(v); }}
+      options={[{ value: 'calendario', label: 'Calendario' }, { value: 'lista', label: 'Lista' }]} />
+  );
+  const goMonth = (n) => { setDayOpen(null); setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)); };
+  const openDay = (key, el) => setDayOpen({ key, rect: (el.closest('.hs__cell') || el).getBoundingClientRect() });
+  const openProgram = (pa) => setPreview({ program: programs.find(x => String(x.id) === String(pa.programId)) || null, pa });
+
+  if (!ready) return <p className="hs__muted" role="status">Cargando historial…</p>;
 
   return (
-    <div className="hs">
-      <div className="hs__bar">
-        <SegmentedControl ariaLabel="Vista del historial" value={view} onChange={setView}
-          options={[{ value: 'calendario', label: 'Calendario' }, { value: 'lista', label: 'Lista' }]} />
-      </div>
-
-      {view === 'lista' ? listView : (
+    <div className={`hs ${view === 'calendario' ? 'hs--fit' : ''}`} ref={rootRef} style={{ '--hs-top': `${top}px` }}>
+      {view === 'lista' ? (
+        <>
+          <div className="hs__bar hs__bar--list">{viewSwitch}</div>
+          {listView}
+        </>
+      ) : (
         <div className="hs__grid">
           <section className="hs__card hs__cal" aria-label="Calendario">
-            <div className="hs__cal-head">
+            <div className="hs__bar">
               <div className="hs__nav">
-                <button type="button" className="hs__icon" aria-label="Mes anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
+                <button type="button" className="hs__icon" aria-label="Mes anterior" onClick={() => goMonth(-1)}><ChevronLeft size={15} /></button>
                 <span className="hs__month">{monthLabel}</span>
-                <button type="button" className="hs__icon" aria-label="Mes siguiente" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
-                <button type="button" className="hs__today" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); setSelected(todayKey); }}>Hoy</button>
+                <button type="button" className="hs__icon" aria-label="Mes siguiente" onClick={() => goMonth(1)}><ChevronRight size={15} /></button>
+                <button type="button" className="hs__today" onClick={() => { const d = new Date(); setDayOpen(null); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }}>Hoy</button>
               </div>
               <SegmentedControl size="sm" ariaLabel="Qué sesiones ver" value={filter} onChange={setFilter} options={FILTERS} />
+              <div className="hs__legend">{STATES.map(([st, label]) => <span key={st}>{stateDot(st)}{label}</span>)}</div>
+              {viewSwitch}
             </div>
             <div className="hs__week" aria-hidden="true">{DAYS.map(d => <span key={d}>{d}</span>)}</div>
-            <div className="hs__days">
+            <div className="hs__days" ref={daysRef} style={{ '--weeks': weeksInMonth }}>
               {cells.map((key, i) => {
                 if (!key) return <span key={i} className="hs__cell hs__cell--blank" />;
                 const evs = byDay[key] || [];
                 const inProg = programDays && key >= programDays.start && key <= programDays.end;
-                const states = [...new Set(evs.map(stateOf))];
                 return (
-                  <button key={key} type="button"
-                    className={`hs__cell${inProg ? ' hs__cell--prog' : ''}${key === todayKey ? ' hs__cell--today' : ''}${key === selected ? ' hs__cell--sel' : ''}`}
-                    aria-label={`${formatDayKey(key)}${evs.length ? `, ${evs.length} sesión${evs.length === 1 ? '' : 'es'}` : ''}`}
-                    aria-pressed={key === selected}
-                    onClick={() => setSelected(key)}>
-                    <span className="hs__num">{Number(key.slice(8))}</span>
-                    <span className="hs__dots">{states.map(st => <span key={st}>{stateDot(st)}</span>)}</span>
-                  </button>
+                  <div key={key} className={`hs__cell${inProg ? ' hs__cell--prog' : ''}${key === todayKey ? ' hs__cell--today' : ''}`}>
+                    <button type="button" className="hs__day" aria-haspopup="dialog"
+                      aria-label={`${formatDayKey(key)}${evs.length ? `, ${evs.length} ${evs.length === 1 ? 'sesión' : 'sesiones'}` : ''}`}
+                      onClick={e => openDay(key, e.currentTarget)}>
+                      <span>{Number(key.slice(8))}</span>
+                      {evs.length > fit && <span className="hs__plus">+{evs.length - fit}</span>}
+                    </button>
+                    {evs.slice(0, fit).map(ev => {
+                      const st = stateOf(ev);
+                      return (
+                        <button key={ev.id} type="button" className={`hs__ev hs__ev--${st}`} title={`${ev.title} · ${STATE_LABEL[st]}`} onClick={() => openEvent(ev)}>
+                          {stateDot(st)}<span>{ev.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 );
               })}
-            </div>
-            <div className="hs__legend">
-              {['completed', 'scheduled', 'missed', 'cancelled'].map(st => <span key={st}>{stateDot(st)}{SESSION_STATES[st].label}</span>)}
-            </div>
-
-            <div className="hs__day">
-              <h3 className="hs__title">{formatDayKey(selected)}</h3>
-              {dayEvents.length === 0 ? (
-                <p className="hs__muted">Sin sesiones este día.</p>
-              ) : (
-                <ul className="hs__list">
-                  {dayEvents.map(ev => {
-                    const st = stateOf(ev);
-                    return (
-                      <li key={ev.id}>
-                        <button type="button" className="hs__row" onClick={() => openEvent(ev)}>
-                          {stateDot(st)}
-                          <span className="hs__name">{ev.title}</span>
-                          <DoneInfo ev={ev} />
-                          <span className="hs__state" style={{ color: SESSION_STATES[st]?.text }}>{SESSION_STATES[st]?.label}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              <button type="button" className="hs__link" onClick={() => setAssignDate(selected)}>Asignar sesión este día</button>
             </div>
           </section>
 
           <div className="hs__side">
-            <section className="hs__card" aria-label="Programa actual">
-              <h3 className="hs__title">Programa actual</h3>
+            <SideCard title="Programa actual" className="hs__now"
+              extra={active && (
+                <>
+                  {actives.length > 1 && (
+                    <span className="hs__pager">
+                      <button type="button" className="hs__link" aria-label="Programa anterior" disabled={activeIdx <= 0} onClick={() => setActiveIdx(n => n - 1)}><ChevronLeft size={14} /></button>
+                      {Math.min(activeIdx, actives.length - 1) + 1}/{actives.length}
+                      <button type="button" className="hs__link" aria-label="Programa siguiente" disabled={activeIdx >= actives.length - 1} onClick={() => setActiveIdx(n => n + 1)}><ChevronRight size={14} /></button>
+                    </span>
+                  )}
+                  <button type="button" className="hs__link" onClick={() => openProgram(active)}>Ver</button>
+                  <button type="button" className="hs__link" onClick={() => setCancelling({ programName: progName(active), assignments: [active] })}>Desasignar</button>
+                </>
+              )}>
               {active ? (
                 <>
-                  <p className="hs__strong">{progName(active)}</p>
-                  <p className="hs__muted">{weekNow ? `Semana ${weekNow}${activeProgram?.durationWeeks ? ` de ${activeProgram.durationWeeks}` : ''} · ` : ''}{doneCount}/{activeSessions.filter(a => a.status !== 'cancelled').length} sesiones</p>
-                  <span className="pm__progress-bar-wrap" title={`${activePct} %`}><span className="pm__progress-bar-fill" style={{ width: `${activePct}%` }} /></span>
-                  <div className="hs__actions">
-                    <button type="button" className="el__btn el__btn--ghost" disabled={!activeProgram} onClick={() => setPreview({ program: activeProgram, pa: active })}>Ver</button>
-                    <button type="button" className="el__btn el__btn--ghost" onClick={() => setCancelling({ programName: progName(active), assignments: [active] })}>Desasignar</button>
+                  <p className="hs__strong" title={progName(active)}>{progName(active)}</p>
+                  <p className="hs__muted">{activeLine}</p>
+                  <div className="hs__weeks" role="img" aria-label={`Semana ${Math.min(Math.max(weekNow, 0), weeksTotal)} de ${weeksTotal}`}>
+                    {Array.from({ length: weeksTotal }, (_, i) => <span key={i} className={i + 1 < weekNow ? 'is-past' : i + 1 === weekNow ? 'is-now' : ''} />)}
                   </div>
+                  <p className="hs__muted">{count('completed')} de {activeSessions.length} sesiones hechas · {count('missed')} no hecha{count('missed') === 1 ? '' : 's'}</p>
                 </>
               ) : (
                 <>
                   <p className="hs__muted">Sin programa asignado</p>
-                  <div className="hs__actions"><button type="button" className="el__btn el__btn--primary" onClick={() => setAssignProgram(true)}>Asignar programa</button></div>
+                  <button type="button" className="hs__assign" onClick={() => setAssignProgram(true)}>Asignar programa</button>
                 </>
               )}
-            </section>
+            </SideCard>
 
-            <section className="hs__card" aria-label="Próximas sesiones">
-              <h3 className="hs__title">Próximas sesiones</h3>
+            <SideCard title="Próximas sesiones" className="hs__next"
+              extra={upcoming.length > 0 && <button type="button" className="hs__link" onClick={() => setPopup('proximas')}>Ver todas ({upcoming.length})</button>}>
               {upcoming.length === 0 ? <p className="hs__muted">No hay sesiones próximas.</p> : (
-                <ul className="hs__list">
-                  {upcoming.slice(0, 5).map(a => <UpRow key={a.id} a={a} todayKey={todayKey} onClick={() => openAssignment(a)} />)}
+                <ul className="hs__lines">
+                  {upcoming.slice(0, 4).map(a => (
+                    <li key={a.id}><button type="button" className="hs__line" onClick={() => openAssignment(a)}>
+                      {stateDot('scheduled')}
+                      <span className="hs__line-date">{formatShortDay(keyOf(a))}</span>
+                      <span className="hs__line-name">{a.plannedSnapshot?.name || 'Sesión'}</span>
+                      <span className="hs__line-info">{keyOf(a) === todayKey ? 'Hoy' : keyOf(a) === tomorrowKey ? 'Mañana' : ''}</span>
+                    </button></li>
+                  ))}
                 </ul>
               )}
-              {upcoming.length > 5 && <button type="button" className="hs__link" onClick={() => setPopup('proximas')}>Ver todas ({upcoming.length})</button>}
-            </section>
+            </SideCard>
 
-            <section className="hs__card" aria-label="Programas anteriores">
-              <h3 className="hs__title">Programas anteriores</h3>
+            <SideCard title="Programas anteriores" className="hs__prev" color="var(--gray-400)"
+              extra={previous.length > 0 && <button type="button" className="hs__link" onClick={() => setPopup('anteriores')}>Ver todos ({previous.length})</button>}>
               {previous.length === 0 ? <p className="hs__muted">Todavía no hay programas anteriores.</p> : (
-                <ul className="hs__list">
-                  {previous.slice(0, 3).map(pa => <PrevRow key={pa.id} pa={pa} name={progName(pa)} range={progRange(pa)}
-                    onClick={() => { const p = programs.find(x => String(x.id) === String(pa.programId)); if (p) setPreview({ program: p, pa }); else toast.error('Ese programa ya no existe.'); }} />)}
+                <ul className="hs__lines">
+                  {previous.slice(0, 3).map(pa => {
+                    const range = progRange(pa);
+                    return (
+                      <li key={pa.id}><button type="button" className="hs__line" onClick={() => openProgram(pa)}>
+                        <span className="hs__line-name">{progName(pa)}</span>
+                        <span className="hs__line-info">{shortRange(range.start)}–{shortRange(range.end)} · <b>{pa.status === 'cancelled' ? 'Cancelado' : `${Number(pa.progressPercentage) || 0} %`}</b></span>
+                      </button></li>
+                    );
+                  })}
                 </ul>
               )}
-              {previous.length > 3 && <button type="button" className="hs__link" onClick={() => setPopup('anteriores')}>Ver todos ({previous.length})</button>}
-            </section>
+            </SideCard>
           </div>
         </div>
+      )}
+
+      {dayOpen && (
+        <DayPopover day={dayOpen.key} rect={dayOpen.rect} onClose={closeDay}>
+          {(byDay[dayOpen.key] || []).length === 0 && <p className="hs__muted hs__pop-empty">Sin sesiones este día.</p>}
+          <ul className="hs__list">
+            {(byDay[dayOpen.key] || []).map(ev => {
+              const st = stateOf(ev);
+              return (
+                <li key={ev.id}>
+                  <button type="button" className="hs__pop-row" onClick={() => { closeDay(); openEvent(ev); }}>
+                    <span className="hs__pop-name">{stateDot(st)}<span>{ev.title}</span></span>
+                    <span className="hs__pop-info"><span style={{ color: SESSION_STATES[st]?.text }}>{STATE_LABEL[st]}</span><DoneInfo ev={ev} /></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="hs__pop-add" onClick={() => { const d = dayOpen.key; closeDay(); setAssignDate(d); }}>Asignar sesión este día</button>
+        </DayPopover>
       )}
 
       {popup && (
@@ -273,7 +356,7 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
                 {popup === 'proximas'
                   ? upcoming.map(a => <UpRow key={a.id} a={a} todayKey={todayKey} onClick={() => { setPopup(null); openAssignment(a); }} />)
                   : previous.map(pa => <PrevRow key={pa.id} pa={pa} name={progName(pa)} range={progRange(pa)}
-                    onClick={() => { const p = programs.find(x => String(x.id) === String(pa.programId)); if (p) { setPopup(null); setPreview({ program: p, pa }); } }} />)}
+                    onClick={() => { setPopup(null); openProgram(pa); }} />)}
               </ul>
             </div>
           </div>
@@ -293,9 +376,9 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
           onClose={() => setAssignDate(null)} onSave={() => { setAssignDate(null); refresh(); }} />
       )}
       {preview && (
-        <ProgramPreviewModal program={preview.program} activeAssignments={preview.pa?.status === 'active' ? 1 : 0}
+        <ProgramPreviewModal program={preview.program} assignment={preview.pa} client={client}
           onClose={() => setPreview(null)}
-          onCancel={preview.pa?.status === 'active' ? () => { setPreview(null); setCancelling({ programName: preview.program.name, assignments: [preview.pa] }); } : undefined} />
+          onCancel={preview.pa?.status === 'active' ? () => { setPreview(null); setCancelling({ programName: progName(preview.pa), assignments: [preview.pa] }); } : undefined} />
       )}
       {assignProgram && (
         <div className="el__modal-overlay" role="dialog" aria-modal="true" aria-label="Asignar programa" {...overlayCloseProps(() => setAssignProgram(false))}>
@@ -331,6 +414,19 @@ export default function ClientHistory({ client, listView = null, onChanged }) {
   );
 }
 
+function SideCard({ title, extra, color = 'var(--accent)', className = '', children }) {
+  return (
+    <section className={`hs__card ${className}`} aria-label={title}>
+      <header className="hs__head">
+        <span className="hs__mark" style={{ background: color }} aria-hidden="true" />
+        <h3 className="hs__title">{title}</h3>
+        {extra}
+      </header>
+      {children}
+    </section>
+  );
+}
+
 function DoneInfo({ ev }) {
   const [res, setRes] = useState(null);
   useEffect(() => {
@@ -346,7 +442,7 @@ function DoneInfo({ ev }) {
   if (ev.rpe != null) bits.push(`RPE ${ev.rpe}`);
   if (res?.durationMinutes) bits.push(`${res.durationMinutes} min`);
   if (res && hasDiscomfort(res)) bits.push(discomfortSummary(res));
-  return bits.length ? <span className="hs__info">{bits.join(' · ')}</span> : null;
+  return bits.length ? <span className="hs__info"> · {bits.join(' · ')}</span> : null;
 }
 
 function UpRow({ a, todayKey, onClick }) {

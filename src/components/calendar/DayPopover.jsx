@@ -2,14 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { formatLongDay } from '../today/todayUtils';
+import './TeamCalendar.css';
 
 const WIDTH = 280;
 const MARGIN = 8;
 
-/* Día entero, abierto desde "+N más" del calendario: todas sus sesiones.
-   Se cierra con Escape, con la X o al pulsar fuera. */
+/* Día entero en una ventanita junto a su casilla: todas sus sesiones. Lo usan
+   el "+N más" del calendario y el Historial de la ficha. Se cierra con Escape, con la X o al pulsar fuera. */
 export default function DayPopover({ day, rect, holiday, onClose, children }) {
   const ref = useRef(null);
+  const triggerRef = useRef(null);
   const [pos, setPos] = useState({ left: -9999, top: -9999 });
 
   useLayoutEffect(() => {
@@ -28,8 +30,10 @@ export default function DayPopover({ day, rect, holiday, onClose, children }) {
   }, [rect, day]);
 
   useEffect(() => {
-    ref.current?.querySelector('.tcv__card')?.focus();
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    // El foco vuelve a quien abrió la ventanita al cerrarla con Esc.
+    if (!ref.current?.contains(document.activeElement)) triggerRef.current = document.activeElement;
+    ref.current?.querySelector('.tcv__card, .tday__body button')?.focus();
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); triggerRef.current?.focus?.(); } };
     const onDown = (e) => { if (!ref.current?.contains(e.target)) onClose(); };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
