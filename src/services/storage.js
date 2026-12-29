@@ -1,6 +1,6 @@
 import { sessionService } from './session.js';
 import { firestoreService } from './firestoreService.js';
-import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivateAssignmentTx, saveResultTx, reviewResult } from './domainWrites.js';
+import { saveAssignmentTx, rescheduleAssignmentTx, cancelAssignmentTx, reactivateAssignmentTx, deleteAssignmentTx, sessionHasResultsError, saveResultTx, reviewResult } from './domainWrites.js';
 import { isFuture, isPastGracePeriod, isWithinPeriod, toDateKey } from '../utils/dateUtils.js';
 import { sessionKind } from '../utils/blockTypes.js';
 import { buildMarkMap, marksFromTests } from '../utils/marks.js';
@@ -900,13 +900,6 @@ export const storage = {
         ...(occ ? {} : { outOfRange: true })
       }
     };
-  },
-
-  deleteWorkoutAssignment: async (id) => {
-    // Si necesitas borrar por Cloud Function, deberías crearla. 
-    // Por ahora usamos escritura directa asumiendo que el admin puede.
-    await firestoreService.deleteDocument('workout_assignments', String(id));
-    return true;
   },
 
   // CICLOS (fase 9): tablas de ejercicios × apariciones reutilizables.
@@ -1908,6 +1901,30 @@ export const storage = {
     return true;
   },
 
+  // ¿Tiene datos apuntados por el deportista? Se busca un resultado ligado a
+  // la asignación (los antiguos pueden llevar solo `workoutAssignmentId`), no
+  // se mira solo el estado.
+  hasResultForAssignment: async (assignmentId) => {
+    const orgId = sessionService.getOrgId();
+    if (!orgId) throw new Error('No active organization');
+    const found = await Promise.all(['assignmentId', 'workoutAssignmentId'].map(field =>
+      firestoreService.getDocumentsByQuery('workout_results', [
+        { field: 'orgId', op: '==', value: orgId },
+        { field, op: '==', value: String(assignmentId) }
+      ])));
+    return found.some(list => list.length > 0);
+  },
+
+  // Borrar del todo una sesión sin datos apuntados (no se puede deshacer).
+  deleteWorkoutAssignment: async (assignmentId) => {
+    if (await storage.hasResultForAssignment(assignmentId)) throw sessionHasResultsError();
+    const a = await deleteAssignmentTx(assignmentId);
+    if (a?.programAssignmentId) {
+      await storage.updateAssignmentProgress(a.programAssignmentId).catch(err => console.error(err));
+    }
+    return true;
+  },
+
   reactivateWorkoutAssignment: async (assignmentId) => {
     const a = await reactivateAssignmentTx(assignmentId);
     if (a?.programAssignmentId) {
@@ -1924,7 +1941,8 @@ const coachOnlyMethods = [
   'saveWorkout', 'deleteWorkout', 'saveProgram', 'deleteProgram',
   'saveProgramAssignment', 'deleteProgramAssignment', 'savePrivateNote',
   'deletePrivateNote', 'revertMissedAssignment', 'saveWorkoutFeedback', 'markWorkoutResultReviewed',
-  'rescheduleWorkoutAssignment', 'cancelWorkoutAssignment', 'reactivateWorkoutAssignment'
+  'rescheduleWorkoutAssignment', 'cancelWorkoutAssignment', 'reactivateWorkoutAssignment',
+  'deleteWorkoutAssignment', 'hasResultForAssignment'
 ];
 
 const checkCoachPermission = () => {

@@ -110,6 +110,8 @@
 .smenu__item--danger { color: var(--red); }
 .smenu__item--danger svg { color: var(--red); }
 
+.smenu__sep { height: 1px; margin: 6px 0; background: var(--gray-200); }
+
 .smenu__form {
   display: flex;
   flex-direction: column;
@@ -143,7 +145,7 @@
   font-size: 0.8125rem;
 }
 
-/* Ventana "Cancelar sesión" */
+/* Ventanas "Cancelar sesión" y "Borrar sesión" */
 .scancel {
   max-width: 420px;
 }

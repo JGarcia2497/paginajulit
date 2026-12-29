@@ -2,14 +2,15 @@ export function createFocusTrap(modalElement, triggerElement = null) {
   if (!modalElement) return () => {};
 
   const focusableElementsString = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-  let focusableElements = modalElement.querySelectorAll(focusableElementsString);
-  focusableElements = Array.from(focusableElements).filter(el => !el.disabled);
-  
-  const firstTabStop = focusableElements[0];
-  const lastTabStop = focusableElements[focusableElements.length - 1];
+  // Se calcula en cada Tab: el contenido de la ventana puede cambiar.
+  const tabStops = () => Array.from(modalElement.querySelectorAll(focusableElementsString)).filter(el => !el.disabled);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Tab') {
+      const stops = tabStops();
+      const firstTabStop = stops[0];
+      const lastTabStop = stops[stops.length - 1];
+      if (!firstTabStop) return;
       if (e.shiftKey) {
         if (document.activeElement === firstTabStop) {
           e.preventDefault();
@@ -25,7 +26,7 @@ export function createFocusTrap(modalElement, triggerElement = null) {
   };
 
   modalElement.addEventListener('keydown', handleKeyDown);
-  if (firstTabStop) firstTabStop.focus();
+  tabStops()[0]?.focus();
 
   return () => {
     modalElement.removeEventListener('keydown', handleKeyDown);

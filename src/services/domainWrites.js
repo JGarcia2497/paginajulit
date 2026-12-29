@@ -184,6 +184,53 @@ export async function reactivateAssignmentTx(assignmentId) {
 }
 
 /**
+ * Borra una sesión asignada (entrenador u owner). No se puede deshacer, así
+ * que solo vale para las que no tienen nada apuntado: ni completadas ni con
+ * un resultado ligado (`lastResultId`, que saveResultTx deja en la
+ * asignación en cuanto el deportista guarda algo). La sesión de la librería
+ * no se toca. Devuelve los datos que tenía.
+ */
+export async function deleteAssignmentTx(assignmentId) {
+  const ref = doc(db, 'workout_assignments', String(assignmentId));
+  let data = null;
+
+  await runTransaction(db, async (t) => {
+    const snap = await t.get(ref);
+    if (!snap.exists()) throw new Error('Esta sesión ya no existe.');
+    const current = snap.data();
+    if (current.status === 'completed' || current.status === 'skipped') {
+      throw new Error('Una sesión completada no se puede borrar.');
+    }
+    if (current.lastResultId) {
+      const result = await t.get(doc(db, 'workout_results', String(current.lastResultId)));
+      if (result.exists()) throw sessionHasResultsError();
+    }
+
+    t.delete(ref);
+    data = current;
+
+    auditEntry(t, {
+      orgId: current.orgId,
+      action: 'WORKOUT_ASSIGNMENT_DELETED',
+      entityId: String(assignmentId),
+      entityType: 'workout_assignment',
+      details: {
+        clientId: current.clientId ?? null,
+        workoutId: current.workoutId ?? null,
+        title: current.plannedSnapshot?.name ?? null,
+        date: current.scheduledAt ?? null
+      }
+    });
+  });
+  return data;
+}
+
+/** Error reconocible (`code`) para ofrecer "Cancelar" en vez de "Borrar". */
+export function sessionHasResultsError() {
+  return Object.assign(new Error('Esta sesión tiene datos apuntados y no se puede borrar.'), { code: 'has-results' });
+}
+
+/**
  * Feedback y revisión del entrenador sobre un resultado. Escribe solo esos
  * campos (no el resultado entero) y la revisión va a nombre de quien la hace
  * y con la hora del servidor, como exigen las reglas.

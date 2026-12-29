@@ -6,20 +6,24 @@ import { formatShortDay } from '../today/todayUtils';
 import AssignmentDetailModal from '../AssignmentDetailModal';
 import SessionMenu from './SessionMenu';
 import CancelSessionDialog from './CancelSessionDialog';
+import DeleteSessionDialog from './DeleteSessionDialog';
 
 /* Lo que se puede hacer con una sesión desde cualquier calendario (Hoy,
    Agenda, seguimiento de semanas): abrirla, reprogramarla (también
-   arrastrando, con "Deshacer" en el aviso), cancelarla con motivo y
-   reactivarla. Devuelve:
+   arrastrando, con "Deshacer" en el aviso), cancelarla con motivo,
+   reactivarla y borrarla. Devuelve:
      openMenu(ev, rect, { reschedule })  abre el menú junto al chip
      moveSession(ev, nuevaFecha)         reprograma (arrastrar y soltar)
      layer                               JSX con el menú y las ventanas
-   onChanged() se llama tras cada cambio para recargar los datos.
+     busy                                hay un menú o una ventana abiertos
+   onChanged(info) se llama tras cada cambio para recargar los datos; al
+   borrar, info.deletedId es la asignación, para quitarla ya de la pantalla.
    holidayOf(dateKey) (opcional) avisa si el día nuevo es festivo. */
 export function useSessionActions({ onChanged, holidayOf } = {}) {
   const [menu, setMenu] = useState(null);       // { event, rect, reschedule }
   const [detail, setDetail] = useState(null);   // evento abierto
   const [cancelling, setCancelling] = useState(null);
+  const [deleting, setDeleting] = useState(null);
 
   const withState = (ev) => (ev.state ? ev : { ...ev, state: sessionState(ev) });
 
@@ -81,6 +85,19 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
     }
   };
 
+  // Si resulta que tiene datos apuntados, el error lleva code 'has-results' y
+  // la ventana ofrece cancelarla en su lugar.
+  const deleteSession = async (ev) => {
+    try {
+      await storage.deleteWorkoutAssignment(ev.assignmentId);
+      toast.success(`Sesión de ${ev.clientName} borrada`);
+      onChanged?.({ deletedId: String(ev.assignmentId) });
+    } catch (err) {
+      if (err.code !== 'has-results') toast.error('No se pudo borrar: ' + err.message);
+      throw err;
+    }
+  };
+
   const layer = (
     <>
       {menu && (
@@ -95,6 +112,7 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
           onReschedule={moveSession}
           onCancel={(ev) => setCancelling(ev)}
           onReactivate={(ev) => reactivate(ev)}
+          onDelete={(ev) => setDeleting(ev)}
         />
       )}
       {detail && (
@@ -112,8 +130,16 @@ export function useSessionActions({ onChanged, holidayOf } = {}) {
           onConfirm={cancelSession}
         />
       )}
+      {deleting && (
+        <DeleteSessionDialog
+          event={deleting}
+          onClose={() => setDeleting(null)}
+          onConfirm={deleteSession}
+          onCancelInstead={(ev) => { setDeleting(null); setCancelling(ev); }}
+        />
+      )}
     </>
   );
 
-  return { openMenu, moveSession, layer };
+  return { openMenu, moveSession, layer, busy: Boolean(menu || detail || cancelling || deleting) };
 }

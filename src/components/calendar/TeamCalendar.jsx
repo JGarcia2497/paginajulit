@@ -33,10 +33,12 @@ const normalize = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
    - fill: ocupa todo el alto de su contenedor (Agenda).
    - clientFilter: 'search' (cuadro de búsqueda) o 'select' (desplegable).
    - getClients: cómo pedir las fichas (Hoy comparte la consulta).
-   - onChanged: se llama tras cualquier cambio (para recargar tarjetas). */
+   - onChanged: se llama tras cualquier cambio (para recargar tarjetas).
+   - deletedIds: asignaciones borradas fuera del calendario (tarjetas de Hoy),
+     para quitarlas ya mientras se recarga. */
 export default function TeamCalendar({
   storageKey, defaults = { view: 'planner', range: '7d' }, fill = false, clientFilter = 'search',
-  getClients = () => storage.getClients(), syncMissed = false, onChanged, reloadToken = 0,
+  getClients = () => storage.getClients(), syncMissed = false, onChanged, reloadToken = 0, deletedIds = null,
 }) {
   const { userProfile } = useAuth();
   const isOwner = userProfile?.role === 'owner';
@@ -106,7 +108,13 @@ export default function TeamCalendar({
     return () => { alive = false; };
   }, []);
 
-  const reload = useCallback(() => { clientsRef.current = null; load(); onChanged?.(); }, [load, onChanged]);
+  const reload = useCallback((info) => {
+    clientsRef.current = null;
+    // Lo borrado desaparece ya, sin esperar a la recarga.
+    if (info?.deletedId) setEvents(prev => prev && prev.filter(ev => String(ev.assignmentId) !== info.deletedId));
+    load();
+    onChanged?.(info);
+  }, [load, onChanged]);
   const actions = useSessionActions({ onChanged: reload, holidayOf });
 
   // ── Filtros ──
@@ -129,9 +137,9 @@ export default function TeamCalendar({
   const items = useMemo(() => {
     if (!events) return null;
     const ids = new Set(visibleClients.map(c => String(c.id)));
-    return events.filter(ev => ids.has(String(ev.clientId)))
+    return events.filter(ev => ids.has(String(ev.clientId)) && !deletedIds?.has(String(ev.assignmentId)))
       .map(ev => ({ ...ev, state: eventState(ev, todayKey) })).filter(ev => ev.state);
-  }, [events, visibleClients, todayKey]);
+  }, [events, visibleClients, todayKey, deletedIds]);
 
   const byDay = useMemo(() => {
     if (!items) return null;

@@ -462,6 +462,41 @@ describe('Cancelar sesiones (parte 1)', () => {
   });
 });
 
+describe('Borrar sesiones (fase 13)', () => {
+  // Lo mismo que hace deleteAssignmentTx() en src/services/domainWrites.js.
+  const deleteTx = (uid, id) => {
+    const db = dbAs(uid);
+    return db.runTransaction(async (t) => {
+      const ref = db.collection('workout_assignments').doc(id);
+      const current = (await t.get(ref)).data();
+      t.delete(ref);
+      t.set(db.collection('audit_logs').doc(), {
+        orgId: 'orgA', actorId: uid, createdAt: serverTimestamp(), action: 'WORKOUT_ASSIGNMENT_DELETED',
+        entityId: id, entityType: 'workout_assignment',
+        details: { clientId: current.clientId, workoutId: current.workoutId, title: null, date: current.scheduledAt }
+      });
+    });
+  };
+
+  it('El entrenador y el owner de la organización borran una sesión y queda en la auditoría', async () => {
+    await assertSucceeds(deleteTx('coachA', 'asgA'));
+    await assertSucceeds(deleteTx('ownerA', 'asgCancelled'));
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      expect((await ctx.firestore().collection('workout_assignments').doc('asgA').get()).exists).toBe(false);
+      expect((await ctx.firestore().collection('audit_logs').where('action', '==', 'WORKOUT_ASSIGNMENT_DELETED').get()).size).toBe(2);
+    });
+  });
+
+  it('El deportista no puede borrar sus sesiones', async () => {
+    await assertFails(dbAs('clientA').collection('workout_assignments').doc('asgA').delete());
+    await assertFails(dbAs('clientA').collection('workout_assignments').doc('asgCancelled').delete());
+  });
+
+  it('Un entrenador de otra organización no puede borrarla', async () => {
+    await assertFails(dbAs('coachB').collection('workout_assignments').doc('asgA').delete());
+  });
+});
+
 describe('Festivos (parte 2)', () => {
   const holiday = (extra = {}) => ({ orgId: 'orgA', date: '2026-12-25', name: 'Navidad', type: 'nacional', tentative: false, updatedAt: 'now', updatedBy: 'coachA', ...extra });
 

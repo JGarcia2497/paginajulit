@@ -121,7 +121,8 @@ Igual en la web, el portal del deportista y el PDF:
 | **Clientes** | jugadores, atletas (en menús y títulos) |
 | **sesión** | rutina, workout, evento |
 | **bloques por su nombre** ("Prep 1", "Bloque 2") | "Bloque de tipo..." |
-| **Cancelada / Reactivar** | Anulada, borrar |
+| **Cancelada / Reactivar** (la sesión se queda, tachada) | Anulada |
+| **Borrar sesión** (desaparece y no se puede deshacer) | Eliminar, quitar |
 | **Reprogramar** | mover, cambiar fecha |
 | **Festivo** | fiesta, vacaciones |
 

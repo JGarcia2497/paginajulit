@@ -44,8 +44,9 @@ export default function TodayDashboard() {
 
   // ── Actividad reciente (tarjetas) ──
   const [recent, setRecent] = useState({ state: 'loading' });
-  const loadRecent = useCallback(async () => {
-    setRecent({ state: 'loading' });
+  const loadRecent = useCallback(async ({ silent = false } = {}) => {
+    // silent: tras un cambio se recarga sin vaciar las tarjetas.
+    if (!silent) setRecent({ state: 'loading' });
     const [clientsRes, activity] = await Promise.all([
       (clientsPromise.current || loadClients()).then(v => ({ ok: true, v }), e => ({ ok: false, e })),
       storage.getRecentActivity(30)
@@ -92,6 +93,10 @@ export default function TodayDashboard() {
     loadRecent();
   }, [loadClients, loadRecent]);
 
+  // Sesiones borradas en esta visita: salen de las tarjetas y del calendario
+  // al momento, sin esperar a la recarga.
+  const [deletedIds, setDeletedIds] = useState(() => new Set());
+
   // ── Datos de las tarjetas ──
   const derived = useMemo(() => {
     if (recent.state !== 'ready') return null;
@@ -106,7 +111,7 @@ export default function TodayDashboard() {
     const res = recent.results;
     const asgOk = asg.status === 'fulfilled';
     const resOk = res.status === 'fulfilled';
-    const assignments = asgOk ? asg.value.filter(a => mine(a.clientId)) : [];
+    const assignments = asgOk ? asg.value.filter(a => mine(a.clientId) && !deletedIds.has(String(a.id))) : [];
     const results = resOk ? res.value.filter(r => mine(r.clientId)) : [];
     const asgById = new Map(assignments.map(a => [String(a.id), a]));
 
@@ -143,7 +148,7 @@ export default function TodayDashboard() {
       missed: { state: errAssignments ? 'error' : 'ready', error: errAssignments, items: missed },
       adherence: { state: errAssignments ? 'error' : 'ready', error: errAssignments, assignments, results, nameOf },
     };
-  }, [recent, todayKey]);
+  }, [recent, todayKey, deletedIds]);
 
   const [metrics, setMetrics] = useState(null);
   useEffect(() => {
@@ -233,9 +238,17 @@ export default function TodayDashboard() {
     onToggle: () => setFolded(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])),
   });
   // ── Menú de cada sesión: abrir, reprogramar, cancelar ──
-  const reloadAll = useCallback(() => { loadRecent(); loadToday(); }, [loadRecent, loadToday]);
+  const reloadAll = useCallback((info) => {
+    if (info?.deletedId) setDeletedIds(prev => new Set(prev).add(info.deletedId));
+    loadRecent({ silent: true });
+    loadToday();
+  }, [loadRecent, loadToday]);
+  // Un cambio hecho desde las tarjetas también recarga el calendario.
+  const [calendarReload, setCalendarReload] = useState(0);
+  const changedFromCards = useCallback((info) => { reloadAll(info); setCalendarReload(n => n + 1); }, [reloadAll]);
   const { holidayOf } = useHolidays();
-  const sessionActions = useSessionActions({ onChanged: reloadAll, holidayOf });
+  const sessionActions = useSessionActions({ onChanged: changedFromCards, holidayOf });
+  const trainingItems = todayRows.items.filter(i => !deletedIds.has(String(i.assignmentId)));
 
   const clientsById = useMemo(() => new Map((recent.state === 'ready' && recent.clients.ok ? recent.clients.v : []).map(c => [String(c.id), c])), [recent]);
   const loadingBlock = { state: 'loading', items: [] };
@@ -270,22 +283,24 @@ export default function TodayDashboard() {
         defaults={{ view: 'planner', range: '7d' }}
         getClients={() => clientsPromise.current || loadClients()}
         onChanged={reloadAll}
+        reloadToken={calendarReload}
+        deletedIds={deletedIds}
       />
 
       <div className="today__cards" aria-label="Pendiente de atención">
         <TrainingTodayCard state={todayRows.state} error={todayRows.error}
-          items={todayRows.items} onOpen={sessionActions.openMenu} onRetry={loadToday} {...fold('today-training')} />
+          items={trainingItems} onOpen={sessionActions.openMenu} onRetry={loadToday} {...fold('today-training')} />
         <ReviewCard state={reviewState} error={reviewError} items={reviewAll} todayKey={todayKey}
           onReply={handleReply} onMarkSeen={handleMarkSeen} onReviewCheckin={handleCheckinReview}
           onRetry={() => { loadRecent(); loadWellness(); }} {...fold('today-review')} />
-        <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={loadRecent} {...fold('today-discomfort')} />
-        <MissedCard {...block('missed')} todayKey={todayKey} clientsById={clientsById} onRetry={loadRecent} {...fold('today-missed')} />
+        <DiscomfortCard {...block('discomfort')} todayKey={todayKey} onRetry={() => loadRecent()} {...fold('today-discomfort')} />
+        <MissedCard {...block('missed')} todayKey={todayKey} clientsById={clientsById} onRetry={() => loadRecent()} {...fold('today-missed')} />
         <AdherenceCard
           {...fold('today-adherence')}
           state={!derived ? 'loading' : derived.adherence.state === 'error' ? 'error' : (metrics ? 'ready' : 'loading')}
           error={derived?.adherence.error}
           metrics={metrics}
-          onRetry={loadRecent}
+          onRetry={() => loadRecent()}
         />
       </div>
 
@@ -300,7 +315,7 @@ export default function TodayDashboard() {
           clientId={assignTarget.clientId}
           initialDate={assignTarget.date}
           onClose={() => setAssignTarget(null)}
-          onSave={() => { setAssignTarget(null); reloadAll(); }}
+          onSave={() => { setAssignTarget(null); changedFromCards(); }}
         />
       )}
     </section>

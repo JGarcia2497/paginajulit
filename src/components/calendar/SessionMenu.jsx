@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarClock, CircleSlash, ExternalLink, RotateCcw, X } from 'lucide-react';
+import { CalendarClock, CircleSlash, ExternalLink, RotateCcw, Trash2, X } from 'lucide-react';
 import { SESSION_STATES, isReschedulable } from '../../utils/sessionStatus';
 import { formatShortDay } from '../today/todayUtils';
 import './SessionMenu.css';
@@ -10,11 +10,12 @@ const MARGIN = 8;
 
 /* Menú pequeño de una sesión, junto al chip pulsado:
    Abrir · Reprogramar (elige fecha aquí mismo) · Cancelar sesión, o
-   Reactivar si ya está cancelada. Se cierra con Escape o al pulsar fuera.
+   Reactivar si ya está cancelada · Borrar sesión (menos las completadas).
+   Se cierra con Escape o al pulsar fuera.
    - holidayOf(dateKey): festivo de ese día (o null), para avisar sin
      bloquear al reprogramar. */
 export default function SessionMenu({
-  event, anchorRect, onClose, onOpen, onReschedule, onCancel, onReactivate, holidayOf,
+  event, anchorRect, onClose, onOpen, onReschedule, onCancel, onReactivate, onDelete, holidayOf,
   startInReschedule = false,
 }) {
   const ref = useRef(null);
@@ -27,6 +28,7 @@ export default function SessionMenu({
   const cancelled = event.status === 'cancelled';
   const canReschedule = isWorkout && isReschedulable(event.status);
   const canCancel = isWorkout && !cancelled && event.status !== 'completed';
+  const canDelete = isWorkout && !['completed', 'skipped'].includes(event.status);
   const state = SESSION_STATES[event.state] || null;
   const holiday = mode === 'reschedule' && date && holidayOf ? holidayOf(date) : null;
 
@@ -132,6 +134,14 @@ export default function SessionMenu({
             <button type="button" role="menuitem" className="smenu__item" onClick={() => { onClose(); onReactivate(event); }}>
               <RotateCcw size={16} strokeWidth={2} aria-hidden="true" /> Reactivar
             </button>
+          )}
+          {canDelete && (
+            <>
+              <div className="smenu__sep" role="separator" />
+              <button type="button" role="menuitem" className="smenu__item smenu__item--danger" onClick={() => { onClose(); onDelete(event); }}>
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" /> Borrar sesión
+              </button>
+            </>
           )}
         </div>
       ) : (
