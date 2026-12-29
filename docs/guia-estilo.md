@@ -195,16 +195,31 @@ Igual en la web, el portal del deportista y el PDF:
 
 ## Ficha del cliente y Clientes (fase 9c)
 
-- Tarjetas de cliente (9e): 200 px de ancho, 70 px de alto, todas iguales, nombre completo, chip blanco del grupo y próxima sesión, barrita de 3 px
+- Tarjetas de cliente (fase 14): 268 px de ancho, 96 px de alto, todas iguales, nombre completo, chip blanco del grupo y próxima sesión, barrita de 3 px
   (verde con sesiones por delante, naranja sin ninguna). Filtro de grupos: `ui/GroupTreeSelect.jsx`, nunca una lista plana. Lista: filas de 44 px,
   cabecera fija y columnas ordenables. Ambas en `ClientListViews.jsx`.
 - Gráficas reutilizables en `components/charts/` (`BarChart`, `LineChart`,
   `ActivityStrip`): la barra actual en `--accent`, las demás en
   `--accent-light` (#C7D2FE); el valor se lee al pasar el ratón, enfocar o tocar.
-- Resumen de la ficha: cifras del mismo tamaño con barrita de color a la
-  izquierda; tarjetas de dos en dos con el mismo alto; cada bloque se oculta si
-  no hay datos. La única excepción de relleno de color: los chips de limitantes
-  activas (naranja suave `--orange-soft`), pedidos así expresamente.
+
+## Seguimiento de la ficha (fase 14)
+
+- Las tarjetas de la ficha van sobre el fondo de la página, sin un recuadro que
+  las envuelva: 8 px entre bloques, 20 px a los lados, relleno de 7-8 px arriba
+  y abajo y 12 px a los lados.
+- **A 1280×550, sin scroll: las cuatro tarjetas de arriba (102 px, una fila) y 7
+  filas de Seguimiento.** Se mide en el navegador, no a ojo.
+- Lo que no cabe en una tarjeta de 102 px se corta con "Ver más" (ventana). Sin
+  datos, una línea gris; nunca un gráfico vacío.
+- Barras por sesión (`charts/SessionBars.jsx`): el número arriba y el día abajo.
+  Bienestar: verde 4-5, ámbar 3, rojo 1-2. Dureza: índigo, naranja en 9 y 10.
+- Fila de Seguimiento: 32 px (46 en móvil): nombre, valor en negrita, cambio
+  (verde mejora, rojo empeora, gris si es el peso), detalle gris, mini línea de
+  90×24 y flecha. Con un solo dato, un punto. Se despliega en el sitio, una a la vez.
+- Origen de un punto (`OriginMark`), por forma además de color: círculo =
+  añadida por ti, cuadrado naranja = día de test, rombo verde = récord aceptado.
+- Etiqueta "Test": `ui/TestTag.jsx` (naranja suave). En el constructor es el
+  propio botón encendido, del mismo color.
 
 ## Historial y Valoración de la ficha (9e · partes 5 y 6)
 
