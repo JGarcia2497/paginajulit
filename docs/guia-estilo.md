@@ -31,8 +31,11 @@ acaso".
   que cede es el panel de ejercicios o una segunda línea, nunca el nombre.
 - El resto de pantallas irá pasando a estas medidas (fase 13).
 - Resto del constructor (fase 19): cabecera de bloque de 30 px con campos y
-  botones de 24; fila "Bloques", 28 px con botón de 26. Por debajo de 900 px de ancho, lo que se toca vuelve a 34-36 px.
-  Los 9,5 px de arriba son la única excepción a los 11 px.
+  botones de 24; fila "Bloques", 28 px con botón de 26. Panel de ejercicios:
+  botones y desplegables de 28 px, buscador de 30, Todos/Fuerza/Cardio de 24;
+  cada ejercicio, 48 px con el nombre a 13 px en negrita y su categoría a 10 px
+  en `--gray-500`. Por debajo de 900 px de ancho, lo que se toca vuelve a 34-36 px.
+  Esos 10 px y los 9,5 de arriba son las dos excepciones a los 11 px.
 - Las cifras van con `font-variant-numeric: tabular-nums`.
 - Un contador o indicador no pasa de 64 px de alto.
 

@@ -98,14 +98,17 @@ export default function ExercisePanel({
 
   const card = (ex, { setNodeRef, listeners, isDragging } = {}) => (
     <li key={ex.id} ref={setNodeRef} {...listeners} className={`bld__lib-card ${isDragging ? 'bld__lib-card--dragging' : ''} ${wrapCard ? '' : 'bld__lib-card--static'}`}>
-            <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} className="bld__thumb bld__thumb--lib" />
-            <button type="button" className="bld__lib-info" onClick={() => onPreview(ex)} title="Ver el ejercicio">
+            {/* Solo la imagen (o su hueco) abre la vista previa, como en los bloques. */}
+            <button type="button" className="bld__ex-thumb" onClick={() => onPreview(ex)} aria-label={`Ver ${ex.name}`} title="Ver el ejercicio">
+              <ExerciseThumb image={ex.image} videoUrl={ex.videoUrl} className="bld__thumb bld__thumb--lib" />
+            </button>
+            <div className="bld__lib-info">
               <span className="bld__lib-name">
                 {isFavorite(ex.id) && <Star className="bld__lib-star" size={12} strokeWidth={2.25} fill="currentColor" aria-label="Favorito" />}
                 {ex.name}
               </span>
               <LibCategoryLine ex={ex} categories={categories} subcategories={subcategories} />
-            </button>
+            </div>
             <button type="button" className="bld__add" onClick={() => onAdd(ex)} aria-label={addLabel(ex)} title={addTitle}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
             </button>

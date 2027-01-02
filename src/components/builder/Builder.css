@@ -19,21 +19,21 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 0;
+  gap: 5px;
+  padding: 6px 12px 0;
   background: var(--white);
 }
 .bld__lib-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bld__lib-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--gray-900); }
+.bld__lib-title { margin: 0; font-size: 0.9375rem; font-weight: 800; color: var(--gray-900); }
 .bld__lib-actions { display: flex; gap: 6px; }
 .bld__mini-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 10px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
   background: var(--white);
@@ -50,7 +50,7 @@
 .bld__lib-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--gray-500); pointer-events: none; }
 .bld__lib-search input {
   width: 100%;
-  height: 36px;
+  height: 30px;
   padding: 0 10px 0 32px;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
@@ -60,11 +60,12 @@
   color: var(--gray-900);
 }
 /* Filtros: Categoría y Subcategoría (desplegables nativos, con scroll) */
-.bld__lib-filters { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 6px; }
+.bld__lib-filters { display: grid; grid-template-columns: 1fr 1fr 28px; gap: 5px; }
+.bld__lib-filters .fsel__trigger { height: 28px; }
 /* Botón "solo favoritos" junto a los filtros */
 .bld__lib-fav {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -116,7 +117,7 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 .bld__lib-state { padding: 16px 4px; font-size: 0.8125rem; color: var(--gray-500); text-align: center; }
 .bld__lib-state--error { color: var(--red-text); display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -126,9 +127,9 @@
   /* Sin flex-shrink: 0 la lista aplastaba las tarjetas con nombres largos y
      los textos de un ejercicio se montaban sobre el siguiente. */
   flex-shrink: 0;
-  gap: 10px;
-  min-height: 56px;
-  padding: 5px 6px 5px 5px;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 6px 2px 2px;
   border: 1px solid var(--gray-100);
   border-radius: 8px;
   background: var(--white);
@@ -153,11 +154,12 @@
 }
 /* El nombre se ve entero (en varias líneas si hace falta); lo que se
    recorta, si no cabe, es la categoría de debajo. */
-.bld__lib-name { max-width: 100%; font-size: 12.5px; line-height: 16px; font-weight: 600; color: var(--gray-900); white-space: normal; overflow-wrap: anywhere; }
-.bld__lib-detail { display: flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 2px; font-size: 11px; line-height: 14px; color: var(--gray-500); overflow: hidden; white-space: nowrap; }
+.bld__lib-name { max-width: 100%; font-size: 13px; line-height: 16px; font-weight: 700; color: var(--gray-900); white-space: normal; overflow-wrap: anywhere; }
+.bld__lib-detail { display: flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 1px; font-size: 10px; line-height: 13px; color: var(--gray-500); overflow: hidden; white-space: nowrap; }
 .bld__lib-cat-bar { flex-shrink: 0; width: 3px; height: 12px; border-radius: 2px; }
-.bld__lib-cat { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--gray-700); }
-.bld__lib-subs { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: -5px; white-space: pre; }
+.bld__lib-cat { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.bld__lib-subs { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.bld__lib-cat + .bld__lib-subs { margin-left: -5px; }
 .bld__add {
   flex-shrink: 0;
   display: inline-flex;
@@ -745,7 +747,7 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 }
 
 /* Fase 8: filtro Todos / Fuerza / Cardio del panel de ejercicios */
-.bld__lib-kind { display: flex; width: 100%; }
+.bld__lib .bld__lib-kind { display: flex; width: 100%; height: 24px; }
 
 /* ── Fase 8: cardio ── */
 

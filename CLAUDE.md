@@ -225,6 +225,8 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
   siempre en vez de alturas escritas a mano.
 - Constructor de sesiones: `WorkoutBuilderView` + `components/builder/`.
   El tipo de sesión es un desplegable de la barra azul (`.bld__kind`, fase 19).
+  En el panel de ejercicios (`ExercisePanel`, también en Ciclos) solo la imagen
+  abre la vista previa; el resto de la tarjeta es para arrastrar.
   El ancho del panel de ejercicios se cambia con el tirador
   (`builder/PanelResizer.jsx`, 260–520 px) y se recuerda en el navegador.
   El tope real lo da `builder/usePanelWidth.js` (fase 18, también en Ciclos):
