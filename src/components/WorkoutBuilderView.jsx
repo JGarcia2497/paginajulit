@@ -27,7 +27,6 @@ import FilterSelect from './ui/FilterSelect';
 import { occurrenceLabel, occurrenceAt, normalizeCycle, cellText, cellKey } from '../utils/cycles';
 import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
 import ExercisePreviewModal from './builder/ExercisePreviewModal';
-import SegmentedControl from './ui/SegmentedControl';
 import FormatHelp from './ui/FormatHelp';
 import { isCardioExercise, cardioMetricsOf } from '../utils/exerciseTypes';
 import { resolveTrackLoads, trackOverrideFor } from '../utils/loadTracking';
@@ -1003,6 +1002,17 @@ export default function WorkoutBuilderView({
         subtitle={`${workoutForm.blocks.length} bloque${workoutForm.blocks.length === 1 ? '' : 's'} · ${totalEjercicios} ejercicio${totalEjercicios === 1 ? '' : 's'}`}
         actions={
           <>
+            {/* En automático, el tipo sale de los bloques (sessionKind) */}
+            <select
+              className="bld__kind"
+              value={workoutForm.kindOverride || ''}
+              onChange={e => setWorkoutForm(w => ({ ...w, kindOverride: e.target.value }))}
+              aria-label="Tipo de sesión"
+              title="Tipo de sesión"
+            >
+              <option value="">Tipo: Auto ({SESSION_KINDS[sessionKind(workoutForm.blocks)].label})</option>
+              {Object.values(SESSION_KINDS).map(k => <option key={k.id} value={k.id}>Tipo: {k.label}</option>)}
+            </select>
             <button type="button" className="ph__btn ph__btn--ghost" onClick={handleExit} title="Salir del constructor">
               <X size={16} strokeWidth={2} aria-hidden="true" />
               <span className="ph__btn-label">Salir del constructor</span>
@@ -1089,24 +1099,6 @@ export default function WorkoutBuilderView({
               value={workoutForm.tags}
               onChange={tags => setWorkoutForm(w => ({ ...w, tags }))}
             />}
-            <div className="bld__kind">
-              <span className="bld__label" id="wb-kind-label">Tipo de sesión</span>
-              <SegmentedControl
-                size="sm"
-                ariaLabel="Tipo de sesión"
-                value={workoutForm.kindOverride || ''}
-                onChange={v => setWorkoutForm(w => ({ ...w, kindOverride: v }))}
-                options={[
-                  { value: '', label: 'Auto', title: 'Se calcula según los bloques' },
-                  ...Object.values(SESSION_KINDS).map(k => ({ value: k.id, label: k.label }))
-                ]}
-              />
-              <span className="bld__kind-hint">
-                {workoutForm.kindOverride
-                  ? 'Elegido por ti'
-                  : `Automático: ${SESSION_KINDS[sessionKind(workoutForm.blocks)].label}, según los bloques`}
-              </span>
-            </div>
           </section>
 
           {formError && <p className="bld__error" role="alert">{formError}</p>}

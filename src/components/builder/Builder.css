@@ -182,17 +182,17 @@
   object-fit: cover;
   background: var(--gray-50);
 }
-.bld__thumb--lib { width: 46px; height: 46px; border-radius: 7px; }
+.bld__thumb--lib { width: 42px; height: 42px; border-radius: 7px; }
 .bld__thumb--empty { display: inline-flex; align-items: center; justify-content: center; color: var(--gray-400); }
 
 /* ── Columna derecha ── */
 .bld__main {
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 18px 64px;
+  padding: 8px 12px 64px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 .bld__card {
   background: var(--white);
@@ -210,8 +210,21 @@
   align-items: start;
 }
 .bld__meta > .tsel { grid-column: 1 / -1; }
-.bld__kind { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.bld__kind-hint { font-size: 11px; color: var(--gray-500); }
+/* Tipo de sesión: desplegable en la barra azul. */
+.bld__kind {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--accent-light);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  field-sizing: content;
+  cursor: pointer;
+}
 .bld__field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bld__label { font-size: 11px; font-weight: 700; color: var(--gray-600); }
 .bld__input {
@@ -350,8 +363,8 @@
 .tsel__chip-x:hover { background: var(--gray-100); color: var(--gray-900); }
 
 /* Cabecera de la lista de bloques */
-.bld__blocks-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-.bld__blocks-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--gray-900); }
+.bld__blocks-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+.bld__blocks-title { margin: 0; font-size: 0.9375rem; font-weight: 800; color: var(--gray-900); }
 .bld__empty {
   padding: 32px 20px;
   text-align: center;
@@ -370,13 +383,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
-  padding: 0 14px;
+  height: 26px;
+  padding: 0 10px;
   border: 1px dashed var(--accent);
   border-radius: var(--radius-sm);
   background: var(--white);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--accent-text);
   cursor: pointer;
@@ -418,10 +431,10 @@
 .abm__desc { font-size: 0.78rem; color: var(--gray-500); }
 
 /* ── Bloques ── */
-.bld__blocks { display: flex; flex-direction: column; gap: 10px; }
+.bld__blocks { display: flex; flex-direction: column; gap: 8px; }
 .bld__block {
   position: relative;
-  padding: 0 10px 10px;
+  padding: 0 8px 8px;
   background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: 12px;
@@ -435,9 +448,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
-  margin: 0 -10px 8px;
-  padding: 3px 10px;
+  min-height: 30px;
+  margin: 0 -8px 5px;
+  padding: 2px 8px;
   /* Cabecera blanca y discreta, igual que al ver una sesión: el tipo solo
      se nota por la barrita de color junto al nombre. */
   border-bottom: 1px solid var(--gray-100);
@@ -446,7 +459,7 @@
 .bld__type-select {
   flex-shrink: 0;
   width: 148px;
-  height: 26px;
+  height: 24px;
   padding: 0 4px;
   border: 1px solid var(--gray-200);
   border-radius: 6px;
@@ -480,8 +493,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 24px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -497,7 +510,7 @@
 .bld__block-name {
   flex: 0 1 220px;
   min-width: 90px;
-  height: 30px;
+  height: 24px;
   padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -511,9 +524,9 @@
 .bld__block-name:hover { border-color: var(--gray-200); }
 .bld__rounds { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.04em; }
 .bld__rounds input {
-  width: 52px;
-  height: 30px;
-  padding: 0 8px;
+  width: 44px;
+  height: 24px;
+  padding: 0 4px;
   border: 1px solid var(--gray-200);
   border-radius: 6px;
   font: inherit;
@@ -525,9 +538,9 @@
   flex: 1 1 0;
   min-width: 80px;
   align-self: flex-start;
-  height: 30px;
-  margin-top: 3px;
-  padding: 5px 8px;
+  height: 24px;
+  margin-top: 1px;
+  padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
@@ -543,7 +556,7 @@
 /* Al escribir se despliega entera, por encima del resto de la cabecera */
 .bld__block-desc:focus {
   height: auto;
-  min-height: 30px;
+  min-height: 24px;
   max-height: 160px;
   field-sizing: content;
   overflow-y: auto;
@@ -563,7 +576,7 @@
   background: var(--off-white);
 }
 .bld__ex {
-  padding: 5px 6px 5px 6px;
+  padding: 2px 6px 2px 3px;
   border: 1px solid var(--gray-100);
   border-radius: 8px;
   background: var(--off-white);
@@ -573,8 +586,9 @@
    líneas. Cada tarjeta se mide a sí misma (@container): si no cabe todo en una
    línea, las casillas bajan a una segunda (ver más abajo). */
 .bld__ex { container-type: inline-size; }
-.bld__ex-row { display: flex; align-items: center; gap: 5px; min-height: 36px; }
-.bld__ex-thumb { padding: 0; border: 0; background: none; border-radius: 8px; cursor: pointer; display: inline-flex; }
+.bld__ex-row { display: flex; align-items: center; gap: 5px; min-height: 48px; }
+.bld__ex .bld__thumb { width: 48px; height: 48px; }
+.bld__ex-thumb { flex: none; padding: 0; border: 0; background: none; border-radius: 8px; cursor: pointer; display: inline-flex; }
 .bld__ex-name {
   flex: 1 1 200px;
   min-width: 200px;
@@ -721,7 +735,6 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
   .bld__main { overflow: visible; padding: 16px 14px 48px; }
 }
 @media (max-width: 640px) {
-  .bld__block { padding: 8px 10px 10px; }
   .bld__tools { margin-left: auto; }
   .abm__menu { right: auto; left: 0; }
 }
@@ -808,14 +821,35 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 .bld__lib-card--static:active { cursor: default; }
 
 /* Bloque "Ciclo" (fase 9): nombre del ciclo y, debajo en gris, la aparición de ejemplo */
-.bld__cycle-title { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.bld__cycle-title { flex: 1 1 200px; min-width: 0; display: flex; align-items: baseline; gap: 8px; text-align: left; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .bld__cycle-title:disabled { cursor: default; }
 .bld__cycle-title:hover:not(:disabled) .bld__cycle-name { text-decoration: underline; }
 .bld__cycle-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-.bld__cycle-name { font-size: 0.9375rem; font-weight: 600; color: var(--gray-800); overflow-wrap: anywhere; }
-.bld__cycle-example { font-size: 0.8125rem; color: var(--gray-500); }
-.bld__cycle-select { flex: 0 0 220px; max-width: 100%; }
+.bld__cycle-name { font-size: 0.9375rem; font-weight: 600; color: var(--gray-800); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bld__cycle-example { flex: none; font-size: 0.75rem; color: var(--gray-500); }
+.bld__cycle-select { flex: 0 0 200px; max-width: 100%; }
+.bld__cycle-select .fsel__trigger { height: 24px; }
 
 /* Bloque de ciclo: ejercicios de la aparición de ejemplo, solo lectura */
-.bld__cycle-ex { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.bld__cycle-ex { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .bld__cycle-dose { flex: 0 0 auto; font-size: 13px; color: var(--gray-700); font-variant-numeric: tabular-nums; }
+
+/* Móvil y tablet: todo lo que se pulsa con el dedo, a 36 px. */
+@media (max-width: 900px) {
+  .bld__mini-btn, .bld__lib-filters .fsel__trigger, .bld__lib-search input, .abm__btn, .bld__kind { height: 36px; }
+  .bld__mini-btn { min-width: 36px; }
+  .bld__lib-filters { grid-template-columns: 1fr 1fr 36px; }
+  .bld__lib-fav, .bld__add { width: 36px; height: 36px; }
+  .bld__lib .bld__lib-kind { height: 34px; }
+  .bld__block-top { padding-block: 4px; }
+  .bld__block-top .bld__icon { width: 34px; height: 34px; }
+  .bld__block-top :is(.bld__block-name, .bld__type-select, .bld__rounds input, .fsel__trigger) { height: 34px; }
+}
+/* Móvil: cabecera del bloque en tres líneas: nombre y botones, tipo y series,
+   descripción. */
+@media (max-width: 640px) {
+  .bld__block-top :is(.bld__block-name, .bld__cycle-title) { flex: 1 1 90px; }
+  .bld__block-top .bld__cycle-title { flex-direction: column; gap: 0; }
+  .bld__block-top :is(.bld__type-select, .bld__cycle-select) { order: 1; flex: 1 1 148px; }
+  .bld__block-top .bld__rounds { order: 2; }
+}
