@@ -21,8 +21,8 @@ import TagSelector from './builder/TagSelector';
 import AddBlockMenu from './builder/AddBlockMenu';
 import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTIONS, builderCollision, SortableBox, DropList, LibraryDraggable } from './builder/dnd';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useStoredState } from '../hooks/useStoredState';
 import PanelResizer from './builder/PanelResizer';
+import { usePanelWidth } from './builder/usePanelWidth';
 import FilterSelect from './ui/FilterSelect';
 import { occurrenceLabel, occurrenceAt, normalizeCycle, cellText, cellKey } from '../utils/cycles';
 import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
@@ -149,8 +149,6 @@ function bloqueNuevo(type, blocks = []) {
 }
 
 // Límites del ancho del panel de ejercicios (px)
-const LIB_MIN = 260;
-const LIB_MAX = 520;
 
 const renumerar = (blocks) => blocks.map((b, i) => ({ ...b, order: i + 1 }));
 
@@ -378,8 +376,7 @@ export default function WorkoutBuilderView({
 
   // Ancho del panel de ejercicios: ajustable con el tirador y recordado.
   const gridRef = useRef(null);
-  const [libWidthStored, setLibWidth] = useStoredState('julit.constructor.anchoEjercicios', 300);
-  const libWidth = Math.min(LIB_MAX, Math.max(LIB_MIN, Number(libWidthStored) || 300));
+  const panel = usePanelWidth(gridRef);
 
   // Modales embebidos
   const [showFormModal, setShowFormModal] = useState(false);
@@ -1028,7 +1025,7 @@ export default function WorkoutBuilderView({
         onDragCancel={handleDragCancel}
         accessibility={{ screenReaderInstructions: { draggable: 'Para reordenar con teclado usa los botones Subir y Bajar.' } }}
       >
-      <div className="bld__grid" ref={gridRef} style={{ '--lib-w': `${libWidth}px` }}>
+      <div className="bld__grid" ref={gridRef} style={{ '--lib-w': `${panel.width}px` }}>
         {/* ══ IZQUIERDA: EJERCICIOS ══ */}
         <ExercisePanel
           exercises={exercises}
@@ -1049,10 +1046,10 @@ export default function WorkoutBuilderView({
         />
 
         <PanelResizer
-          value={libWidth}
-          min={LIB_MIN}
-          max={LIB_MAX}
-          onChange={setLibWidth}
+          value={panel.width}
+          min={panel.min}
+          max={panel.max}
+          onChange={panel.setWidth}
           containerRef={gridRef}
           label="Ancho del panel de ejercicios"
         />
@@ -1269,7 +1266,7 @@ export default function WorkoutBuilderView({
                                     <ExerciseThumb image={original.image} videoUrl={original.videoUrl} />
                                   </button>
                                 ) : <ExerciseThumb />}
-                                <span className="bld__ex-name">{original?.name || 'Ejercicio'}</span>
+                                <span className="bld__ex-name" title={original?.name}>{original?.name || 'Ejercicio'}</span>
                                 <span className="bld__cycle-dose">{cellText(row, row.cells[cellKey(occ.week, occ.session)]) || '—'}</span>
                               </div>
                             </li>
@@ -1327,7 +1324,7 @@ export default function WorkoutBuilderView({
                                 <ExerciseThumb image={original.image} videoUrl={original.videoUrl} />
                               </button>
                             ) : <ExerciseThumb />}
-                            <span className="bld__ex-name">
+                            <span className="bld__ex-name" title={original?.name}>
                               {isOrphan ? 'Ejercicio eliminado del catálogo' : (original?.name || 'Cargando…')}
                             </span>
 

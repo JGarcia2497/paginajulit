@@ -569,57 +569,93 @@
   background: var(--off-white);
 }
 .bld__ex--orphan { border-color: var(--red-line); background: var(--red-soft); }
-.bld__ex-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-height: 36px; }
+/* Fila del ejercicio. El nombre manda: nunca baja de 200 px y usa hasta dos
+   líneas. Cada tarjeta se mide a sí misma (@container): si no cabe todo en una
+   línea, las casillas bajan a una segunda (ver más abajo). */
+.bld__ex { container-type: inline-size; }
+.bld__ex-row { display: flex; align-items: center; gap: 5px; min-height: 36px; }
 .bld__ex-thumb { padding: 0; border: 0; background: none; border-radius: 8px; cursor: pointer; display: inline-flex; }
-.bld__ex-name { flex: 1 1 120px; min-width: 0; font-size: 13.5px; font-weight: 700; color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bld__ex-name {
+  flex: 1 1 200px;
+  min-width: 200px;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--gray-900);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 /* Campos en línea: la etiqueta va a la izquierda de cada casilla */
-.bld__ex-fields { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
-.bld__f { display: flex; flex-direction: row; align-items: center; gap: 4px; font-size: 0.62rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.03em; }
+.bld__ex-fields { display: flex; align-items: center; gap: 5px; flex: none; }
+.bld__f { display: flex; flex-direction: row; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; white-space: nowrap; }
 .bld__f input, .bld__f select {
-  height: 30px;
-  padding: 0 6px;
+  height: 28px;
+  padding: 0 4px;
   border: 1px solid var(--gray-200);
   border-radius: 6px;
   background: var(--white);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 13px;
   font-weight: 600;
   color: var(--gray-900);
   text-transform: none;
-  letter-spacing: 0;
 }
-.bld__f--reps input { width: 52px; }
-.bld__f--load input { width: 58px; }
-.bld__f--rest input { width: 52px; }
+/* Sin las flechitas del navegador, que tapaban la cifra en casillas estrechas */
+.bld__ex-fields input[type='number'] { appearance: textfield; }
+.bld__ex-fields input[type='number']::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.bld__f--reps input { width: 44px; }
+.bld__f--load input { width: 46px; }
+.bld__f--rest input { width: 40px; }
 .bld__notes-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  width: 96px;
-  height: 30px;
-  padding: 0 6px;
   justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 74px;
+  height: 28px;
+  padding: 0 3px;
   border: 1px solid var(--gray-200);
   border-radius: 6px;
   background: var(--white);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--gray-600);
   cursor: pointer;
 }
+.bld__notes-btn svg { flex: none; }
 .bld__notes-btn--on { color: var(--accent-text); border-color: var(--accent-light); background: var(--accent-soft); }
 /* Encendido se ve como la etiqueta "Test" de la vista previa y el portal */
-.bld__notes-btn--test { width: 64px; }
+.bld__notes-btn--test { width: 36px; }
+.bld__notes-btn--test svg { display: none; }
 .bld__notes-btn--test-on { color: var(--orange-text); border-color: var(--orange); background: var(--orange-soft); }
+.bld__notes-btn--loads { width: 26px; }
+.bld__notes-btn--loads span { display: none; }
 .bld__notes-btn:disabled { cursor: default; }
-/* En pantallas medianas, sitio para el nombre del ejercicio */
-@media (max-width: 1500px) {
-  .bld__notes-btn { width: 84px; }
-  .bld__notes-btn--test { width: 60px; }
-  .bld__notes-btn--loads { width: 30px; }
-  .bld__notes-btn--loads span { display: none; }
+.bld__ex .bld__tools { gap: 0; }
+.bld__ex .bld__icon { width: 22px; height: 28px; }
+
+/* No cabe en una línea: nombre y botones arriba, casillas debajo. El tope
+   es lo que mide una fila completa con el nombre a 200 px. */
+@container (max-width: 785px) {
+  .bld__ex-row { flex-wrap: wrap; row-gap: 4px; }
+  .bld__ex-name { flex: 1 1 0; min-width: 0; }
+  .bld__ex-fields { order: 1; flex: 1 0 100%; flex-wrap: wrap; }
+}
+/* Móvil: la primera línea es solo para el nombre, y los botones se pulsan con
+   el dedo. */
+@container (max-width: 420px) {
+  .bld__ex-name { flex-basis: 200px; }
+  .bld__ex-fields { display: contents; }
+  .bld__ex-fields > * { order: 1; }
+  .bld__ex .bld__tools, .bld__tools { order: 2; }
+  .bld__f input, .bld__f select, .bld__notes-btn { height: 32px; }
+  .bld__tools .bld__icon { width: 32px; height: 32px; }
 }
 .bld__rot { transform: rotate(180deg); }
 .bld__ex-notes { margin-top: 8px; font-size: 0.85rem; resize: vertical; }
@@ -627,8 +663,8 @@
 
 /* Intensidad objetivo (RPE / RIR) */
 .bld__int { display: flex; }
-.bld__int select { width: 58px; border-radius: 6px 0 0 6px; padding: 0 4px 0 8px; }
-.bld__int input { width: 48px; margin-left: -1px; border-radius: 0 6px 6px 0; }
+.bld__ex .bld__int select { width: 46px; border-radius: 6px 0 0 6px; padding: 0 0 0 2px; font-size: 11.5px; }
+.bld__int input { width: 34px; margin-left: -1px; border-radius: 0 6px 6px 0; }
 .bld__int input:disabled { background: var(--gray-50); color: var(--gray-400); }
 
 /* ── Arrastrar y soltar ──
@@ -672,11 +708,7 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 
 /* ── Móvil / tablet: una sola columna, biblioteca arriba con altura fija ── */
 /* Pantallas estrechas: la fila del ejercicio y la cabecera del bloque
-   pasan a dos líneas en vez de salirse. */
-@media (max-width: 1200px) {
-  .bld__ex-row { flex-wrap: wrap; }
-  .bld__ex-fields { flex-wrap: wrap; }
-}
+   pasan a dos líneas en vez de salirse (la fila, con @container). */
 @media (max-width: 1000px) {
   .bld__block-top { flex-wrap: wrap; }
   .bld__block-desc { order: 10; flex-basis: 100%; margin-top: 0; }
@@ -690,7 +722,6 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 }
 @media (max-width: 640px) {
   .bld__block { padding: 8px 10px 10px; }
-  .bld__ex-fields { width: 100%; }
   .bld__tools { margin-left: auto; }
   .abm__menu { right: auto; left: 0; }
 }
@@ -710,11 +741,15 @@ body.bld-dragging, body.bld-dragging * { cursor: grabbing !important; user-selec
 .bld__pair > :first-child { border-radius: 6px 0 0 6px; }
 .bld__pair > :last-child { margin-left: -1px; border-radius: 0 6px 6px 0; }
 .bld__pair input:disabled { background: var(--gray-50); color: var(--gray-400); }
+.bld__ex .bld__f--dose input { width: 46px; }
+.bld__ex .bld__f--dose select { width: 46px; padding: 0 0 0 2px; font-size: 11.5px; }
+.bld__ex .bld__f--cint select { width: 66px; padding: 0 0 0 2px; font-size: 11.5px; }
+.bld__ex .bld__f--cint input { width: 46px; }
 .bld__f--dose input { width: 66px; }
-.bld__f--dose select { width: 54px; padding: 0 2px 0 6px; }
+.bld__f--dose select { width: 60px; padding: 0 2px 0 4px; }
 .bld__f--cint select { width: 82px; padding: 0 2px 0 6px; }
 .bld__f--cint input { width: 56px; }
-.bld__f--cad input { width: 52px; }
+.bld__f--cad input { width: 40px; }
 
 /* Número de estación (bloque mixto) */
 .bld__station {

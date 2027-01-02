@@ -7,6 +7,7 @@ import FilterSelect from './ui/FilterSelect';
 import SegmentedControl from './ui/SegmentedControl';
 import TagSelector from './builder/TagSelector';
 import PanelResizer from './builder/PanelResizer';
+import { usePanelWidth } from './builder/usePanelWidth';
 import ExercisePanel from './builder/ExercisePanel';
 import ExercisePreviewModal from './builder/ExercisePreviewModal';
 import ExerciseFormModal from './ExerciseFormModal';
@@ -15,15 +16,12 @@ import CycleTable, { MissingMarksNotice } from './cycles/CycleTable';
 import CycleRules from './cycles/CycleRules';
 import CycleSyncModal from './cycles/CycleSyncModal';
 import { useUnsavedChangesGuard } from '../utils/unsavedChanges';
-import { useStoredState } from '../hooks/useStoredState';
 import { loadGroupCatalog } from '../utils/clientGroups';
 import { sortByName } from '../utils/exerciseCatalog';
 import { normalizeCycle, recomputeCycle, addRule, removeRule, moveRule, pruneCells, sameContent, rowsMissingMark, totalOccurrences, MAX_WEEKS, MAX_PER_WEEK, MAX_ROWS } from '../utils/cycles';
 import './builder/Builder.css';
 import './cycles/CycleBuilder.css';
 
-const LIB_MIN = 260;
-const LIB_MAX = 520;
 
 const fullName = (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim();
 
@@ -49,8 +47,7 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
   const [showFormModal, setShowFormModal] = useState(false);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const gridRef = useRef(null);
-  const [libWidthStored, setLibWidth] = useStoredState('julit.constructor.anchoEjercicios', 300);
-  const libWidth = Math.min(LIB_MAX, Math.max(LIB_MIN, Number(libWidthStored) || 300));
+  const panel = usePanelWidth(gridRef);
 
   // Etiquetas, clientes y vista previa por cliente
   const [groupCatalog, setGroupCatalog] = useState({ groups: [], subgroups: [] });
@@ -179,7 +176,7 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
         }
       />
 
-      <div className="bld__grid" ref={gridRef} style={{ '--lib-w': `${libWidth}px` }}>
+      <div className="bld__grid" ref={gridRef} style={{ '--lib-w': `${panel.width}px` }}>
         <ExercisePanel
           exercises={exercises}
           categories={categories}
@@ -195,7 +192,7 @@ export default function CycleBuilderView({ editingCycle = null, onClose, onSave 
           addLabel={ex => `Añadir ${ex.name} al ciclo`}
         />
 
-        <PanelResizer value={libWidth} min={LIB_MIN} max={LIB_MAX} onChange={setLibWidth} containerRef={gridRef} label="Ancho del panel de ejercicios" />
+        <PanelResizer value={panel.width} min={panel.min} max={panel.max} onChange={panel.setWidth} containerRef={gridRef} label="Ancho del panel de ejercicios" />
 
         <div className="bld__main">
           <section className="bld__card cyb__meta" aria-label="Datos del ciclo">

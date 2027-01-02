@@ -25,6 +25,10 @@ acaso".
 
 - **Para compactar se cambian tamaños reales**, nunca con `zoom` ni
   `transform: scale`.
+- Fila de ejercicio del constructor (fase 18): casillas de 28 px de alto y
+  40-46 de ancho, separación de 5 px y etiquetas de 9,5 px (única excepción a
+  los 11 px). El nombre, 12,5 px y hasta dos líneas, nunca baja de 200 px; lo
+  que cede es el panel de ejercicios o una segunda línea, nunca el nombre.
 - El resto de pantallas irá pasando a estas medidas (fase 13).
 - Las cifras van con `font-variant-numeric: tabular-nums`.
 - Un contador o indicador no pasa de 64 px de alto.

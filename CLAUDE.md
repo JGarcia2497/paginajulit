@@ -226,6 +226,11 @@ crea registrando en el emulador de Auth el email de `OWNER_EMAILS`.
 - Constructor de sesiones: `WorkoutBuilderView` + `components/builder/`.
   El ancho del panel de ejercicios se cambia con el tirador
   (`builder/PanelResizer.jsx`, 260–520 px) y se recuerda en el navegador.
+  El tope real lo da `builder/usePanelWidth.js` (fase 18, también en Ciclos):
+  a la derecha quedan siempre 880 px, lo que mide una fila de ejercicio con el
+  nombre a 200 px. Si tocas la fila (`.bld__ex-row`), vuelve a medirla con el
+  panel al máximo y con barra de scroll; por debajo de 785 px de tarjeta
+  (`@container`) las casillas bajan a una segunda línea.
   `PanelResizer` es común (estilos en `builder/PanelResizer.css`): también
   lo usa Añadir/editar ejercicio (columna izquierda 320 px–60 %, clave
   `julit.ejercicio.anchoColumnaIzquierda`).
