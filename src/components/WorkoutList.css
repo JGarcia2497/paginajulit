@@ -202,6 +202,7 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xs);
   cursor: pointer;
+  user-select: none; /* pulsar la tarjeta la marca */
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 .wl__item:hover { border-color: var(--accent-light); box-shadow: var(--shadow-sm); }

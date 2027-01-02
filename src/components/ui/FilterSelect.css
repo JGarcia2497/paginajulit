@@ -236,3 +236,5 @@
   color: var(--gray-900);
   font-weight: 500;
 }
+
+.fsel__shield { position: fixed; inset: 0; z-index: 1999; }

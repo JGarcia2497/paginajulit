@@ -11,6 +11,7 @@ import GroupChips from './ui/GroupChips';
 import SessionTable from './SessionTable';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
+import { useRowSelection } from '../hooks/useRowSelection';
 import { formatDate } from '../utils/dateUtils';
 import PageHeader from './ui/PageHeader';
 import TrainingTabs from './TrainingTabs';
@@ -51,7 +52,7 @@ export default function WorkoutManager() {
 
   // Selección múltiple: para poder asignar o borrar varios entrenamientos
   // de una sola vez en vez de fila por fila.
-  const [selectedIds, setSelectedIds] = useState([]);
+  const { selectedIds, setSelectedIds, bind } = useRowSelection();
 
   // Modales
   const [assignWorkoutIds, setAssignWorkoutIds] = useState(null); // array de ids a asignar
@@ -155,10 +156,6 @@ export default function WorkoutManager() {
     setSelectedIds([]);
   };
 
-  const toggleSelected = (id) => {
-    setSelectedIds(prev => prev.includes(id) ? prev.filter(sid => sid !== id) : [...prev, id]);
-  };
-
   const toggleSelectAllVisible = () => {
     const visibleIds = visibleWorkouts.map(w => w.id);
     const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
@@ -246,6 +243,7 @@ export default function WorkoutManager() {
   }
 
   const allVisibleSelected = visibleWorkouts.length > 0 && visibleWorkouts.every(w => selectedIds.includes(w.id));
+  const { rowProps, checkProps } = bind(visibleWorkouts);
 
   const renderItem = (w) => {
     const chips = workoutTagChips(w, groups, subgroups, clients);
@@ -254,25 +252,22 @@ export default function WorkoutManager() {
       <li
         key={w.id}
         className={`wl__item ${selected ? 'wl__item--selected' : ''}`}
-        onClick={() => setPreviewWorkout(w)}
+        {...rowProps(w.id)}
       >
         <div className="wl__cell wl__cell--main">
           <input
             type="checkbox"
             className="wl__check"
-            checked={selected}
-            onChange={() => toggleSelected(w.id)}
-            onClick={e => e.stopPropagation()}
+            {...checkProps(w.id)}
             aria-label={`Seleccionar ${w.name}`}
           />
           <div className="wl__main-text">
-            {/* La tarjeta entera responde al ratón; con teclado se usa este
-                botón (Tab + Enter). */}
+            {/* Solo el nombre abre la vista previa; el resto marca la tarjeta. */}
             <div className="wl__name-row">
               <button
                 type="button"
                 className="wl__name"
-                onClick={e => { e.stopPropagation(); setPreviewWorkout(w); }}
+                onClick={() => setPreviewWorkout(w)}
               >
                 {w.name}
               </button>
@@ -298,7 +293,7 @@ export default function WorkoutManager() {
           <span className="wl__date-label">Creada el </span>
           <time dateTime={w.createdAt || undefined}>{w.createdAt ? formatDate(w.createdAt) : '—'}</time>
         </p>
-        <div className="wl__cell wl__actions" onClick={e => e.stopPropagation()}>
+        <div className="wl__cell wl__actions">
           <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignWorkoutIds([w.id])}>
             <Send size={14} strokeWidth={2} aria-hidden="true" />
             Asignar
@@ -384,6 +379,7 @@ export default function WorkoutManager() {
                 )}
                 <FilterSelect
                   size="sm"
+                  shield
                   className="wl__kind-filter"
                   placeholder="Tipo"
                   ariaLabel="Filtrar por tipo de sesión"
@@ -422,7 +418,8 @@ export default function WorkoutManager() {
                     workouts={visibleWorkouts}
                     chipsOf={w => workoutTagChips(w, groups, subgroups, clients)}
                     selectedIds={selectedIds}
-                    onToggle={toggleSelected}
+                    rowProps={rowProps}
+                    checkProps={checkProps}
                     onToggleAll={toggleSelectAllVisible}
                     onOpen={setPreviewWorkout}
                     onAssign={w => setAssignWorkoutIds([w.id])}

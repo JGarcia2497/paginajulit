@@ -3,12 +3,14 @@
 .st { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .st th { height: 26px; padding: 0 8px 0 0; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; text-align: left; color: var(--gray-600); }
 .st td { height: 31px; padding: 0 8px 0 0; font-size: 12.5px; color: var(--gray-600); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st tbody tr { cursor: pointer; }
+.st tbody tr { cursor: pointer; user-select: none; }
 .st tbody tr + tr td { border-top: 1px solid var(--gray-100); }
 .st tbody tr:hover td { background: var(--gray-50); }
 .st tbody tr.st__row--on td { background: var(--accent-soft); }
 .st__c-check { width: 40px; }
 .st .st__c-check { padding: 0 0 0 11px; line-height: 0; }
+.st thead .st__c-check { padding: 0; }
+.st thead .st__c-check label { display: flex; align-items: center; height: 100%; min-height: 26px; padding-left: 11px; cursor: pointer; }
 .st__c-check input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
 .st__c-name { width: 24%; }
 .st__c-group { width: 150px; }
@@ -57,7 +59,8 @@
   .st, .st thead, .st tbody { display: block; }
   .st thead tr { display: flex; align-items: center; height: 32px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
   .st thead th { width: auto; height: auto; border: 0; }
-  .st thead .st__c-check { width: 38px; padding-left: 10px; }
+  .st thead .st__c-check { width: 38px; }
+  .st thead .st__c-check label { min-height: 32px; padding-left: 10px; }
   .st thead th:nth-child(n + 3) { display: none; }
   .st tbody tr { display: grid; grid-template-columns: 38px auto minmax(0, 1fr) auto auto; grid-template-areas: 'check name name name date' 'check group desc act act'; align-items: center; padding: 4px 8px 2px 0; }
   .st tbody tr + tr { border-top: 1px solid var(--gray-200); }

@@ -46,13 +46,6 @@ function ChipMenu({ anchor, title, items, value, onChoose, onClose }) {
     el.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   }, []);
 
-  useEffect(() => {
-    const onDown = (e) => { if (!ref.current?.contains(e.target) && !anchor.contains(e.target)) onClose(false); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('touchstart', onDown);
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('touchstart', onDown); };
-  }, [anchor, onClose]);
-
   // La rueda sobre el menú nunca mueve la página: en los bordes se queda quieta.
   useEffect(() => {
     const el = ref.current;
@@ -79,7 +72,10 @@ function ChipMenu({ anchor, title, items, value, onChoose, onClose }) {
     else if (e.key === 'Enter' && i < 0 && shown[0]) { e.preventDefault(); onChoose(shown[0].key); }
   };
 
+  // La capa de debajo recoge el clic que cierra: no llega a la lista.
   return createPortal(
+    <>
+    <div className="gch__shield" aria-hidden="true" onClick={() => onClose(true)} />
     <div ref={ref} className="gch__menu" role="dialog" aria-label={title} style={pos} onKeyDown={onKey}>
       {items.length >= SEARCH_FROM ? (
         <div className="gch__search">
@@ -98,7 +94,8 @@ function ChipMenu({ anchor, title, items, value, onChoose, onClose }) {
         ))}
         {shown.length === 0 && <li className="gch__none">Sin resultados</li>}
       </ul>
-    </div>,
+    </div>
+    </>,
     document.body
   );
 }
@@ -118,7 +115,7 @@ export default function GroupChips({ sections, value, onChange, ariaLabel = 'Fil
   const mobile = useMediaQuery('(max-width: 768px)');
   const [fit, setFit] = useState(Infinity);
   const [open, setOpen] = useState(null); // { id, anchor }
-  const close = useCallback((refocus) => setOpen(o => { if (refocus) o?.anchor.focus(); return null; }), []);
+  const close = useCallback((refocus) => setOpen(o => { if (refocus) o?.anchor.focus({ preventScroll: true }); return null; }), []);
   const choose = (key) => { onChange(key); close(true); };
 
   const isFixed = (s) => s.key === 'all' || s.key === 'none' || s.clients;

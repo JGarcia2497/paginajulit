@@ -12,6 +12,7 @@
 .gch__chip--on .gch__n { color: var(--on-accent); }
 .gch__up { transform: rotate(180deg); }
 
+.gch__shield { position: fixed; inset: 0; z-index: 1199; }
 .gch__menu { position: fixed; z-index: 1200; display: flex; flex-direction: column; padding: 4px; background: var(--white); border: 1px solid var(--gray-200); border-radius: 8px; box-shadow: var(--shadow-lg); }
 .gch__menu-title { flex: none; margin: 0; padding: 4px 8px 2px; font-size: 11px; color: var(--gray-500); }
 .gch__search { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; margin: 2px 2px 4px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: 6px; color: var(--gray-500); }

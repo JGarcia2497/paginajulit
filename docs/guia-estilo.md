@@ -97,6 +97,9 @@ acaso".
 - Desplegar algo (una tarjeta, un grupo, un detalle) **no descoloca** lo
   demás: se despliega en su columna o encima (ventana, menú), nunca empujando
   las tarjetas de al lado.
+- **Listas con casillas** (Sesiones, Ciclos, Programas): el nombre abre y
+  cualquier otro punto de la fila o tarjeta la marca (`useRowSelection`). La
+  celda de la casilla mide 40 px y marca entera.
 - **Tarjetas de alto fijo** (Hoy): una tarjeta no crece con lo que lleva
   dentro ni mueve a las demás. Lo que no cabe, con scroll dentro
   (`ui/ScrollShadow`, cabecera fija y sombra abajo si queda más), y un icono

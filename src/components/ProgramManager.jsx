@@ -14,6 +14,7 @@ import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
+import { useRowSelection } from '../hooks/useRowSelection';
 import { buildFolderSections } from '../utils/folderSections';
 import { loadGroupCatalog, groupDisplayName, getTagIds, workoutTaggedWith } from '../utils/clientGroups';
 import { mondayOf } from '../utils/programSessions';
@@ -60,7 +61,7 @@ export default function ProgramManager() {
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState('recent');
   const [showAll, setShowAll] = useState(false);
-  const [selectedIds, setSelectedIds] = useState([]);
+  const { selectedIds, setSelectedIds, bind } = useRowSelection();
   const [folder, setFolder] = useState('all');
   const [view, setView] = useStoredState('julit.programas.vista', 'grid');
   const [openFolders, setOpenFolders] = useStoredState('julit.programas.gruposAbiertos', {});
@@ -144,8 +145,6 @@ export default function ProgramManager() {
     setSelectedIds([]);
   };
 
-  const toggleSelected = (id) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-
   const askCancel = (programId, list = null, teamList = null) => {
     const prog = programs.find(p => String(p.id) === String(programId));
     const target = list || looseOf(programId);
@@ -197,6 +196,7 @@ export default function ProgramManager() {
 
   const visible = showAll ? filtered : filtered.slice(0, PAGE_SIZE);
   const allVisibleSelected = visible.length > 0 && visible.every(p => selectedIds.includes(p.id));
+  const { rowProps, checkProps } = bind(visible);
 
   const trackRows = useMemo(() => assignments
     .filter(a => (a.status === 'active' || a.status === 'completed') && !teams.some(t => t.id === a.teamAssignmentId))
@@ -219,19 +219,17 @@ export default function ProgramManager() {
     const itsTeams = teamsOf(p.id);
     const sessions = sessionsOf(p);
     return (
-      <li key={p.id} className={`wl__item ${selected ? 'wl__item--selected' : ''}`} onClick={() => setPreviewProgram(p)}>
+      <li key={p.id} className={`wl__item ${selected ? 'wl__item--selected' : ''}`} {...rowProps(p.id)}>
         <div className="wl__cell wl__cell--main">
           <input
             type="checkbox"
             className="wl__check"
-            checked={selected}
-            onChange={() => toggleSelected(p.id)}
-            onClick={e => e.stopPropagation()}
+            {...checkProps(p.id)}
             aria-label={`Seleccionar ${p.name}`}
           />
           <div className="wl__main-text">
             <div className="wl__name-row">
-              <button type="button" className="wl__name" onClick={e => { e.stopPropagation(); setPreviewProgram(p); }}>
+              <button type="button" className="wl__name" onClick={() => setPreviewProgram(p)}>
                 {p.name || 'Sin nombre'}
               </button>
             </div>
@@ -256,7 +254,7 @@ export default function ProgramManager() {
             <span key={t.id} className="pm__team" title={`Lo tiene el equipo ${teamName(t)}`}> · <Users size={12} strokeWidth={2} aria-hidden="true" /> {teamName(t).split(' › ').pop()}</span>
           ))}
         </p>
-        <div className="wl__cell wl__actions" onClick={e => e.stopPropagation()}>
+        <div className="wl__cell wl__actions">
           <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignProgramIds([p.id])}>
             <Send size={14} strokeWidth={2} aria-hidden="true" />
             Asignar

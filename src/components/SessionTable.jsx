@@ -14,8 +14,9 @@ function shortDate(iso) {
 }
 
 /* Entrenamientos › Sesiones en lista: una sola tabla con filas de 31 px
-   separadas por líneas. En el móvil, dos líneas por sesión. */
-export default function SessionTable({ workouts, chipsOf, selectedIds, onToggle, onToggleAll, onOpen, onAssign, onEdit, onDuplicate, onPdf, onDelete }) {
+   separadas por líneas. En el móvil, dos líneas por sesión. El nombre abre la
+   vista previa; el resto de la fila la marca (hooks/useRowSelection.js). */
+export default function SessionTable({ workouts, chipsOf, selectedIds, rowProps, checkProps, onToggleAll, onOpen, onAssign, onEdit, onDuplicate, onPdf, onDelete }) {
   const allRef = useRef(null);
   const picked = workouts.filter(w => selectedIds.includes(w.id)).length;
   const all = workouts.length > 0 && picked === workouts.length;
@@ -30,7 +31,7 @@ export default function SessionTable({ workouts, chipsOf, selectedIds, onToggle,
       <table className="st">
         <thead>
           <tr>
-            <th className="st__c-check"><input ref={allRef} type="checkbox" checked={all} onChange={onToggleAll} aria-label="Seleccionar todas" title="Seleccionar todas" /></th>
+            <th className="st__c-check"><label title="Seleccionar todas"><input ref={allRef} type="checkbox" checked={all} onChange={onToggleAll} aria-label="Seleccionar todas" /></label></th>
             <th className="st__c-name">Sesión</th>
             <th className="st__c-group">Grupo</th>
             <th className="st__c-desc">Descripción</th>
@@ -43,11 +44,11 @@ export default function SessionTable({ workouts, chipsOf, selectedIds, onToggle,
             const chips = chipsOf(w);
             const on = selectedIds.includes(w.id);
             return (
-              <tr key={w.id} className={on ? 'st__row--on' : ''} onClick={() => onOpen(w)}>
-                <td className="st__c-check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={on} onChange={() => onToggle(w.id)} aria-label={`Seleccionar ${w.name}`} /></td>
+              <tr key={w.id} className={on ? 'st__row--on' : ''} {...rowProps(w.id)}>
+                <td className="st__c-check"><input type="checkbox" {...checkProps(w.id)} aria-label={`Seleccionar ${w.name}`} /></td>
                 <td className="st__c-name">
                   <span className="st__name-box">
-                    <button type="button" className="st__name" title={w.name} onClick={e => { e.stopPropagation(); onOpen(w); }}>{w.name}</button>
+                    <button type="button" className="st__name" title={w.name} onClick={() => onOpen(w)}>{w.name}</button>
                     <SessionKindTag kind={sessionKind(w.blocks, w.kindOverride)} />
                   </span>
                 </td>
@@ -61,7 +62,7 @@ export default function SessionTable({ workouts, chipsOf, selectedIds, onToggle,
                 </td>
                 <td className="st__c-desc" title={w.description || undefined}>{w.description}</td>
                 <td className="st__c-date"><time dateTime={w.createdAt || undefined}>{shortDate(w.createdAt)}</time></td>
-                <td className="st__c-act" onClick={e => e.stopPropagation()}>
+                <td className="st__c-act">
                   <span className="st__acts">
                     <button type="button" className="st__assign" onClick={() => onAssign(w)} aria-label={`Asignar ${w.name}`}><Send size={13} strokeWidth={2} aria-hidden="true" /> Asignar</button>
                     {icon(Pencil, 'Editar', w, onEdit)}

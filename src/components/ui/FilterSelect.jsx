@@ -21,6 +21,8 @@ import './FilterSelect.css';
      en pequeño). Sin ellas se pinta `label`.
    - clearable (por defecto sí): la ✕ para quitar lo elegido. En un
      formulario donde siempre hay que elegir algo, clearable={false}.
+   - shield: el clic que cierra el menú no llega a lo que hay debajo (listas
+     donde pulsar una fila la marca).
    - listHeight: alto máximo de la lista (por defecto 280 px).
 
    El menú se pinta en <body> con posición fija, para que no lo recorte un
@@ -49,6 +51,7 @@ export default function FilterSelect({
   renderValue = null,
   clearable = true,
   listHeight = 280,
+  shield = false,
   id,
 }) {
   const [open, setOpen] = useState(false);
@@ -162,8 +165,10 @@ export default function FilterSelect({
       if (menuRef.current?.contains(e.target)) return;
       place();
     };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('touchstart', onDown);
+    if (!shield) {
+      document.addEventListener('mousedown', onDown);
+      document.addEventListener('touchstart', onDown);
+    }
     window.addEventListener('resize', place);
     window.addEventListener('scroll', onScroll, true);
     return () => {
@@ -239,6 +244,7 @@ export default function FilterSelect({
         </button>
       )}
 
+      {open && pos && shield && createPortal(<div className="fsel__shield" aria-hidden="true" onClick={() => close(false)} />, document.body)}
       {open && pos && createPortal(
         <div
           ref={menuRef}

@@ -9,6 +9,7 @@ import TrainingTabs from './TrainingTabs';
 import CycleBuilderView from './CycleBuilderView';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
+import { useRowSelection } from '../hooks/useRowSelection';
 import { catalogPath } from '../utils/catalogLinks';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
 import { buildFolderSections } from '../utils/folderSections';
@@ -35,7 +36,7 @@ export default function CycleManager() {
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState('recent');
   const [showAll, setShowAll] = useState(false);
-  const [selectedIds, setSelectedIds] = useState([]);
+  const { selectedIds, setSelectedIds, bind } = useRowSelection();
 
   const [view, setView] = useStoredState('julit.ciclos.vista', 'grid');
   const [openFolders, setOpenFolders] = useStoredState('julit.ciclos.gruposAbiertos', {});
@@ -104,8 +105,6 @@ export default function CycleManager() {
     }
   };
 
-  const toggleSelected = (id) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-
   const clientFullName = (id) => {
     const c = clients.find(cl => String(cl.id) === String(id));
     return c ? `${c.firstName} ${c.lastName}` : null;
@@ -152,6 +151,7 @@ export default function CycleManager() {
 
   const visible = showAll ? filtered : filtered.slice(0, PAGE_SIZE);
   const allVisibleSelected = visible.length > 0 && visible.every(c => selectedIds.includes(c.id));
+  const { rowProps, checkProps } = bind(visible);
 
   if (editing) {
     return (
@@ -168,19 +168,17 @@ export default function CycleManager() {
     const selected = selectedIds.includes(c.id);
     const structure = `${c.weeks} sem. × ${c.perWeek} · ${totalOccurrences(c)} apariciones`;
     return (
-      <li key={c.id} className={`wl__item ${selected ? 'wl__item--selected' : ''}`} onClick={() => setEditing(c)}>
+      <li key={c.id} className={`wl__item ${selected ? 'wl__item--selected' : ''}`} {...rowProps(c.id)}>
         <div className="wl__cell wl__cell--main">
           <input
             type="checkbox"
             className="wl__check"
-            checked={selected}
-            onChange={() => toggleSelected(c.id)}
-            onClick={e => e.stopPropagation()}
+            {...checkProps(c.id)}
             aria-label={`Seleccionar ${c.name}`}
           />
           <div className="wl__main-text">
             <div className="wl__name-row">
-              <button type="button" className="wl__name" onClick={e => { e.stopPropagation(); setEditing(c); }}>
+              <button type="button" className="wl__name" onClick={() => setEditing(c)}>
                 {c.name || 'Sin nombre'}
               </button>
             </div>
@@ -201,7 +199,7 @@ export default function CycleManager() {
           {c.objective || c.description || 'Sin descripción'}
         </p>
         <p className="wl__cell wl__date">{structure}</p>
-        <div className="wl__cell wl__actions" onClick={e => e.stopPropagation()}>
+        <div className="wl__cell wl__actions">
           <button type="button" className="wl__btn wl__btn--primary" onClick={() => setEditing(c)}>
             <Pencil size={14} strokeWidth={2} aria-hidden="true" />
             Editar
