@@ -70,6 +70,7 @@ seguridad va en `firestore.rules`:
   Cada pantalla se carga con `React.lazy`, dentro de un `ErrorBoundary`.
 - Lista de sesiones (fase 16-17 · parte 3): `SessionTable` (una tabla, filas de 31 px; en el móvil dos líneas por sesión; a 1280×550 se ven 12) con la vista de tarjetas como opción (`julit.sesiones.vistaLista`). Los grupos se filtran con `ui/GroupChips` (una sola fila; los que no caben, en "Más"; menú con scroll propio), alimentado por `buildFolderSections`. El panel lateral `WorkoutFolders` queda solo en Ciclos y Programas.
 - Marcar en las listas de Entrenamientos (fase 18): `hooks/useRowSelection.js`, común a Sesiones, Ciclos y Programas, en lista y en tarjetas. Solo el nombre abre; el resto de la fila o tarjeta la marca (Mayús + clic, el tramo). Los menús que se abren encima de una lista así llevan una capa (`gch__shield`; `shield` en `FilterSelect`) que recoge el clic que los cierra.
+- Duplicar sesiones (fase 18): una o varias, con `duplicateWorkouts` de `WorkoutManager` (de la última a la primera, para que `createdAt` conserve el orden). Las copias salen arriba (`fresh`) hasta que cambia un filtro o el orden. La fecha de creación, siempre dd/mm/aaaa.
 - Catálogos (categorías de ejercicios, tests, grupos/etiquetas): se
   gestionan en Ajustes → Catálogos; el resto de pantallas enlaza allí con
   `catalogPath()` de `src/utils/catalogLinks.js`. Excepción: las categorías

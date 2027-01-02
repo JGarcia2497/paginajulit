@@ -2,28 +2,20 @@ import { useEffect, useRef } from 'react';
 import { Copy, FileDown, Pencil, Send, Trash2, User } from 'lucide-react';
 import { SessionKindTag } from './ui/SessionKind';
 import { sessionKind } from '../utils/blockTypes';
+import { formatDate } from '../utils/dateUtils';
 import './SessionTable.css';
-
-/* "28/12"; con el año ("28/12/25") si no es el actual. */
-function shortDate(iso) {
-  const d = iso ? new Date(iso) : null;
-  if (!d || Number.isNaN(d.getTime())) return '';
-  const two = (n) => String(n).padStart(2, '0');
-  const year = d.getFullYear() === new Date().getFullYear() ? '' : `/${two(d.getFullYear() % 100)}`;
-  return `${two(d.getDate())}/${two(d.getMonth() + 1)}${year}`;
-}
 
 /* Entrenamientos › Sesiones en lista: una sola tabla con filas de 31 px
    separadas por líneas. En el móvil, dos líneas por sesión. El nombre abre la
    vista previa; el resto de la fila la marca (hooks/useRowSelection.js). */
-export default function SessionTable({ workouts, chipsOf, selectedIds, rowProps, checkProps, onToggleAll, onOpen, onAssign, onEdit, onDuplicate, onPdf, onDelete }) {
+export default function SessionTable({ workouts, chipsOf, selectedIds, rowProps, checkProps, onToggleAll, onOpen, onAssign, onEdit, onDuplicate, onPdf, onDelete, duplicating }) {
   const allRef = useRef(null);
   const picked = workouts.filter(w => selectedIds.includes(w.id)).length;
   const all = workouts.length > 0 && picked === workouts.length;
   useEffect(() => { if (allRef.current) allRef.current.indeterminate = picked > 0 && !all; }, [picked, all]);
 
-  const icon = (Icon, label, w, fn) => (
-    <button type="button" className="st__icon" onClick={() => fn(w)} title={label} aria-label={`${label}: ${w.name}`}><Icon size={15} strokeWidth={1.75} aria-hidden="true" /></button>
+  const icon = (Icon, label, w, fn, disabled = false) => (
+    <button type="button" className="st__icon" disabled={disabled} onClick={() => fn(w)} title={label} aria-label={`${label}: ${w.name}`}><Icon size={15} strokeWidth={1.75} aria-hidden="true" /></button>
   );
 
   return (
@@ -61,12 +53,12 @@ export default function SessionTable({ workouts, chipsOf, selectedIds, rowProps,
                   )}
                 </td>
                 <td className="st__c-desc" title={w.description || undefined}>{w.description}</td>
-                <td className="st__c-date"><time dateTime={w.createdAt || undefined}>{shortDate(w.createdAt)}</time></td>
+                <td className="st__c-date"><time dateTime={w.createdAt || undefined}>{w.createdAt ? formatDate(w.createdAt) : ''}</time></td>
                 <td className="st__c-act">
                   <span className="st__acts">
                     <button type="button" className="st__assign" onClick={() => onAssign(w)} aria-label={`Asignar ${w.name}`}><Send size={13} strokeWidth={2} aria-hidden="true" /> Asignar</button>
                     {icon(Pencil, 'Editar', w, onEdit)}
-                    {icon(Copy, 'Duplicar', w, onDuplicate)}
+                    {icon(Copy, 'Duplicar', w, onDuplicate, duplicating)}
                     {icon(FileDown, 'Descargar PDF', w, onPdf)}
                     {icon(Trash2, 'Borrar', w, onDelete)}
                   </span>

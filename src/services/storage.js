@@ -845,8 +845,9 @@ export const storage = {
 
     const cloned = {
       name: `[Copia] - ${workout.name}`,
-      description: workout.description,
-      estimatedDurationMinutes: workout.estimatedDurationMinutes,
+      description: workout.description || '',
+      // Las sesiones antiguas pueden no tener duración; Firestore rechaza undefined.
+      ...(workout.estimatedDurationMinutes !== undefined ? { estimatedDurationMinutes: workout.estimatedDurationMinutes } : {}),
       tags: workout.tags || null,
       kindOverride: workout.kindOverride || null,
       // Ids nuevos para bloques y ejercicios: son dos entrenamientos

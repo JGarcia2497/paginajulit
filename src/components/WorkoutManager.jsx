@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { useAuth } from '../contexts/AuthProvider';
@@ -123,14 +123,50 @@ export default function WorkoutManager() {
     setShowBuilder(true);
   };
 
-  const handleDuplicateWorkout = async (w) => {
-    try {
-      const cloned = await storage.duplicateWorkout(w.id);
-      setWorkouts(prev => [cloned, ...prev]);
-      setPreviewWorkout(null);
-    } catch (err) {
-      toast.error(err.message);
+  // Copias recién hechas: salen arriba, juntas y en el orden de los originales,
+  // hasta que se cambia un filtro o el orden (`key`).
+  const [fresh, setFresh] = useState({ key: '', ids: [] });
+  const listKey = JSON.stringify([folder, kindFilter, search.trim(), sortOrder]);
+  const [duplicating, setDuplicating] = useState(false);
+  const duplicatingRef = useRef(false); // frena el segundo clic aunque aún no se haya repintado
+
+  const duplicateWorkouts = async (list) => {
+    if (duplicatingRef.current || list.length === 0) return { copies: [], failed: [] };
+    duplicatingRef.current = true;
+    setDuplicating(true);
+    const copies = [];
+    const failed = [];
+    // De la última a la primera: así la primera es la más reciente y el orden
+    // se mantiene también al volver a entrar.
+    for (const w of [...list].reverse()) {
+      try {
+        copies.unshift(await storage.duplicateWorkout(w.id));
+      } catch (err) {
+        console.error(err);
+        failed.unshift(w.name);
+      }
     }
+    if (copies.length > 0) {
+      setWorkouts(prev => [...copies, ...prev]);
+      setFresh(prev => ({ key: listKey, ids: [...copies.map(c => c.id), ...(prev.key === listKey ? prev.ids : [])] }));
+      toast.success(copies.length === 1 ? '1 sesión duplicada' : `${copies.length} sesiones duplicadas`);
+    }
+    if (failed.length > 0) toast.error(`No se ${failed.length === 1 ? 'pudo' : 'pudieron'} duplicar: ${failed.join(', ')}`);
+    duplicatingRef.current = false;
+    setDuplicating(false);
+    return { copies, failed };
+  };
+
+  const handleDuplicateWorkout = async (w) => {
+    const { copies } = await duplicateWorkouts([w]);
+    if (copies.length > 0) setPreviewWorkout(null);
+  };
+
+  const handleBulkDuplicate = async () => {
+    // En el orden de la lista; las marcadas que el filtro esconde, al final.
+    const order = [...filteredWorkouts, ...workouts.filter(w => !filteredWorkouts.includes(w))];
+    const { copies } = await duplicateWorkouts(order.filter(w => selectedIds.includes(w.id)));
+    if (copies.length > 0) setSelectedIds(copies.map(c => c.id));
   };
 
   // Se actualiza el estado local en vez de volver a llamar a loadData():
@@ -224,10 +260,15 @@ export default function WorkoutManager() {
       const field = sortOrder === 'updated' ? 'updatedAt' : 'createdAt';
       sorted.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
     }
-    return sorted;
-  }, [workouts, search, sortOrder, folder, subgroups, kindFilter]);
+    const ids = fresh.key === listKey ? fresh.ids : [];
+    if (ids.length === 0) return sorted;
+    const byId = new Map(workouts.map(w => [w.id, w]));
+    return [...ids.map(id => byId.get(id)).filter(Boolean), ...sorted.filter(w => !ids.includes(w.id))];
+  }, [workouts, search, sortOrder, folder, subgroups, kindFilter, fresh, listKey]);
 
-  const visibleWorkouts = showAllWorkouts ? filteredWorkouts : filteredWorkouts.slice(0, WORKOUTS_PAGE_SIZE);
+  // Si se duplican muchas, se ven todas las copias.
+  const pageSize = Math.max(WORKOUTS_PAGE_SIZE, fresh.key === listKey ? fresh.ids.length : 0);
+  const visibleWorkouts = showAllWorkouts ? filteredWorkouts : filteredWorkouts.slice(0, pageSize);
 
   if (showBuilder) {
     return (
@@ -302,7 +343,7 @@ export default function WorkoutManager() {
             <Pencil size={14} strokeWidth={2} aria-hidden="true" />
             Editar
           </button>
-          <button type="button" className="wl__btn" onClick={() => handleDuplicateWorkout(w)} title="Crear una copia de esta sesión">
+          <button type="button" className="wl__btn" onClick={() => handleDuplicateWorkout(w)} disabled={duplicating} title="Crear una copia de esta sesión">
             <Copy size={14} strokeWidth={2} aria-hidden="true" />
             Duplicar
           </button>
@@ -366,7 +407,8 @@ export default function WorkoutManager() {
                 <div className="wl__bulk">
                   <span>{selectedIds.length} seleccionada{selectedIds.length === 1 ? '' : 's'}</span>
                   <button type="button" className="wl__btn wl__btn--primary" onClick={() => setAssignWorkoutIds(selectedIds)}>Asignar</button>
-                  <button type="button" className="wl__btn wl__btn--danger" onClick={handleBulkDeleteWorkouts}>Borrar</button>
+                  <button type="button" className="wl__btn" onClick={handleBulkDuplicate} disabled={duplicating}>{duplicating ? 'Duplicando…' : 'Duplicar'}</button>
+                  <button type="button" className="wl__btn wl__btn--danger" onClick={handleBulkDeleteWorkouts} disabled={duplicating}>Borrar</button>
                   <button type="button" className="wl__btn wl__btn--icon" onClick={() => setSelectedIds([])} title="Quitar la selección" aria-label="Quitar la selección"><X size={15} strokeWidth={2} aria-hidden="true" /></button>
                 </div>
               ) : (
@@ -425,6 +467,7 @@ export default function WorkoutManager() {
                     onAssign={w => setAssignWorkoutIds([w.id])}
                     onEdit={handleOpenEdit}
                     onDuplicate={handleDuplicateWorkout}
+                    duplicating={duplicating}
                     onPdf={handleDownloadTemplatePdf}
                     onDelete={w => handleDeleteWorkout(w.id, w.name)}
                   />
@@ -434,9 +477,9 @@ export default function WorkoutManager() {
                   </ul>
                 )}
 
-                {!showAllWorkouts && filteredWorkouts.length > WORKOUTS_PAGE_SIZE && (
+                {!showAllWorkouts && filteredWorkouts.length > pageSize && (
                   <button type="button" className="wl__btn wl__more" onClick={() => setShowAllWorkouts(true)}>
-                    Ver todas ({filteredWorkouts.length - WORKOUTS_PAGE_SIZE} más)
+                    Ver todas ({filteredWorkouts.length - pageSize} más)
                   </button>
                 )}
               </>

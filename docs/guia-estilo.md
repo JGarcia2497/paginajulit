@@ -119,6 +119,7 @@ acaso".
 - **Sin grupos ni desplegables vacíos**: si no hay nada que enseñar, no se
   pinta el contenedor.
 - **Estados de vacío de una sola línea** ("No hay sesiones esta semana.").
+- Fecha de creación en una lista: completa, dd/mm/aaaa, aunque sea de este año.
 - Fechas: "lun 14 dic", "hoy", "ayer", "hace 3 días". Sin horas en las
   sesiones (`scheduledAt` es `AAAA-MM-DD`).
 
