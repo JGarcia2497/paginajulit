@@ -2,13 +2,11 @@ import { useCallback, useEffect, useRef } from 'react';
 
 /*
  * Aviso de cambios sin guardar en los constructores (entrenamientos y
- * programas). El constructor es un estado dentro de la pestaña, no una ruta,
- * así que salir de él por cualquier camino lo desmonta y se pierde lo hecho.
+ * programas): salir de él por cualquier camino lo desmonta y se pierde lo hecho.
  *
  * - El propio constructor usa confirmLeave() en su botón "Salir".
- * - Quien puede desmontarlo desde fuera (pestañas de la barra superior,
- *   cerrar sesión, botones Entrenamientos/Programas) llama antes a
- *   confirmDiscardUnsaved().
+ * - Cualquier cambio de ruta (menú, atrás y adelante del navegador) pasa por
+ *   useBrowserBack, que llama a confirmDiscardUnsaved(). Cerrar sesión, también.
  * - Cerrar o recargar la pestaña del navegador lo cubre "beforeunload".
  */
 

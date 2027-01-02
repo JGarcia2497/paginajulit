@@ -42,7 +42,7 @@ export default function CatalogSettings() {
             type="button"
             className={`settings__segment ${section === id ? 'settings__segment--active' : ''}`}
             aria-pressed={section === id}
-            onClick={() => setParams({ catalogo: id }, { replace: true })}
+            onClick={() => { if (id !== section) setParams({ catalogo: id }); }}
           >
             {label}
           </button>

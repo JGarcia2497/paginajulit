@@ -6,6 +6,8 @@ import { confirmDiscardUnsaved } from './utils/unsavedChanges';
 import ErrorBoundary from './components/ErrorBoundary';
 import { syncTeamsOnOpen } from './services/teamSync';
 import { useThemeSync } from './hooks/useTheme';
+import { useBrowserBack } from './hooks/useBrowserBack';
+import { clearViewState } from './hooks/useViewState';
 import './App.css';
 
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -63,6 +65,7 @@ function CoachAppLayout() {
   const { userProfile, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  useBrowserBack();
 
   // Al abrir la web: quien haya entrado en un equipo (también por invitación)
   // recibe lo que le toca.
@@ -71,17 +74,17 @@ function CoachAppLayout() {
   // "/coach/workouts/programs" -> "workouts"; "/coach" (sin sufijo) -> ''
   const activeTab = location.pathname.split('/')[2] || '';
 
-  // Cambiar de pestaña o cerrar sesión desmonta el constructor abierto:
-  // si tiene cambios sin guardar, se pide confirmación antes.
-  // tabId puede llevar subruta ("settings/profile").
+  // tabId puede llevar subruta ("settings/profile"). Si hay cambios sin
+  // guardar, la confirmación la pide useBrowserBack al cambiar de ruta.
   const handleTabChange = (tabId) => {
     if (tabId === activeTab) return;
-    if (!confirmDiscardUnsaved()) return;
     navigate(`/coach/${tabId}`);
   };
 
   const handleLogout = () => {
-    if (confirmDiscardUnsaved()) logout();
+    if (!confirmDiscardUnsaved()) return;
+    clearViewState();
+    logout();
   };
 
   return (

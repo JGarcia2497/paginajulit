@@ -11,6 +11,8 @@ import GroupChips from './ui/GroupChips';
 import SessionTable from './SessionTable';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
+import { useViewState } from '../hooks/useViewState';
+import { useBuilderRoute } from '../hooks/useBuilderRoute';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { formatDate } from '../utils/dateUtils';
 import PageHeader from './ui/PageHeader';
@@ -37,18 +39,17 @@ export default function WorkoutManager() {
   const [workouts, setWorkouts] = useState([]);
 
   const [loading, setLoading] = useState(true);
-  const [showBuilder, setShowBuilder] = useState(false);
-  const [editingWorkout, setEditingWorkout] = useState(null);
+  const { builder, openNew, openEdit, close: closeBuilder } = useBuilderRoute('/coach/workouts/sessions', storage.getWorkoutById, 'Esa sesión ya no existe.');
 
   // Filtros
-  const [search, setSearch] = useState('');
-  const [kindFilter, setKindFilter] = useState(null);
-  const [sortOrder, setSortOrder] = useState('recent'); // 'recent' | 'name' | 'updated'
+  const [search, setSearch] = useViewState('sesiones.busqueda', '');
+  const [kindFilter, setKindFilter] = useViewState('sesiones.tipo', null);
+  const [sortOrder, setSortOrder] = useViewState('sesiones.orden', 'recent'); // 'recent' | 'name' | 'updated'
 
   // Listas compactas: por defecto solo se ven los primeros N, con opción
   // de desplegar el resto (la búsqueda ya permite llegar a cualquiera).
   const WORKOUTS_PAGE_SIZE = 24;
-  const [showAllWorkouts, setShowAllWorkouts] = useState(false);
+  const [showAllWorkouts, setShowAllWorkouts] = useViewState('sesiones.todas', false);
 
   // Selección múltiple: para poder asignar o borrar varios entrenamientos
   // de una sola vez en vez de fila por fila.
@@ -70,7 +71,7 @@ export default function WorkoutManager() {
   const [groups, setGroups] = useState([]);
   const [subgroups, setSubgroups] = useState([]);
   const [clients, setClients] = useState([]);
-  const [folder, setFolder] = useState('all'); // 'all' | 'none' | 'g:<id>' | 'c:<id>'
+  const [folder, setFolder] = useViewState('sesiones.grupo', 'all'); // 'all' | 'none' | 'g:<id>' | 'c:<id>'
 
   // Cargar datos
   const [errorMsg, setErrorMsg] = useState(null);
@@ -103,24 +104,16 @@ export default function WorkoutManager() {
   }, []);
 
   // --- CRUD Rutinas ---
-  const handleOpenCreate = () => {
-    setEditingWorkout(null);
-    setShowBuilder(true);
-  };
-
-  // "Crear sesión" desde otra pantalla (Hoy): /coach/workouts/sessions?nueva=1
-  const [searchParams, setSearchParams] = useSearchParams();
+  // Enlaces antiguos a "Crear sesión": /coach/workouts/sessions?nueva=1
+  const [searchParams] = useSearchParams();
   useEffect(() => {
     if (searchParams.get('nueva') !== '1') return;
-    setSearchParams({}, { replace: true });
-    handleOpenCreate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+    navigate('/coach/workouts/sessions/new', { replace: true });
+  }, [searchParams, navigate]);
 
   const handleOpenEdit = (w) => {
     setPreviewWorkout(null);
-    setEditingWorkout(w);
-    setShowBuilder(true);
+    openEdit(w.id);
   };
 
   // Copias recién hechas: salen arriba, juntas y en el orden de los originales,
@@ -270,14 +263,13 @@ export default function WorkoutManager() {
   const pageSize = Math.max(WORKOUTS_PAGE_SIZE, fresh.key === listKey ? fresh.ids.length : 0);
   const visibleWorkouts = showAllWorkouts ? filteredWorkouts : filteredWorkouts.slice(0, pageSize);
 
-  if (showBuilder) {
+  if (builder?.loading) return <p className="wl__state" role="status">Abriendo la sesión…</p>;
+  if (builder) {
     return (
       <WorkoutBuilderView
-        editingWorkout={editingWorkout}
-        onClose={() => {
-          setShowBuilder(false);
-          setEditingWorkout(null);
-        }}
+        key={builder.key}
+        editingWorkout={builder.item}
+        onClose={closeBuilder}
         onSave={loadData}
       />
     );
@@ -370,7 +362,7 @@ export default function WorkoutManager() {
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
               <span className="ph__btn-label">Grupos</span>
             </button>
-            <button type="button" className="ph__btn" onClick={handleOpenCreate}>
+            <button type="button" className="ph__btn" onClick={openNew}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
               Crear sesión
             </button>

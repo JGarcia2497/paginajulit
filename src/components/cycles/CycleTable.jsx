@@ -7,6 +7,7 @@ import SegmentedControl from '../ui/SegmentedControl';
 import { LOAD_TYPES, occurrences, cellKey, cellText, resolvedCellText, sessionLetter, recomputeCycle, setCellValue, clearCell, followRules, copyToFollowing, ruleText, weekVolume } from '../../utils/cycles';
 import { oneRmOf } from '../../utils/marks';
 import './CycleTable.css';
+import { useBackClose } from '../../hooks/useBackClose';
 
 /* Campo de la ventana de edición con sus botones − / +. Está definido FUERA
    de CellEditor a propósito: si se creara dentro, se volvería a montar en
@@ -77,6 +78,8 @@ function CellEditor({ anchor, row, cell, manual, label, onChange, onFillNext, on
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [anchor]);
+
+  useBackClose(onClose);
 
   const set = (patch) => onChange({ ...cell, ...patch });
   const num = (raw) => (raw === '' ? '' : Number(raw));

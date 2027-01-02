@@ -196,6 +196,12 @@ Igual en la web, el portal del deportista y el PDF:
   buscador, hasta 1000 px de ancho y el 85 % del alto, dos columnas en
   escritorio. Lo que se resuelve sale de la lista y la ventana sigue abierta.
 
+- El botón atrás del navegador cierra la ventana de encima y nada más. Con
+  `overlayCloseProps()` ya ocurre; un menú flotante o un formulario a pantalla
+  completa lleva `useBackClose()`.
+- Cambiar de pantalla o de pestaña es un paso del historial; los filtros, la
+  búsqueda y el mes no, pero se conservan al volver (`useViewState()`).
+
 ## 9. Comprobación antes de cada commit
 
 1. `npm run build` sin errores (y `npm run lint`).

@@ -9,6 +9,8 @@ import TrainingTabs from './TrainingTabs';
 import CycleBuilderView from './CycleBuilderView';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
+import { useViewState } from '../hooks/useViewState';
+import { useBuilderRoute } from '../hooks/useBuilderRoute';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { catalogPath } from '../utils/catalogLinks';
 import { loadGroupCatalog, getTagIds, workoutTaggedWith, groupDisplayName } from '../utils/clientGroups';
@@ -32,10 +34,10 @@ export default function CycleManager() {
   const [cycles, setCycles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-  const [editing, setEditing] = useState(null);     // null | 'new' | ciclo
-  const [search, setSearch] = useState('');
-  const [sortOrder, setSortOrder] = useState('recent');
-  const [showAll, setShowAll] = useState(false);
+  const { builder, openNew, openEdit, close: closeBuilder } = useBuilderRoute('/coach/workouts/cycles', storage.getCycleById, 'Ese ciclo ya no existe.');
+  const [search, setSearch] = useViewState('ciclos.busqueda', '');
+  const [sortOrder, setSortOrder] = useViewState('ciclos.orden', 'recent');
+  const [showAll, setShowAll] = useViewState('ciclos.todos', false);
   const { selectedIds, setSelectedIds, bind } = useRowSelection();
 
   const [view, setView] = useStoredState('julit.ciclos.vista', 'grid');
@@ -45,7 +47,7 @@ export default function CycleManager() {
   const [groups, setGroups] = useState([]);
   const [subgroups, setSubgroups] = useState([]);
   const [clients, setClients] = useState([]);
-  const [folder, setFolder] = useState('all');
+  const [folder, setFolder] = useViewState('ciclos.grupo', 'all');
 
   async function loadData() {
     try {
@@ -153,11 +155,13 @@ export default function CycleManager() {
   const allVisibleSelected = visible.length > 0 && visible.every(c => selectedIds.includes(c.id));
   const { rowProps, checkProps } = bind(visible);
 
-  if (editing) {
+  if (builder?.loading) return <p className="wl__state" role="status">Abriendo el ciclo…</p>;
+  if (builder) {
     return (
       <CycleBuilderView
-        editingCycle={editing === 'new' ? null : editing}
-        onClose={() => setEditing(null)}
+        key={builder.key}
+        editingCycle={builder.item}
+        onClose={closeBuilder}
         onSave={loadData}
       />
     );
@@ -178,7 +182,7 @@ export default function CycleManager() {
           />
           <div className="wl__main-text">
             <div className="wl__name-row">
-              <button type="button" className="wl__name" onClick={() => setEditing(c)}>
+              <button type="button" className="wl__name" onClick={() => openEdit(c.id)}>
                 {c.name || 'Sin nombre'}
               </button>
             </div>
@@ -200,7 +204,7 @@ export default function CycleManager() {
         </p>
         <p className="wl__cell wl__date">{structure}</p>
         <div className="wl__cell wl__actions">
-          <button type="button" className="wl__btn wl__btn--primary" onClick={() => setEditing(c)}>
+          <button type="button" className="wl__btn wl__btn--primary" onClick={() => openEdit(c.id)}>
             <Pencil size={14} strokeWidth={2} aria-hidden="true" />
             Editar
           </button>
@@ -228,7 +232,7 @@ export default function CycleManager() {
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
               <span className="ph__btn-label">Grupos</span>
             </button>
-            <button type="button" className="ph__btn" onClick={() => setEditing('new')}>
+            <button type="button" className="ph__btn" onClick={() => openNew()}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
               Crear ciclo
             </button>

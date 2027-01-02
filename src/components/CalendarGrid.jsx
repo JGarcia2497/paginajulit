@@ -2,6 +2,7 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import './CalendarGrid.css';
 import { toDateKey } from '../utils/dateUtils';
 import { sessionState, sessionStateColor, sessionStateLabel } from '../utils/sessionStatus';
+import { useBackClose } from '../hooks/useBackClose';
 
 const DAYS_OF_WEEK = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -296,6 +297,8 @@ export const CalendarGrid = ({
       </div>
     );
   };
+
+  useBackClose(() => setExpanded(null), !!expanded);
 
   const eventosDesplegados = expanded
     ? events.filter(e => e.date === expanded.dateStr)

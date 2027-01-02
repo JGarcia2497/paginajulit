@@ -14,6 +14,8 @@ import TrainingTabs from './TrainingTabs';
 import { catalogPath } from '../utils/catalogLinks';
 import { workoutTagChips } from '../utils/workoutTags';
 import { useStoredState } from '../hooks/useStoredState';
+import { useViewState } from '../hooks/useViewState';
+import { useBuilderRoute } from '../hooks/useBuilderRoute';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { buildFolderSections } from '../utils/folderSections';
 import { loadGroupCatalog, groupDisplayName, getTagIds, workoutTaggedWith } from '../utils/clientGroups';
@@ -54,15 +56,14 @@ export default function ProgramManager() {
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-  const [showBuilder, setShowBuilder] = useState(false);
-  const [editingProgram, setEditingProgram] = useState(null);
+  const { builder, openNew, openEdit, close: closeBuilder } = useBuilderRoute('/coach/workouts/programs', storage.getProgramById, 'Ese programa ya no existe.');
   const [previewProgram, setPreviewProgram] = useState(null);
 
-  const [search, setSearch] = useState('');
-  const [sortOrder, setSortOrder] = useState('recent');
-  const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useViewState('programas.busqueda', '');
+  const [sortOrder, setSortOrder] = useViewState('programas.orden', 'recent');
+  const [showAll, setShowAll] = useViewState('programas.todos', false);
   const { selectedIds, setSelectedIds, bind } = useRowSelection();
-  const [folder, setFolder] = useState('all');
+  const [folder, setFolder] = useViewState('programas.grupo', 'all');
   const [view, setView] = useStoredState('julit.programas.vista', 'grid');
   const [openFolders, setOpenFolders] = useStoredState('julit.programas.gruposAbiertos', {});
   const [foldersCollapsed, setFoldersCollapsed] = useStoredState('julit.programas.panelPlegado', false);
@@ -103,12 +104,9 @@ export default function ProgramManager() {
   // Los que lo tienen por su equipo cuentan con el equipo, no uno a uno.
   const looseOf = (programId) => activeOf(programId).filter(a => !teams.some(t => t.id === a.teamAssignmentId));
 
-  const handleOpenCreate = () => { setEditingProgram(null); setShowBuilder(true); };
-  const handleOpenEdit = async (p) => {
-    const full = await storage.getProgramById(p.id);
+  const handleOpenEdit = (p) => {
     setPreviewProgram(null);
-    setEditingProgram(full);
-    setShowBuilder(true);
+    openEdit(p.id);
   };
 
   const handleDuplicate = async (p) => {
@@ -202,11 +200,13 @@ export default function ProgramManager() {
     .filter(a => (a.status === 'active' || a.status === 'completed') && !teams.some(t => t.id === a.teamAssignmentId))
     .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), [assignments, teams]);
 
-  if (showBuilder) {
+  if (builder?.loading) return <p className="wl__state" role="status">Abriendo el programa…</p>;
+  if (builder) {
     return (
       <ProgramBuilderView
-        editingProgram={editingProgram}
-        onClose={() => { setShowBuilder(false); setEditingProgram(null); }}
+        key={builder.key}
+        editingProgram={builder.item}
+        onClose={closeBuilder}
         onSave={loadData}
       />
     );
@@ -291,7 +291,7 @@ export default function ProgramManager() {
               <Tags size={16} strokeWidth={2} aria-hidden="true" />
               <span className="ph__btn-label">Grupos</span>
             </button>
-            <button type="button" className="ph__btn" onClick={handleOpenCreate}>
+            <button type="button" className="ph__btn" onClick={openNew}>
               <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
               Crear programa
             </button>

@@ -341,7 +341,7 @@ export default function TodayDashboard() {
               <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
               <span className="ph__btn-label">Invitar cliente</span>
             </button>
-            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate('/coach/workouts/sessions?nueva=1')} title="Crear sesión">
+            <button type="button" className="ph__btn ph__btn--ghost" onClick={() => navigate('/coach/workouts/sessions/new')} title="Crear sesión">
               <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
               <span className="ph__btn-label">Crear sesión</span>
             </button>

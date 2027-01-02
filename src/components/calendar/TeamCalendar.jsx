@@ -4,6 +4,7 @@ import { storage } from '../../services/storage';
 import { useAuth } from '../../contexts/AuthProvider';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useStoredState } from '../../hooks/useStoredState';
+import { useViewState } from '../../hooks/useViewState';
 import { useHolidays } from '../../hooks/useHolidays';
 import { toDateKey } from '../../utils/dateUtils';
 import { SESSION_STATES, SESSION_STATE_ORDER, isReschedulable } from '../../utils/sessionStatus';
@@ -57,16 +58,16 @@ export default function TeamCalendar({
   const setView = (v) => setPrefs({ view: v, range });
   const setRange = (r) => setPrefs({ view, range: r });
 
-  const [anchor, setAnchor] = useState(todayKey);
+  const [anchor, setAnchor] = useViewState(`${storageKey}.fecha`, todayKey, { perEntry: true });
   const [clients, setClients] = useState(null);
   const [events, setEvents] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [programData, setProgramData] = useState({ pas: [], programs: [] });
   const [catalog, setCatalog] = useState({ groups: [], subgroups: [] });
-  const [groupId, setGroupId] = useState(null);
-  const [query, setQuery] = useState('');
-  const [clientId, setClientId] = useState(null);
+  const [groupId, setGroupId] = useViewState(`${storageKey}.grupo`, null);
+  const [query, setQuery] = useViewState(`${storageKey}.busqueda`, '');
+  const [clientId, setClientId] = useViewState(`${storageKey}.cliente`, null);
   const [assign, setAssign] = useState(null); // { clientId, date }
   const [dayOpen, setDayOpen] = useState(null); // { day, rect }
   const request = useRef(0);

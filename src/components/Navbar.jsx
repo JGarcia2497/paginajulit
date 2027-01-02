@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { House, Users, CalendarDays, Dumbbell, Library, Settings, Ellipsis, LogOut, X, Sun, Moon } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import './Navbar.css';
+import { useBackClose } from '../hooks/useBackClose';
 
 // Orden del menú. "short" es la etiqueta de la barra inferior del móvil.
 // "mobile: 'more'" va dentro del botón "Más" en vez de en la barra.
@@ -44,6 +45,8 @@ export default function Navbar({ activeTab, onTabChange, onLogout, profile }) {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [moreOpen]);
+
+  useBackClose(() => setMoreOpen(false), moreOpen);
 
   const go = (tabId) => {
     setMoreOpen(false);

@@ -3,7 +3,7 @@ import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
 import { firestoreService } from '../services/firestoreService';
 import { formatDate } from '../utils/dateUtils';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Tags, Plus, ArrowLeft, Pencil, Trash2, Search, X, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import ClientHistory from './history/ClientHistory';
@@ -28,6 +28,7 @@ import ClientStateChip from './ui/ClientStateChip';
 import ClientStateDialog from './ClientStateDialog';
 import MessageButtons from './ui/MessageButtons';
 import { useStoredState } from '../hooks/useStoredState';
+import { useViewState } from '../hooks/useViewState';
 import { toDateKey } from '../utils/dateUtils';
 import { useAuth } from '../contexts/AuthProvider';
 import { loadGroupCatalog, getClientGroupIds, getClientSubgroupIds, clientInGroup, groupDisplayName } from '../utils/clientGroups';
@@ -76,7 +77,8 @@ function ClientDetail({
   reloadKey,
   onChangeState,
   neighbors = null,
-  onNavigate
+  onNavigate,
+  onMissing
 }) {
   const { userProfile } = useAuth();
 
@@ -103,12 +105,16 @@ function ClientDetail({
   // Se abre en Seguimiento. Los ids antiguos (resumen, programas) siguen valiendo.
   const requestedTab = { resumen: 'seguimiento', programas: 'historial' }[tabParams.get('tab')] || tabParams.get('tab') || legacyTab || 'seguimiento';
   const activeTab = TABS.some(t => t.id === requestedTab) ? requestedTab : 'seguimiento';
-  const setActiveTab = (id) => setTabParams(prev => {
-    const next = new URLSearchParams(prev);
-    next.delete('pestana');
-    if (id === 'seguimiento') next.delete('tab'); else next.set('tab', id);
-    return next;
-  }, { replace: true });
+  const { state: navState } = useLocation(); // lista de las flechas ‹ ›
+  const setActiveTab = (id) => {
+    if (id === activeTab) return;
+    setTabParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('pestana');
+      if (id === 'seguimiento') next.delete('tab'); else next.set('tab', id);
+      return next;
+    }, { state: navState });
+  };
   // Valoraciones del cliente ({ id, list, error }): las usan la cabecera
   // (deporte y posición de la última), la línea de las pestañas y Valoración.
   const [assessmentData, setAssessmentData] = useState(null);
@@ -153,7 +159,8 @@ function ClientDetail({
         storage.getWorkoutAssignments(clientId),
         storage.getWorkoutResults(clientId),
       ]);
-      if (!alive || !c) return;
+      if (!alive) return;
+      if (!c) { onMissing(); return; }
       setClient(c);
       setWorkouts(assigns);
       setResults(res);
@@ -506,9 +513,9 @@ export default function ClientManager() {
   const [subgroups, setSubgroups] = useState([]);
 
   /* Búsqueda, filtros y ordenación */
-  const [search, setSearch] = useState('');
-  const [selectedGroupFilter, setSelectedGroupFilter] = useState('Todos');
-  const [selectedCoachFilter, setSelectedCoachFilter] = useState('Todos');
+  const [search, setSearch] = useViewState('clientes.busqueda', '');
+  const [selectedGroupFilter, setSelectedGroupFilter] = useViewState('clientes.grupo', 'Todos');
+  const [selectedCoachFilter, setSelectedCoachFilter] = useViewState('clientes.entrenador', 'Todos');
   // Estado: por defecto solo Activos (los de pausa o baja se ven con este filtro).
   const [stateFilter, setStateFilter] = useStoredState('julit.clientes.estado', 'all');
   const [stateChange, setStateChange] = useState(null); // { client, state }
@@ -524,22 +531,18 @@ export default function ClientManager() {
      pantallas (Hoy) puedan abrir una ficha concreta y "atrás" la cierre. */
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedClientId = searchParams.get('cliente');
-  const setSelectedClientId = (id) => {
-    setSearchParams(id ? { cliente: String(id) } : {});
-    if (!id) setNavList(null);
-  };
-  // Orden de la lista desde la que se abrió la ficha (para las flechas ‹ ›).
-  // Con un enlace directo no hay lista y no hay flechas.
-  const [navList, setNavList] = useState(null);
-  const openFromList = (id) => {
-    setNavList(filteredClients.map(c => String(c.id)));
-    setSelectedClientId(id);
-  };
+  const closeClient = (options) => setSearchParams({}, options);
+  // Orden de la lista desde la que se abrió la ficha (para las flechas ‹ ›):
+  // viaja en el historial, así sigue ahí con atrás y adelante. Con un enlace
+  // directo no hay lista y no hay flechas.
+  const { state: navState } = useLocation();
+  const navList = navState?.navList || null;
+  const openFromList = (id) => setSearchParams({ cliente: String(id) }, { state: { navList: filteredClients.map(c => String(c.id)) } });
   const goToClient = (id) => setSearchParams(prev => {
     const next = new URLSearchParams(prev);
     next.set('cliente', String(id));
     return next;
-  });
+  }, { state: navState });
 
   /* Modales */
   const [showModal, setShowModal] = useState(false);
@@ -890,7 +893,7 @@ export default function ClientManager() {
     setClients(prev => prev.filter(c => c.id !== deletingClient.id));
     
     if (selectedClientId === String(deletingClient.id)) {
-      setSelectedClientId(null);
+      closeClient({ replace: true }); // atrás no vuelve a una ficha borrada
     }
     setDeletingClient(null);
   };
@@ -901,7 +904,8 @@ export default function ClientManager() {
       {selectedClientId ? (
         <ClientDetail
           clientId={selectedClientId}
-          onClose={() => setSelectedClientId(null)}
+          onClose={() => closeClient()}
+          onMissing={() => { toast.error('Esa ficha ya no existe.'); closeClient({ replace: true }); }}
           onEdit={handleOpenEditModal}
           onDelete={handleDeleteClientClick}
           onChangeState={handleChangeState}

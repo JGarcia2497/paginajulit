@@ -23,6 +23,7 @@ import { FieldSafeMouseSensor, FieldSafeTouchSensor, MOUSE_OPTIONS, TOUCH_OPTION
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import PanelResizer from './builder/PanelResizer';
 import { usePanelWidth } from './builder/usePanelWidth';
+import { useBackClose } from '../hooks/useBackClose';
 import FilterSelect from './ui/FilterSelect';
 import { occurrenceLabel, occurrenceAt, normalizeCycle, cellText, cellKey } from '../utils/cycles';
 import ExercisePanel, { ExerciseThumb } from './builder/ExercisePanel';
@@ -402,6 +403,8 @@ export default function WorkoutBuilderView({
   const handleExit = () => {
     if (confirmLeave()) onClose();
   };
+  // La copia de una sesión no tiene ruta: atrás la cierra como una ventana.
+  useBackClose(handleExit, !!onSaveCopy);
 
   // Bloque seleccionado: el último en el que se ha hecho clic o se está
   // editando. Ahí van los ejercicios del "+" y debajo de él los bloques nuevos.

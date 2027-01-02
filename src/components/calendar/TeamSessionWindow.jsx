@@ -12,6 +12,7 @@ import { clientFullName, formatLongDay, formatShortDay } from '../today/todayUti
 import SessionCopyEditor from './SessionCopyEditor';
 import { personActionsFor, usePersonSession } from './usePersonSession';
 import './TeamSession.css';
+import { useBackClose } from '../../hooks/useBackClose';
 
 const WIDTH = 340;
 const MARGIN = 8;
@@ -86,6 +87,7 @@ export default function TeamSessionWindow({ event, rect, startInMove = false, ho
       document.removeEventListener('touchstart', onDown);
     };
   }, [onClose, busy, blocked]);
+  useBackClose(() => { if (!busy) onClose(); });
   useEffect(() => { if (mode === 'move') ref.current?.querySelector('input')?.focus(); }, [mode, data.state]);
 
   const run = async (job, done, fail) => {

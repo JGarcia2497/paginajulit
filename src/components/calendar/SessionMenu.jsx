@@ -4,6 +4,7 @@ import { CalendarClock, CircleSlash, ExternalLink, Dumbbell, Replace, RotateCcw,
 import { SESSION_STATES, isReschedulable } from '../../utils/sessionStatus';
 import { formatShortDay } from '../today/todayUtils';
 import './SessionMenu.css';
+import { useBackClose } from '../../hooks/useBackClose';
 
 const WIDTH = 260;
 const MARGIN = 8;
@@ -94,6 +95,7 @@ export default function SessionMenu({
     }
   };
 
+  useBackClose(onClose);
   return createPortal(
     <div
       ref={ref}

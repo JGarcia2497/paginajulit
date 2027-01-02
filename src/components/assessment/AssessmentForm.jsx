@@ -8,6 +8,7 @@ import {
   latestAssessment, draftAssessment, todayKey, parseQuantValue, assessmentForEdit, quantForNew,
 } from '../../utils/assessments';
 import './assessment.css';
+import { useBackClose } from '../../hooks/useBackClose';
 
 /* Formulario "Crear valoración" (fase 15): 4 partes que caben en la pantalla.
    Las casillas de texto se reparten el alto que queda y tienen scroll dentro.
@@ -201,6 +202,8 @@ export default function AssessmentForm({ client, options, onClose, onSaved }) {
     if (docRef.current?.id && docRef.current.status === 'draft') toast.success('Borrador guardado: puedes seguir cuando quieras');
     onClose(true);
   };
+
+  useBackClose(() => { if (!saving) close(); });
 
   const finish = async () => {
     if (saving) return;

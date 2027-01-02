@@ -92,7 +92,7 @@ export function TodayCardWindow({ card, blocked, onClose }) {
 
   const overlay = overlayCloseProps(onClose);
   return (
-    <div className="el__modal-overlay tcwin__overlay" role="dialog" aria-modal="true" aria-labelledby="tcwin-title"
+    <div ref={overlay.ref} className="el__modal-overlay tcwin__overlay" role="dialog" aria-modal="true" aria-labelledby="tcwin-title"
       onMouseDown={(e) => { if (blocked) e.currentTarget.dataset.pressedOnOverlay = ''; else overlay.onMouseDown(e); }} onClick={overlay.onClick}>
       <div className="el__modal tcwin" ref={ref} tabIndex={-1}>
         <header className="tcwin__head">

@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
+import { overlayCloseProps } from '../utils/overlayClose';
+import { useViewState } from '../hooks/useViewState';
 import { firestoreService } from '../services/firestoreService';
 import { storage } from '../services/storage';
 import { toast } from '../utils/toast';
@@ -111,7 +113,7 @@ function LinkClientModal({ user, onClose, onLinked }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="lk-title"
-      onClick={e => e.target === e.currentTarget && onClose()}
+      {...overlayCloseProps(onClose)}
     >
       <div className="el__modal lk__modal">
         <div className="el__modal-header">
@@ -223,7 +225,7 @@ export default function UserManager() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [filterRole, setFilterRole] = useState('all');
+  const [filterRole, setFilterRole] = useViewState('usuarios.rol', 'all');
   const [linkingUser, setLinkingUser] = useState(null);
   const [clients, setClients] = useState([]);
   const [notice, setNotice] = useState(null);

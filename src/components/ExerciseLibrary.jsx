@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useViewState } from '../hooks/useViewState';
 import { storage, KEYS } from '../services/storage';
 import { toast } from '../utils/toast';
 import { getYouTubeThumbnail, getYouTubeEmbedUrl, isYouTubeShorts } from '../utils/youtubeHelpers';
@@ -202,8 +203,8 @@ export default function ExerciseLibrary() {
 
   // Estados visuales
   const [loading, setLoading] = useState(true);
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [onlyTracked, setOnlyTracked] = useState(false); // solo con seguimiento de cargas
+  const [onlyFavorites, setOnlyFavorites] = useViewState('ejercicios.favoritos', false);
+  const [onlyTracked, setOnlyTracked] = useViewState('ejercicios.seguimiento', false); // solo con seguimiento de cargas
   const [selected, setSelected] = useState(() => new Set()); // selección múltiple
   const [detailExercise, setDetailExercise] = useState(null);
   const [detailAutoPlay, setDetailAutoPlay] = useState(false);
@@ -214,11 +215,11 @@ export default function ExerciseLibrary() {
   };
 
   // Filtros
-  const [search, setSearch] = useState('');
-  const [kindFilter, setKindFilter] = useState('all');
-  const [selectedCatFilter, setSelectedCatFilter] = useState('Todas');
-  const [selectedSubcatFilter, setSelectedSubcatFilter] = useState('Todas');
-  const [sortOrder, setSortOrder] = useState('recent');
+  const [search, setSearch] = useViewState('ejercicios.busqueda', '');
+  const [kindFilter, setKindFilter] = useViewState('ejercicios.tipo', 'all');
+  const [selectedCatFilter, setSelectedCatFilter] = useViewState('ejercicios.categoria', 'Todas');
+  const [selectedSubcatFilter, setSelectedSubcatFilter] = useViewState('ejercicios.subcategoria', 'Todas');
+  const [sortOrder, setSortOrder] = useViewState('ejercicios.orden', 'recent');
 
   // Modales
   const [showFormModal, setShowFormModal] = useState(false);

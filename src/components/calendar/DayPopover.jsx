@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { formatLongDay } from '../today/todayUtils';
 import './TeamCalendar.css';
+import { useBackClose } from '../../hooks/useBackClose';
 
 const WIDTH = 280;
 const MARGIN = 8;
@@ -45,6 +46,7 @@ export default function DayPopover({ day, rect, holiday, onClose, children }) {
     };
   }, [onClose]);
 
+  useBackClose(onClose);
   return createPortal(
     <div ref={ref} className="tday" role="dialog" aria-label={formatLongDay(day)} style={pos}>
       <div className="tday__head">

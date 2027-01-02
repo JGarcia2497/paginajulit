@@ -121,7 +121,7 @@ const COLUMNS = [
 
 export function ClientTable({ clients, overview, groupLabel, onOpen, sort, onSort }) {
   return (
-    <div className="cv__table" role="table" aria-label="Clientes">
+    <div className="cv__table" data-scroll="clientes" role="table" aria-label="Clientes">
       <div className="cv__head" role="row">
         {COLUMNS.map(col => {
           const on = sort.key === col.key;
